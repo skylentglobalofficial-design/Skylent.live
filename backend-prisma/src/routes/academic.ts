@@ -14,12 +14,14 @@ import { z } from "zod";
 import { authenticate, requireOrganization, requireRole, validate } from "../middleware/index.js";
 import {
   assignFacultyToCourseOffering,
+  assignFacultyBulkToCourseOffering,
   createAcademicYear,
   createBatch,
   createCourseOffering,
   createProgram,
   createSemester,
   createSubject,
+  enrollStudentsBulkInCourseOffering,
   enrollStudentInCourseOffering,
   listAcademicYears,
   listBatches,
@@ -109,8 +111,18 @@ const teachingAssignmentSchema = z.object({
   role: z.nativeEnum(TeachingAssignmentRole).optional(),
 });
 
+const bulkTeachingAssignmentSchema = z.object({
+  facultyIds: z.array(z.string().uuid()).min(1).max(200),
+  role: z.nativeEnum(TeachingAssignmentRole).optional(),
+});
+
 const courseEnrollmentSchema = z.object({
   studentId: z.string().uuid(),
+  registrationType: z.nativeEnum(RegistrationType).optional(),
+});
+
+const bulkCourseEnrollmentSchema = z.object({
+  studentIds: z.array(z.string().uuid()).min(1).max(500),
   registrationType: z.nativeEnum(RegistrationType).optional(),
 });
 
@@ -327,6 +339,28 @@ router.post(
 );
 
 router.post(
+  "/course-offerings/:id/teachers/bulk",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ params: courseOfferingParamsSchema, body: bulkTeachingAssignmentSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const assignments = await assignFacultyBulkToCourseOffering({
+        organizationId: req.organizationId!,
+        courseOfferingId: id,
+        facultyIds: req.body.facultyIds,
+        role: req.body.role,
+      });
+      res.status(201).json({ status: "success", data: assignments });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
   "/course-offerings/:id/enrollments",
   authenticate,
   requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
@@ -342,6 +376,28 @@ router.post(
         registrationType: req.body.registrationType,
       });
       res.status(201).json({ status: "success", data: enrollment });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/course-offerings/:id/enrollments/bulk",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ params: courseOfferingParamsSchema, body: bulkCourseEnrollmentSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const enrollments = await enrollStudentsBulkInCourseOffering({
+        organizationId: req.organizationId!,
+        courseOfferingId: id,
+        studentIds: req.body.studentIds,
+        registrationType: req.body.registrationType,
+      });
+      res.status(201).json({ status: "success", data: enrollments });
     } catch (error) {
       next(error);
     }

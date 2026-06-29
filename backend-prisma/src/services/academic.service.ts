@@ -7,7 +7,9 @@ import {
   SemesterStatus,
   SubjectType,
   TeachingAssignmentRole,
+  UserRole,
 } from "@prisma/client";
+import { ApiError } from "../lib/api-error.js";
 import { prisma } from "../lib/prisma.js";
 
 export function createAcademicYear(input: {
@@ -194,6 +196,61 @@ export function assignFacultyToCourseOffering(input: {
   });
 }
 
+async function assertCourseOffering(organizationId: string, courseOfferingId: string) {
+  const courseOffering = await prisma.courseOffering.findFirst({
+    where: { id: courseOfferingId, organizationId },
+    select: { id: true },
+  });
+
+  if (!courseOffering) {
+    throw ApiError.notFound("Course offering not found");
+  }
+}
+
+export async function assignFacultyBulkToCourseOffering(input: {
+  organizationId: string;
+  courseOfferingId: string;
+  facultyIds: string[];
+  role?: TeachingAssignmentRole;
+}) {
+  await assertCourseOffering(input.organizationId, input.courseOfferingId);
+  const uniqueFacultyIds = [...new Set(input.facultyIds)];
+
+  const facultyCount = await prisma.user.count({
+    where: {
+      id: { in: uniqueFacultyIds },
+      organizationId: input.organizationId,
+      role: UserRole.FACULTY,
+    },
+  });
+
+  if (facultyCount !== uniqueFacultyIds.length) {
+    throw ApiError.badRequest("One or more faculty IDs are invalid for this organization");
+  }
+
+  await prisma.teachingAssignment.createMany({
+    data: uniqueFacultyIds.map((facultyId) => ({
+      organizationId: input.organizationId,
+      courseOfferingId: input.courseOfferingId,
+      facultyId,
+      role: input.role ?? TeachingAssignmentRole.PRIMARY,
+    })),
+    skipDuplicates: true,
+  });
+
+  return prisma.teachingAssignment.findMany({
+    where: {
+      organizationId: input.organizationId,
+      courseOfferingId: input.courseOfferingId,
+      facultyId: { in: uniqueFacultyIds },
+    },
+    include: {
+      faculty: { select: { id: true, name: true, email: true } },
+      courseOffering: { select: { id: true, title: true, shortName: true } },
+    },
+  });
+}
+
 export function enrollStudentInCourseOffering(input: {
   organizationId: string;
   courseOfferingId: string;
@@ -204,6 +261,50 @@ export function enrollStudentInCourseOffering(input: {
     data: {
       ...input,
       registrationType: input.registrationType ?? RegistrationType.REGULAR,
+    },
+    include: {
+      student: { select: { id: true, name: true, email: true, enrollmentNo: true } },
+      courseOffering: { select: { id: true, title: true, shortName: true } },
+    },
+  });
+}
+
+export async function enrollStudentsBulkInCourseOffering(input: {
+  organizationId: string;
+  courseOfferingId: string;
+  studentIds: string[];
+  registrationType?: RegistrationType;
+}) {
+  await assertCourseOffering(input.organizationId, input.courseOfferingId);
+  const uniqueStudentIds = [...new Set(input.studentIds)];
+
+  const studentCount = await prisma.user.count({
+    where: {
+      id: { in: uniqueStudentIds },
+      organizationId: input.organizationId,
+      role: UserRole.STUDENT,
+    },
+  });
+
+  if (studentCount !== uniqueStudentIds.length) {
+    throw ApiError.badRequest("One or more student IDs are invalid for this organization");
+  }
+
+  await prisma.courseEnrollment.createMany({
+    data: uniqueStudentIds.map((studentId) => ({
+      organizationId: input.organizationId,
+      courseOfferingId: input.courseOfferingId,
+      studentId,
+      registrationType: input.registrationType ?? RegistrationType.REGULAR,
+    })),
+    skipDuplicates: true,
+  });
+
+  return prisma.courseEnrollment.findMany({
+    where: {
+      organizationId: input.organizationId,
+      courseOfferingId: input.courseOfferingId,
+      studentId: { in: uniqueStudentIds },
     },
     include: {
       student: { select: { id: true, name: true, email: true, enrollmentNo: true } },
