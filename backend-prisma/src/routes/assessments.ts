@@ -5,6 +5,7 @@ import {
   ExamStatus,
   QuestionType,
   ResultDeclarationScope,
+  ResultDeclarationStatus,
   UserRole,
 } from "@prisma/client";
 import { z } from "zod";
@@ -14,9 +15,12 @@ import {
   createExamWithQuestions,
   createResultDeclaration,
   getExamAttemptView,
+  getStudentScoreReport,
+  listResultDeclarations,
   publishResultDeclaration,
   startExamAttempt,
   submitExamAttempt,
+  upsertStudentMarks,
 } from "../services/assessment.service.js";
 
 const router = Router();
@@ -72,6 +76,19 @@ const componentSchema = z.object({
   weightage: z.coerce.number().min(0).optional(),
 });
 
+const markRowsSchema = z.object({
+  marks: z
+    .array(
+      z.object({
+        studentId: z.string().uuid(),
+        marks: z.coerce.number().min(0).optional(),
+        grade: z.string().optional(),
+        remarks: z.string().optional(),
+      })
+    )
+    .min(1),
+});
+
 const resultDeclarationSchema = z.object({
   title: z.string().min(1),
   scope: z.nativeEnum(ResultDeclarationScope),
@@ -80,6 +97,15 @@ const resultDeclarationSchema = z.object({
   semesterId: z.string().uuid().optional(),
   academicYearId: z.string().uuid().optional(),
   componentIds: z.array(z.string().uuid()).min(1),
+});
+
+const resultDeclarationQuerySchema = z.object({
+  courseOfferingId: z.string().uuid().optional(),
+  status: z.nativeEnum(ResultDeclarationStatus).optional(),
+});
+
+const scoreReportQuerySchema = z.object({
+  courseOfferingId: z.string().uuid().optional(),
 });
 
 router.post(
@@ -187,6 +213,48 @@ router.post(
   }
 );
 
+router.put(
+  "/assessment-components/:id/marks",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN, UserRole.FACULTY),
+  requireOrganization,
+  validate({ params: idParamsSchema, body: markRowsSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const marks = await upsertStudentMarks({
+        organizationId: req.organizationId!,
+        componentId: id,
+        actor: req.user!,
+        marks: req.body.marks,
+      });
+      res.json({ status: "success", data: marks });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/result-declarations",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN, UserRole.FACULTY),
+  requireOrganization,
+  validate({ query: resultDeclarationQuerySchema }),
+  async (req, res, next) => {
+    try {
+      const declarations = await listResultDeclarations({
+        organizationId: req.organizationId!,
+        courseOfferingId: req.query.courseOfferingId as string | undefined,
+        status: req.query.status as ResultDeclarationStatus | undefined,
+      });
+      res.json({ status: "success", data: declarations });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 router.post(
   "/result-declarations",
   authenticate,
@@ -221,6 +289,26 @@ router.post(
         publishedById: req.user!.id,
       });
       res.json({ status: "success", data: declaration });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/score-report/me",
+  authenticate,
+  requireRole(UserRole.STUDENT),
+  requireOrganization,
+  validate({ query: scoreReportQuerySchema }),
+  async (req, res, next) => {
+    try {
+      const report = await getStudentScoreReport({
+        organizationId: req.organizationId!,
+        studentId: req.user!.id,
+        courseOfferingId: req.query.courseOfferingId as string | undefined,
+      });
+      res.json({ status: "success", data: report });
     } catch (error) {
       next(error);
     }

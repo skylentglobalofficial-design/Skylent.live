@@ -6,6 +6,7 @@ import {
   ResultDeclarationScope,
   ResultDeclarationStatus,
   SubmissionStatus,
+  UserRole,
 } from "@prisma/client";
 import { ApiError } from "../lib/api-error.js";
 import { prisma } from "../lib/prisma.js";
@@ -22,6 +23,12 @@ type QuestionInput = {
 type AnswerInput = {
   questionId: string;
   answer: string;
+};
+
+type Actor = {
+  id: string;
+  role: UserRole;
+  organizationId?: string | null;
 };
 
 function shuffle<T>(items: T[]) {
@@ -316,6 +323,143 @@ export async function createAssessmentComponent(input: {
 }) {
   return prisma.assessmentComponent.create({
     data: input,
+  });
+}
+
+async function assertCanManageComponent(input: {
+  organizationId: string;
+  componentId: string;
+  actor: Actor;
+}) {
+  const component = await prisma.assessmentComponent.findFirst({
+    where: { id: input.componentId, organizationId: input.organizationId },
+    include: {
+      courseOffering: {
+        select: {
+          teachingAssignments: {
+            where: { facultyId: input.actor.id },
+            select: { id: true },
+          },
+        },
+      },
+    },
+  });
+
+  if (!component) {
+    throw ApiError.notFound("Assessment component not found");
+  }
+
+  if (input.actor.role === UserRole.SUPER_ADMIN || input.actor.role === UserRole.ORG_ADMIN) {
+    return component;
+  }
+
+  if (input.actor.role === UserRole.FACULTY && component.courseOffering.teachingAssignments.length > 0) {
+    return component;
+  }
+
+  throw ApiError.forbidden("Faculty is not assigned to this component");
+}
+
+export async function upsertStudentMarks(input: {
+  organizationId: string;
+  componentId: string;
+  actor: Actor;
+  marks: Array<{
+    studentId: string;
+    marks?: number;
+    grade?: string;
+    remarks?: string;
+  }>;
+}) {
+  await assertCanManageComponent(input);
+
+  if (input.marks.length === 0) {
+    throw ApiError.badRequest("At least one mark row is required");
+  }
+
+  return prisma.$transaction(
+    input.marks.map((mark) =>
+      prisma.studentMark.upsert({
+        where: {
+          componentId_studentId: {
+            componentId: input.componentId,
+            studentId: mark.studentId,
+          },
+        },
+        create: {
+          organizationId: input.organizationId,
+          componentId: input.componentId,
+          studentId: mark.studentId,
+          marks: mark.marks,
+          grade: mark.grade,
+          remarks: mark.remarks,
+          uploadedById: input.actor.id,
+        },
+        update: {
+          marks: mark.marks,
+          grade: mark.grade,
+          remarks: mark.remarks,
+          uploadedById: input.actor.id,
+        },
+      })
+    )
+  );
+}
+
+export async function getStudentScoreReport(input: {
+  organizationId: string;
+  studentId: string;
+  courseOfferingId?: string;
+}) {
+  return prisma.resultDeclaration.findMany({
+    where: {
+      organizationId: input.organizationId,
+      status: ResultDeclarationStatus.PUBLISHED,
+      courseOfferingId: input.courseOfferingId,
+      marks: { some: { studentId: input.studentId } },
+    },
+    orderBy: { publishedAt: "desc" },
+    include: {
+      courseOffering: {
+        select: {
+          id: true,
+          title: true,
+          subject: { select: { code: true, name: true } },
+          semester: { select: { name: true } },
+        },
+      },
+      components: {
+        include: {
+          component: true,
+        },
+      },
+      marks: {
+        where: { studentId: input.studentId },
+        include: {
+          component: true,
+        },
+      },
+    },
+  });
+}
+
+export function listResultDeclarations(input: {
+  organizationId: string;
+  courseOfferingId?: string;
+  status?: ResultDeclarationStatus;
+}) {
+  return prisma.resultDeclaration.findMany({
+    where: {
+      organizationId: input.organizationId,
+      courseOfferingId: input.courseOfferingId,
+      status: input.status,
+    },
+    orderBy: { createdAt: "desc" },
+    include: {
+      courseOffering: { select: { id: true, title: true } },
+      publishedBy: { select: { id: true, name: true, email: true } },
+      components: { include: { component: true } },
+    },
   });
 }
 
