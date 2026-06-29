@@ -4,6 +4,8 @@ import authRoutes from "./auth.js";
 import organizationRoutes from "./organizations.js";
 import userRoutes from "./users.js";
 import academicRoutes from "./academic.js";
+import storageRoutes from "./storage.js";
+import assessmentRoutes from "./assessments.js";
 
 const router = Router();
 
@@ -11,6 +13,8 @@ router.use(healthRoutes);
 router.use("/api/auth", authRoutes);
 router.use("/api/organizations", organizationRoutes);
 router.use("/api/users", userRoutes);
+router.use("/api/storage", storageRoutes);
+router.use("/api", assessmentRoutes);
 router.use("/api", academicRoutes);
 
 export default router;

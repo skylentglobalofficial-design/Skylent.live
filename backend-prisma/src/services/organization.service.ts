@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma.js";
 import { ApiError } from "../lib/api-error.js";
+import { getCachedJson, setCachedJson } from "../lib/redis.js";
 
 export async function createOrganization(input: {
   name: string;
@@ -74,6 +75,14 @@ export async function getOrganization(id: string) {
 export async function resolveTenant(hostOrDomain: string) {
   const normalized = hostOrDomain.split(":")[0].toLowerCase();
   const slug = normalized.split(".")[0];
+  const cacheKey = `tenant:${normalized}`;
+  const cached = await getCachedJson<Awaited<ReturnType<typeof prisma.organization.findFirst>>>(
+    cacheKey
+  );
+
+  if (cached) {
+    return cached;
+  }
 
   const organization = await prisma.organization.findFirst({
     where: {
@@ -97,6 +106,7 @@ export async function resolveTenant(hostOrDomain: string) {
     throw ApiError.notFound("Tenant not found");
   }
 
+  await setCachedJson(cacheKey, organization, Number(process.env.TENANT_CACHE_TTL_SECONDS || 300));
   return organization;
 }
 

@@ -1,0 +1,396 @@
+import {
+  AssessmentComponentType,
+  ExamKind,
+  ExamStatus,
+  QuestionType,
+  ResultDeclarationScope,
+  ResultDeclarationStatus,
+  SubmissionStatus,
+} from "@prisma/client";
+import { ApiError } from "../lib/api-error.js";
+import { prisma } from "../lib/prisma.js";
+
+type QuestionInput = {
+  questionText: string;
+  type?: QuestionType;
+  options?: string[];
+  correctAnswer: string;
+  points?: number;
+  orderIndex?: number;
+};
+
+type AnswerInput = {
+  questionId: string;
+  answer: string;
+};
+
+function shuffle<T>(items: T[]) {
+  return [...items].sort(() => Math.random() - 0.5);
+}
+
+function assertExamIsOpen(exam: {
+  status: ExamStatus;
+  opensAt: Date | null;
+  closesAt: Date | null;
+}) {
+  const now = new Date();
+
+  if (exam.status !== ExamStatus.PUBLISHED) {
+    throw ApiError.badRequest("Exam is not published");
+  }
+  if (exam.opensAt && exam.opensAt > now) {
+    throw ApiError.badRequest("Exam has not opened yet");
+  }
+  if (exam.closesAt && exam.closesAt < now) {
+    throw ApiError.badRequest("Exam is closed");
+  }
+}
+
+export async function createExamWithQuestions(input: {
+  organizationId: string;
+  createdBy: string;
+  courseOfferingId: string;
+  title: string;
+  kind?: ExamKind;
+  assessmentComponentId?: string;
+  duration: number;
+  opensAt?: Date;
+  closesAt?: Date;
+  dueDate: Date;
+  maxAttempts?: number;
+  randomizeQuestions?: boolean;
+  showScoreImmediately?: boolean;
+  status?: ExamStatus;
+  questions: QuestionInput[];
+}) {
+  const courseOffering = await prisma.courseOffering.findFirst({
+    where: { id: input.courseOfferingId, organizationId: input.organizationId },
+    select: { subjectId: true, batchId: true },
+  });
+
+  if (!courseOffering) {
+    throw ApiError.notFound("Course offering not found");
+  }
+
+  if (input.questions.length === 0) {
+    throw ApiError.badRequest("At least one question is required");
+  }
+
+  return prisma.exam.create({
+    data: {
+      title: input.title,
+      kind: input.kind ?? ExamKind.EXAM,
+      courseOfferingId: input.courseOfferingId,
+      subjectId: courseOffering.subjectId,
+      batchId: courseOffering.batchId,
+      organizationId: input.organizationId,
+      assessmentComponentId: input.assessmentComponentId,
+      createdBy: input.createdBy,
+      duration: input.duration,
+      opensAt: input.opensAt,
+      closesAt: input.closesAt,
+      dueDate: input.dueDate,
+      maxAttempts: input.maxAttempts ?? 1,
+      randomizeQuestions: input.randomizeQuestions ?? false,
+      showScoreImmediately: input.showScoreImmediately ?? false,
+      status: input.status ?? ExamStatus.DRAFT,
+      questions: {
+        create: input.questions.map((question, index) => ({
+          questionText: question.questionText,
+          type: question.type ?? QuestionType.MCQ,
+          options: question.options ?? [],
+          correctAnswer: question.correctAnswer,
+          points: question.points ?? 1,
+          orderIndex: question.orderIndex ?? index,
+        })),
+      },
+    },
+    include: {
+      questions: { orderBy: { orderIndex: "asc" } },
+    },
+  });
+}
+
+export async function startExamAttempt(input: {
+  organizationId: string;
+  examId: string;
+  studentId: string;
+}) {
+  const exam = await prisma.exam.findFirst({
+    where: { id: input.examId, organizationId: input.organizationId },
+    include: {
+      questions: {
+        orderBy: { orderIndex: "asc" },
+        select: { id: true },
+      },
+    },
+  });
+
+  if (!exam) {
+    throw ApiError.notFound("Exam not found");
+  }
+
+  assertExamIsOpen(exam);
+
+  const enrollment = await prisma.courseEnrollment.findUnique({
+    where: {
+      studentId_courseOfferingId: {
+        studentId: input.studentId,
+        courseOfferingId: exam.courseOfferingId,
+      },
+    },
+  });
+
+  if (!enrollment) {
+    throw ApiError.forbidden("Student is not enrolled in this course");
+  }
+
+  const attemptCount = await prisma.submission.count({
+    where: {
+      examId: input.examId,
+      studentId: input.studentId,
+      status: { not: SubmissionStatus.CANCELLED },
+    },
+  });
+
+  if (attemptCount >= exam.maxAttempts) {
+    throw ApiError.badRequest("Maximum attempts reached");
+  }
+
+  const orderedQuestions = exam.randomizeQuestions ? shuffle(exam.questions) : exam.questions;
+
+  return prisma.submission.create({
+    data: {
+      examId: input.examId,
+      studentId: input.studentId,
+      attemptNo: attemptCount + 1,
+      status: SubmissionStatus.STARTED,
+      questionOrder: orderedQuestions.map((question) => question.id),
+    },
+  });
+}
+
+export async function getExamAttemptView(input: {
+  organizationId: string;
+  examId: string;
+  submissionId: string;
+  studentId: string;
+}) {
+  const submission = await prisma.submission.findFirst({
+    where: {
+      id: input.submissionId,
+      examId: input.examId,
+      studentId: input.studentId,
+      exam: { organizationId: input.organizationId },
+    },
+    include: {
+      exam: {
+        include: {
+          questions: true,
+        },
+      },
+    },
+  });
+
+  if (!submission) {
+    throw ApiError.notFound("Attempt not found");
+  }
+
+  assertExamIsOpen(submission.exam);
+
+  const questionsById = new Map(submission.exam.questions.map((question) => [question.id, question]));
+
+  return {
+    attempt: {
+      id: submission.id,
+      attemptNo: submission.attemptNo,
+      startedAt: submission.startedAt,
+      duration: submission.exam.duration,
+    },
+    exam: {
+      id: submission.exam.id,
+      title: submission.exam.title,
+      kind: submission.exam.kind,
+      questions: submission.questionOrder
+        .map((questionId) => questionsById.get(questionId))
+        .filter(Boolean)
+        .map((question) => ({
+          id: question!.id,
+          questionText: question!.questionText,
+          type: question!.type,
+          options: question!.options,
+          points: question!.points,
+        })),
+    },
+  };
+}
+
+export async function submitExamAttempt(input: {
+  organizationId: string;
+  examId: string;
+  submissionId: string;
+  studentId: string;
+  answers: AnswerInput[];
+}) {
+  const submission = await prisma.submission.findFirst({
+    where: {
+      id: input.submissionId,
+      examId: input.examId,
+      studentId: input.studentId,
+      exam: { organizationId: input.organizationId },
+    },
+    include: {
+      exam: {
+        include: {
+          questions: true,
+        },
+      },
+    },
+  });
+
+  if (!submission) {
+    throw ApiError.notFound("Attempt not found");
+  }
+  if (submission.status !== SubmissionStatus.STARTED) {
+    throw ApiError.badRequest("Attempt is already submitted");
+  }
+
+  const questionById = new Map(submission.exam.questions.map((question) => [question.id, question]));
+  let score = 0;
+  let allAutoEvaluated = true;
+
+  const answerRows = input.answers.map((answer) => {
+    const question = questionById.get(answer.questionId);
+    if (!question) {
+      throw ApiError.badRequest("Invalid question in submission");
+    }
+
+    const isObjective =
+      question.type === QuestionType.MCQ || question.type === QuestionType.TRUE_FALSE;
+    const isCorrect = isObjective ? answer.answer === question.correctAnswer : null;
+    const pointsAwarded = isCorrect ? question.points : isObjective ? 0 : null;
+
+    if (!isObjective) {
+      allAutoEvaluated = false;
+    }
+    if (pointsAwarded) {
+      score += pointsAwarded;
+    }
+
+    return {
+      submissionId: submission.id,
+      questionId: answer.questionId,
+      answer: answer.answer,
+      isCorrect,
+      pointsAwarded,
+    };
+  });
+
+  return prisma.$transaction(async (tx) => {
+    await tx.submissionAnswer.createMany({
+      data: answerRows,
+    });
+
+    return tx.submission.update({
+      where: { id: submission.id },
+      data: {
+        status: allAutoEvaluated ? SubmissionStatus.EVALUATED : SubmissionStatus.SUBMITTED,
+        score: allAutoEvaluated ? score : null,
+        submittedAt: new Date(),
+        evaluatedAt: allAutoEvaluated ? new Date() : null,
+      },
+      include: {
+        answers: true,
+      },
+    });
+  });
+}
+
+export async function createAssessmentComponent(input: {
+  organizationId: string;
+  courseOfferingId: string;
+  name: string;
+  type: AssessmentComponentType;
+  maxMarks: number;
+  weightage?: number;
+}) {
+  return prisma.assessmentComponent.create({
+    data: input,
+  });
+}
+
+export async function createResultDeclaration(input: {
+  organizationId: string;
+  title: string;
+  scope: ResultDeclarationScope;
+  courseOfferingId?: string;
+  batchId?: string;
+  semesterId?: string;
+  academicYearId?: string;
+  componentIds: string[];
+}) {
+  return prisma.resultDeclaration.create({
+    data: {
+      organizationId: input.organizationId,
+      title: input.title,
+      scope: input.scope,
+      courseOfferingId: input.courseOfferingId,
+      batchId: input.batchId,
+      semesterId: input.semesterId,
+      academicYearId: input.academicYearId,
+      components: {
+        create: input.componentIds.map((componentId) => ({ componentId })),
+      },
+    },
+    include: {
+      components: true,
+    },
+  });
+}
+
+export async function publishResultDeclaration(input: {
+  organizationId: string;
+  declarationId: string;
+  publishedById: string;
+}) {
+  const declaration = await prisma.resultDeclaration.findFirst({
+    where: {
+      id: input.declarationId,
+      organizationId: input.organizationId,
+      status: ResultDeclarationStatus.DRAFT,
+    },
+    include: { components: true },
+  });
+
+  if (!declaration) {
+    throw ApiError.notFound("Draft result declaration not found");
+  }
+
+  const componentIds = declaration.components.map((component) => component.componentId);
+  const now = new Date();
+
+  return prisma.$transaction(async (tx) => {
+    await tx.studentMark.updateMany({
+      where: {
+        organizationId: input.organizationId,
+        componentId: { in: componentIds },
+      },
+      data: {
+        resultDeclarationId: input.declarationId,
+        publishedAt: now,
+      },
+    });
+
+    return tx.resultDeclaration.update({
+      where: { id: input.declarationId },
+      data: {
+        status: ResultDeclarationStatus.PUBLISHED,
+        publishedAt: now,
+        publishedById: input.publishedById,
+      },
+      include: {
+        components: true,
+      },
+    });
+  });
+}

@@ -1,0 +1,51 @@
+import rateLimit, { type Options } from "express-rate-limit";
+import { RedisStore, type RedisReply } from "rate-limit-redis";
+import { getRedis } from "./redis.js";
+
+type RateLimiterConfig = Partial<Options> & {
+  prefix: string;
+};
+
+function createLimiter(config: RateLimiterConfig) {
+  const redis = getRedis();
+
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 300,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+      status: 429,
+      code: "RATE_LIMITED",
+      message: "Too many requests. Please try again later.",
+    },
+    ...(redis && {
+      passOnStoreError: true,
+      store: new RedisStore({
+        prefix: config.prefix,
+        sendCommand: (command: string, ...args: string[]) =>
+          redis.call(command, ...args) as Promise<RedisReply>,
+      }),
+    }),
+    ...config,
+  });
+}
+
+export const apiRateLimiter = createLimiter({
+  prefix: "rate-limit:api:",
+  windowMs: 15 * 60 * 1000,
+  limit: Number(process.env.API_RATE_LIMIT_MAX || 300),
+});
+
+export const authRateLimiter = createLimiter({
+  prefix: "rate-limit:auth:",
+  windowMs: 15 * 60 * 1000,
+  limit: Number(process.env.AUTH_RATE_LIMIT_MAX || 20),
+  skipSuccessfulRequests: true,
+});
+
+export const importRateLimiter = createLimiter({
+  prefix: "rate-limit:import:",
+  windowMs: 60 * 60 * 1000,
+  limit: Number(process.env.IMPORT_RATE_LIMIT_MAX || 20),
+});

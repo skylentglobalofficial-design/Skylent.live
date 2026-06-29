@@ -6,10 +6,12 @@ import helmet from "helmet";
 import morgan from "morgan";
 import routes from "./routes/index.js";
 import { errorHandler, notFoundHandler } from "./middleware/index.js";
+import { apiRateLimiter } from "./lib/rate-limiter.js";
 
 const app = express();
 const port = Number(process.env.PORT || 5001);
 
+app.set("trust proxy", 1);
 app.use(helmet());
 app.use(
   cors({
@@ -20,6 +22,7 @@ app.use(
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+app.use(apiRateLimiter);
 
 if (process.env.STAGE === "development") {
   app.use(morgan("dev"));
@@ -29,8 +32,10 @@ app.use(routes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-app.listen(port, () => {
-  console.log(`Edunexus Prisma API running on port ${port}`);
-});
+if (process.env.VERCEL !== "1") {
+  app.listen(port, () => {
+    console.log(`Edunexus Prisma API running on port ${port}`);
+  });
+}
 
 export default app;

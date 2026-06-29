@@ -69,6 +69,19 @@ enum ExamStatus {
   CLOSED
 }
 
+enum ExamKind {
+  QUIZ
+  EXAM
+}
+
+enum SubmissionStatus {
+  STARTED
+  SUBMITTED
+  AUTO_SUBMITTED
+  EVALUATED
+  CANCELLED
+}
+
 enum AssignmentStatus {
   DRAFT
   PUBLISHED
@@ -253,6 +266,19 @@ enum AssessmentComponentType {
   OTHER
 }
 
+enum ResultDeclarationStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+  REVOKED
+}
+
+enum ResultDeclarationScope {
+  COURSE_OFFERING
+  BATCH
+  SEMESTER
+}
+
 enum SubscriptionPlanInterval {
   MONTHLY
   YEARLY
@@ -337,6 +363,7 @@ model Organization {
   assignments        Assignment[]
   assessmentComponents AssessmentComponent[]
   studentMarks       StudentMark[]
+  resultDeclarations ResultDeclaration[]
   attendanceSessions AttendanceSession[]
   timetables         Timetable[]
   userRoleAssignments UserRoleAssignment[]
@@ -420,6 +447,7 @@ model User {
   teacherSubjects       FacultySubject[]
   examsCreated          Exam[]                 @relation("ExamCreator")
   assignmentsCreated    Assignment[]           @relation("AssignmentCreator")
+  resultDeclarationsPublished ResultDeclaration[] @relation("ResultDeclarationPublisher")
   timetablePeriods      TimetablePeriod[]
   teachingAssignments   TeachingAssignment[]
   attendanceSessionsTaken AttendanceSession[] @relation("AttendanceTakenBy")
@@ -575,6 +603,7 @@ model AcademicYear {
   batches         Batch[]
   courseOfferings CourseOffering[]
   timetables      Timetable[]
+  resultDeclarations ResultDeclaration[]
 
   @@unique([name, organizationId])
   @@index([organizationId])
@@ -597,6 +626,7 @@ model Semester {
   batches         Batch[]
   courseOfferings CourseOffering[]
   timetables      Timetable[]
+  resultDeclarations ResultDeclaration[]
 
   @@index([academicYearId])
   @@index([organizationId])
@@ -666,6 +696,7 @@ model Batch {
   exams              Exam[]
   assignments        Assignment[]
   attendanceSessions AttendanceSession[]
+  resultDeclarations ResultDeclaration[]
 
   @@unique([name, organizationId, academicYearId])
   @@index([organizationId])
@@ -733,6 +764,7 @@ model CourseOffering {
   assignments         Assignment[]
   attendanceSessions  AttendanceSession[]
   assessmentComponents AssessmentComponent[]
+  resultDeclarations  ResultDeclaration[]
   timetablePeriods    TimetablePeriod[]
 
   @@unique([subjectId, batchId, semesterId, academicYearId, component])
@@ -1041,13 +1073,20 @@ model VideoWatch {
 model Exam {
   id             String     @id @default(uuid())
   title          String
+  kind           ExamKind   @default(EXAM)
   courseOfferingId String
   subjectId      String
   batchId        String
   organizationId String                                     // FIX: denormalized
+  assessmentComponentId String?
   createdBy      String
   duration       Int
+  opensAt        DateTime?
+  closesAt       DateTime?
   dueDate        DateTime
+  maxAttempts    Int        @default(1)
+  randomizeQuestions Boolean @default(false)
+  showScoreImmediately Boolean @default(false)
   status         ExamStatus @default(DRAFT)
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
@@ -1056,6 +1095,7 @@ model Exam {
   batch        Batch        @relation(fields: [batchId], references: [id], onDelete: Cascade)
   courseOffering CourseOffering @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assessmentComponent AssessmentComponent? @relation(fields: [assessmentComponentId], references: [id], onDelete: SetNull)
   creator      User         @relation("ExamCreator", fields: [createdBy], references: [id], onDelete: Restrict)
   questions    Question[]
   submissions  Submission[]
@@ -1064,6 +1104,7 @@ model Exam {
   @@index([subjectId])
   @@index([batchId])
   @@index([courseOfferingId])
+  @@index([assessmentComponentId])
   @@index([organizationId])
   @@map("exams")
 }
@@ -1089,16 +1130,22 @@ model Submission {
   id          String   @id @default(uuid())
   examId      String
   studentId   String
-  score       Float    @default(0)
+  attemptNo   Int      @default(1)
+  status      SubmissionStatus @default(STARTED)
+  questionOrder String[]
+  score       Float?
   isPassed    Boolean?
-  submittedAt DateTime @default(now())
+  startedAt   DateTime @default(now())
+  submittedAt DateTime?
+  evaluatedAt DateTime?
 
   exam    Exam               @relation(fields: [examId], references: [id], onDelete: Cascade)
   student User               @relation(fields: [studentId], references: [id], onDelete: Cascade)
   answers SubmissionAnswer[]
 
-  @@unique([examId, studentId])
+  @@unique([examId, studentId, attemptNo])
   @@index([studentId])
+  @@index([examId, status])
   @@map("submissions")
 }
 
@@ -1107,6 +1154,9 @@ model SubmissionAnswer {
   submissionId String
   questionId   String
   answer       String
+  isCorrect    Boolean?
+  pointsAwarded Float?
+  answeredAt   DateTime @default(now())
 
   submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
   question   Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
@@ -1182,7 +1232,9 @@ model AssessmentComponent {
 
   organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   courseOffering CourseOffering @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
+  exams          Exam[]
   marks          StudentMark[]
+  resultDeclarationComponents ResultDeclarationComponent[]
 
   @@unique([courseOfferingId, name])
   @@index([organizationId])
@@ -1194,6 +1246,7 @@ model StudentMark {
   organizationId String
   componentId    String
   studentId      String
+  resultDeclarationId String?
   marks          Float?
   grade          String?
   remarks        String?
@@ -1206,11 +1259,58 @@ model StudentMark {
   component    AssessmentComponent @relation(fields: [componentId], references: [id], onDelete: Cascade)
   student      User                @relation("StudentMarks", fields: [studentId], references: [id], onDelete: Cascade)
   uploadedBy   User                @relation("MarksUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  resultDeclaration ResultDeclaration? @relation(fields: [resultDeclarationId], references: [id], onDelete: SetNull)
 
   @@unique([componentId, studentId])
   @@index([organizationId])
   @@index([studentId])
+  @@index([resultDeclarationId])
   @@map("student_marks")
+}
+
+model ResultDeclaration {
+  id               String                  @id @default(uuid())
+  organizationId   String
+  title            String
+  scope            ResultDeclarationScope
+  status           ResultDeclarationStatus @default(DRAFT)
+  courseOfferingId String?
+  batchId          String?
+  semesterId       String?
+  academicYearId   String?
+  publishedById    String?
+  publishedAt      DateTime?
+  archivedAt       DateTime?
+  revokedAt        DateTime?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  courseOffering CourseOffering? @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
+  batch          Batch?          @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  semester       Semester?       @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+  academicYear   AcademicYear?   @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  publishedBy    User?           @relation("ResultDeclarationPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+  components     ResultDeclarationComponent[]
+  marks          StudentMark[]
+
+  @@index([organizationId, status])
+  @@index([courseOfferingId])
+  @@index([batchId, semesterId])
+  @@index([academicYearId])
+  @@map("result_declarations")
+}
+
+model ResultDeclarationComponent {
+  declarationId String
+  componentId   String
+
+  declaration ResultDeclaration  @relation(fields: [declarationId], references: [id], onDelete: Cascade)
+  component   AssessmentComponent @relation(fields: [componentId], references: [id], onDelete: Cascade)
+
+  @@id([declarationId, componentId])
+  @@index([componentId])
+  @@map("result_declaration_components")
 }
 
 // ============================================================
