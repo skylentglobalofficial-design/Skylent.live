@@ -10,6 +10,7 @@ import contentRoutes from "./content.js";
 import attendanceRoutes from "./attendance.js";
 import timetableRoutes from "./timetable.js";
 import dashboardRoutes from "./dashboard.js";
+import billingRoutes from "./billing.js";
 
 const router = Router();
 
@@ -23,6 +24,7 @@ router.use("/api", contentRoutes);
 router.use("/api", attendanceRoutes);
 router.use("/api", timetableRoutes);
 router.use("/api", dashboardRoutes);
+router.use("/api", billingRoutes);
 router.use("/api", academicRoutes);
 
 export default router;
