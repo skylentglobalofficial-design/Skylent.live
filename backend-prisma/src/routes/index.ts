@@ -7,6 +7,7 @@ import academicRoutes from "./academic.js";
 import storageRoutes from "./storage.js";
 import assessmentRoutes from "./assessments.js";
 import contentRoutes from "./content.js";
+import attendanceRoutes from "./attendance.js";
 
 const router = Router();
 
@@ -17,6 +18,7 @@ router.use("/api/users", userRoutes);
 router.use("/api/storage", storageRoutes);
 router.use("/api", assessmentRoutes);
 router.use("/api", contentRoutes);
+router.use("/api", attendanceRoutes);
 router.use("/api", academicRoutes);
 
 export default router;
