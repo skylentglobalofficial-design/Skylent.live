@@ -1,0 +1,36 @@
+import "dotenv/config";
+import cookieParser from "cookie-parser";
+import cors from "cors";
+import express from "express";
+import helmet from "helmet";
+import morgan from "morgan";
+import routes from "./routes/index.js";
+import { errorHandler, notFoundHandler } from "./middleware/index.js";
+
+const app = express();
+const port = Number(process.env.PORT || 5001);
+
+app.use(helmet());
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL || "http://localhost:5173",
+    credentials: true,
+  })
+);
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
+
+if (process.env.STAGE === "development") {
+  app.use(morgan("dev"));
+}
+
+app.use(routes);
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+app.listen(port, () => {
+  console.log(`Edunexus Prisma API running on port ${port}`);
+});
+
+export default app;

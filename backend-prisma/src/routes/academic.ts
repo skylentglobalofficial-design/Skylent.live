@@ -1,0 +1,351 @@
+import { Router } from "express";
+import {
+  AcademicYearStatus,
+  CourseComponent,
+  CourseOfferingStatus,
+  ProgramVisibility,
+  RegistrationType,
+  SemesterStatus,
+  SubjectType,
+  TeachingAssignmentRole,
+  UserRole,
+} from "@prisma/client";
+import { z } from "zod";
+import { authenticate, requireOrganization, requireRole, validate } from "../middleware/index.js";
+import {
+  assignFacultyToCourseOffering,
+  createAcademicYear,
+  createBatch,
+  createCourseOffering,
+  createProgram,
+  createSemester,
+  createSubject,
+  enrollStudentInCourseOffering,
+  listAcademicYears,
+  listBatches,
+  listCourseOfferings,
+  listPrograms,
+  listSemesters,
+  listSubjects,
+} from "../services/academic.service.js";
+
+const router = Router();
+
+const academicYearSchema = z.object({
+  name: z.string().min(1),
+  fromDate: z.coerce.date(),
+  toDate: z.coerce.date(),
+  status: z.nativeEnum(AcademicYearStatus).optional(),
+});
+
+const semesterSchema = z.object({
+  name: z.string().min(1),
+  academicYearId: z.string().uuid(),
+  fromDate: z.coerce.date(),
+  toDate: z.coerce.date(),
+  status: z.nativeEnum(SemesterStatus).optional(),
+});
+
+const semesterQuerySchema = z.object({
+  academicYearId: z.string().uuid().optional(),
+});
+
+const programSchema = z.object({
+  name: z.string().min(1),
+  code: z.string().min(1),
+  description: z.string().optional(),
+  category: z.string().optional(),
+  durationYears: z.coerce.number().int().min(1).optional(),
+  totalSemesters: z.coerce.number().int().min(1).optional(),
+  visibility: z.nativeEnum(ProgramVisibility).optional(),
+});
+
+const batchSchema = z.object({
+  name: z.string().min(1),
+  programId: z.string().uuid(),
+  academicYearId: z.string().uuid(),
+  currentSemesterId: z.string().uuid().optional(),
+  specializationId: z.string().uuid().optional(),
+  classTeacherId: z.string().uuid().optional(),
+  capacity: z.coerce.number().int().min(1).optional(),
+});
+
+const subjectSchema = z.object({
+  name: z.string().min(1),
+  code: z.string().min(1),
+  credits: z.coerce.number().int().min(0).optional(),
+  type: z.nativeEnum(SubjectType).optional(),
+  description: z.string().optional(),
+  courseOutcomes: z.array(z.string()).optional(),
+});
+
+const courseOfferingSchema = z.object({
+  subjectId: z.string().uuid(),
+  programId: z.string().uuid(),
+  batchId: z.string().uuid(),
+  semesterId: z.string().uuid(),
+  academicYearId: z.string().uuid(),
+  title: z.string().min(1),
+  shortName: z.string().optional(),
+  component: z.nativeEnum(CourseComponent).optional(),
+  credit: z.coerce.number().int().min(0).optional(),
+  status: z.nativeEnum(CourseOfferingStatus).optional(),
+});
+
+const courseOfferingQuerySchema = z.object({
+  batchId: z.string().uuid().optional(),
+  semesterId: z.string().uuid().optional(),
+  academicYearId: z.string().uuid().optional(),
+  facultyId: z.string().uuid().optional(),
+  studentId: z.string().uuid().optional(),
+});
+
+const courseOfferingParamsSchema = z.object({
+  id: z.string().uuid(),
+});
+
+const teachingAssignmentSchema = z.object({
+  facultyId: z.string().uuid(),
+  role: z.nativeEnum(TeachingAssignmentRole).optional(),
+});
+
+const courseEnrollmentSchema = z.object({
+  studentId: z.string().uuid(),
+  registrationType: z.nativeEnum(RegistrationType).optional(),
+});
+
+router.get("/academic-years", authenticate, requireOrganization, async (req, res, next) => {
+  try {
+    res.json({ status: "success", data: await listAcademicYears(req.organizationId!) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post(
+  "/academic-years",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ body: academicYearSchema }),
+  async (req, res, next) => {
+    try {
+      const academicYear = await createAcademicYear({
+        ...req.body,
+        organizationId: req.organizationId!,
+      });
+      res.status(201).json({ status: "success", data: academicYear });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/semesters",
+  authenticate,
+  requireOrganization,
+  validate({ query: semesterQuerySchema }),
+  async (req, res, next) => {
+    try {
+      res.json({
+        status: "success",
+        data: await listSemesters(
+          req.organizationId!,
+          req.query.academicYearId as string | undefined
+        ),
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/semesters",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ body: semesterSchema }),
+  async (req, res, next) => {
+    try {
+      const semester = await createSemester({
+        ...req.body,
+        organizationId: req.organizationId!,
+      });
+      res.status(201).json({ status: "success", data: semester });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get("/programs", authenticate, requireOrganization, async (req, res, next) => {
+  try {
+    res.json({ status: "success", data: await listPrograms(req.organizationId!) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post(
+  "/programs",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ body: programSchema }),
+  async (req, res, next) => {
+    try {
+      const program = await createProgram({
+        ...req.body,
+        organizationId: req.organizationId!,
+      });
+      res.status(201).json({ status: "success", data: program });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get("/batches", authenticate, requireOrganization, async (req, res, next) => {
+  try {
+    res.json({ status: "success", data: await listBatches(req.organizationId!) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post(
+  "/batches",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ body: batchSchema }),
+  async (req, res, next) => {
+    try {
+      const batch = await createBatch({
+        ...req.body,
+        organizationId: req.organizationId!,
+      });
+      res.status(201).json({ status: "success", data: batch });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get("/subjects", authenticate, requireOrganization, async (req, res, next) => {
+  try {
+    res.json({ status: "success", data: await listSubjects(req.organizationId!) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post(
+  "/subjects",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN, UserRole.FACULTY),
+  requireOrganization,
+  validate({ body: subjectSchema }),
+  async (req, res, next) => {
+    try {
+      const subject = await createSubject({
+        ...req.body,
+        organizationId: req.organizationId!,
+      });
+      res.status(201).json({ status: "success", data: subject });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/course-offerings",
+  authenticate,
+  requireOrganization,
+  validate({ query: courseOfferingQuerySchema }),
+  async (req, res, next) => {
+    try {
+      res.json({
+        status: "success",
+        data: await listCourseOfferings({
+          organizationId: req.organizationId!,
+          batchId: req.query.batchId as string | undefined,
+          semesterId: req.query.semesterId as string | undefined,
+          academicYearId: req.query.academicYearId as string | undefined,
+          facultyId: req.query.facultyId as string | undefined,
+          studentId: req.query.studentId as string | undefined,
+        }),
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/course-offerings",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ body: courseOfferingSchema }),
+  async (req, res, next) => {
+    try {
+      const courseOffering = await createCourseOffering({
+        ...req.body,
+        organizationId: req.organizationId!,
+      });
+      res.status(201).json({ status: "success", data: courseOffering });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/course-offerings/:id/teachers",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ params: courseOfferingParamsSchema, body: teachingAssignmentSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const assignment = await assignFacultyToCourseOffering({
+        organizationId: req.organizationId!,
+        courseOfferingId: id,
+        facultyId: req.body.facultyId,
+        role: req.body.role,
+      });
+      res.status(201).json({ status: "success", data: assignment });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/course-offerings/:id/enrollments",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ params: courseOfferingParamsSchema, body: courseEnrollmentSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const enrollment = await enrollStudentInCourseOffering({
+        organizationId: req.organizationId!,
+        courseOfferingId: id,
+        studentId: req.body.studentId,
+        registrationType: req.body.registrationType,
+      });
+      res.status(201).json({ status: "success", data: enrollment });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+export default router;
