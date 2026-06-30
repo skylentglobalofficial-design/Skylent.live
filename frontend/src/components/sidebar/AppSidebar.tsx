@@ -112,6 +112,7 @@ export const sidebardata = {
         { title: "Assignments", url: "/lms/assignments" },
         { title: "Exams", url: "/lms/exams" },
         { title: "Marks", url: "/lms/marks" },
+        { title: "Feedback", url: "/lms/feedback" },
         { title: "Study Materials", url: "/lms/materials" },
       ],
     },

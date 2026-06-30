@@ -19,6 +19,7 @@ import GeneralSettings from "@/pages/settings/GeneralSettings";
 import RolesPermissions from "@/pages/settings/RolesPermissions";
 import Fees from "@/pages/finance/Fees";
 import Placements from "@/pages/placements/Placements";
+import Feedback from "@/pages/lms/Feedback";
 
 export const router = createBrowserRouter([
   {
@@ -106,6 +107,10 @@ export const router = createBrowserRouter([
           {
             path: "lms/marks",
             element: <Marks />,
+          },
+          {
+            path: "lms/feedback",
+            element: <Feedback />,
           },
           {
             path: "finance/fees",
