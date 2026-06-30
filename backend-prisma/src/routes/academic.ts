@@ -12,6 +12,8 @@ import {
 } from "@prisma/client";
 import { z } from "zod";
 import { authenticate, requireOrganization, requireRole, validate } from "../middleware/index.js";
+import { ApiError } from "../lib/api-error.js";
+import { prisma } from "../lib/prisma.js";
 import {
   assignFacultyToCourseOffering,
   assignFacultyBulkToCourseOffering,
@@ -39,6 +41,8 @@ const academicYearSchema = z.object({
   toDate: z.coerce.date(),
   status: z.nativeEnum(AcademicYearStatus).optional(),
 });
+
+const academicYearUpdateSchema = academicYearSchema.partial();
 
 const semesterSchema = z.object({
   name: z.string().min(1),
@@ -72,6 +76,16 @@ const batchSchema = z.object({
   capacity: z.coerce.number().int().min(1).optional(),
 });
 
+const batchUpdateSchema = z.object({
+  name: z.string().min(1).optional(),
+  programId: z.string().uuid().optional(),
+  academicYearId: z.string().uuid().optional(),
+  currentSemesterId: z.string().uuid().nullable().optional(),
+  specializationId: z.string().uuid().nullable().optional(),
+  classTeacherId: z.string().uuid().nullable().optional(),
+  capacity: z.coerce.number().int().min(1).optional(),
+});
+
 const subjectSchema = z.object({
   name: z.string().min(1),
   code: z.string().min(1),
@@ -80,6 +94,10 @@ const subjectSchema = z.object({
   description: z.string().optional(),
   courseOutcomes: z.array(z.string()).optional(),
 });
+
+const subjectUpdateSchema = subjectSchema
+  .partial()
+  .extend({ isActive: z.boolean().optional() });
 
 const courseOfferingSchema = z.object({
   subjectId: z.string().uuid(),
@@ -105,6 +123,12 @@ const courseOfferingQuerySchema = z.object({
 const courseOfferingParamsSchema = z.object({
   id: z.string().uuid(),
 });
+
+async function assertUpdated(count: number, message: string) {
+  if (count === 0) {
+    throw ApiError.notFound(message);
+  }
+}
 
 const teachingAssignmentSchema = z.object({
   facultyId: z.string().uuid(),
@@ -147,6 +171,50 @@ router.post(
         organizationId: req.organizationId!,
       });
       res.status(201).json({ status: "success", data: academicYear });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.patch(
+  "/academic-years/:id",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ params: courseOfferingParamsSchema, body: academicYearUpdateSchema }),
+  async (req, res, next) => {
+    try {
+      const id = (req.params as { id: string }).id;
+      const result = await prisma.academicYear.updateMany({
+        where: { id, organizationId: req.organizationId! },
+        data: req.body,
+      });
+      await assertUpdated(result.count, "Academic year not found");
+      const academicYear = await prisma.academicYear.findFirst({
+        where: { id, organizationId: req.organizationId! },
+      });
+      res.json({ status: "success", data: academicYear });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.delete(
+  "/academic-years/:id",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ params: courseOfferingParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const id = (req.params as { id: string }).id;
+      const result = await prisma.academicYear.deleteMany({
+        where: { id, organizationId: req.organizationId! },
+      });
+      await assertUpdated(result.count, "Academic year not found");
+      res.json({ status: "success", data: { id } });
     } catch (error) {
       next(error);
     }
@@ -246,6 +314,57 @@ router.post(
   }
 );
 
+router.put(
+  "/batches/:id",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ params: courseOfferingParamsSchema, body: batchUpdateSchema }),
+  async (req, res, next) => {
+    try {
+      const id = (req.params as { id: string }).id;
+      const result = await prisma.batch.updateMany({
+        where: { id, organizationId: req.organizationId! },
+        data: req.body,
+      });
+      await assertUpdated(result.count, "Batch not found");
+      const batch = await prisma.batch.findFirst({
+        where: { id, organizationId: req.organizationId! },
+        include: {
+          program: { select: { id: true, name: true, code: true } },
+          academicYear: { select: { id: true, name: true } },
+          currentSemester: { select: { id: true, name: true } },
+          classTeacher: { select: { id: true, name: true, email: true } },
+          _count: { select: { students: true, batchSubjects: true, courseOfferings: true } },
+        },
+      });
+      res.json({ status: "success", data: batch });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.delete(
+  "/batches/:id",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ params: courseOfferingParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const id = (req.params as { id: string }).id;
+      const result = await prisma.batch.deleteMany({
+        where: { id, organizationId: req.organizationId! },
+      });
+      await assertUpdated(result.count, "Batch not found");
+      res.json({ status: "success", data: { id } });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 router.get("/subjects", authenticate, requireOrganization, async (req, res, next) => {
   try {
     res.json({ status: "success", data: await listSubjects(req.organizationId!) });
@@ -267,6 +386,54 @@ router.post(
         organizationId: req.organizationId!,
       });
       res.status(201).json({ status: "success", data: subject });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.patch(
+  "/subjects/:id",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN, UserRole.FACULTY),
+  requireOrganization,
+  validate({ params: courseOfferingParamsSchema, body: subjectUpdateSchema }),
+  async (req, res, next) => {
+    try {
+      const id = (req.params as { id: string }).id;
+      const result = await prisma.subject.updateMany({
+        where: { id, organizationId: req.organizationId! },
+        data: {
+          ...req.body,
+          courseOutcomes: req.body.courseOutcomes ?? undefined,
+        },
+      });
+      await assertUpdated(result.count, "Subject not found");
+      const subject = await prisma.subject.findFirst({
+        where: { id, organizationId: req.organizationId! },
+      });
+      res.json({ status: "success", data: subject });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.delete(
+  "/subjects/:id",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ params: courseOfferingParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const id = (req.params as { id: string }).id;
+      const result = await prisma.subject.updateMany({
+        where: { id, organizationId: req.organizationId! },
+        data: { isActive: false },
+      });
+      await assertUpdated(result.count, "Subject not found");
+      res.json({ status: "success", data: { id } });
     } catch (error) {
       next(error);
     }

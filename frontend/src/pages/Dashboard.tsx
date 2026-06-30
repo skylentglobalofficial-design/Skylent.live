@@ -28,11 +28,12 @@ export default function Dashboard() {
   // 1. Fetch Data Logic
   useEffect(() => {
     const fetchDashboardData = async () => {
+      if (!user) return;
+
       try {
         setLoading(true);
-        // THE REAL CALL
-        const { data } = await api.get("/dashboard/stats");
-        setStatsData(data);
+        const { data } = await api.get(dashboardPath(user.role));
+        setStatsData(normalizeDashboardStats(user.role, data));
       } catch (error) {
         console.error("Failed to load dashboard", error);
       } finally {
@@ -40,7 +41,7 @@ export default function Dashboard() {
       }
     };
 
-    if (user) fetchDashboardData();
+    fetchDashboardData();
   }, [user]);
 
   // 2. Loading State
@@ -175,4 +176,45 @@ export default function Dashboard() {
       </div>
     </div>
   );
+}
+
+function dashboardPath(role?: string) {
+  if (role === "admin") return "/dashboard/admin";
+  if (role === "teacher") return "/dashboard/faculty";
+  return "/dashboard/student";
+}
+
+function normalizeDashboardStats(role: string | undefined, data: any) {
+  if (role === "admin") {
+    return {
+      totalStudents: data.students,
+      totalTeachers: data.faculty,
+      activeExams: data.publishedResults,
+      avgAttendance: `${data.activeTimetables || 0} active timetable(s)`,
+      recentActivity: [
+        `${data.programs || 0} programs configured`,
+        `${data.batches || 0} batches configured`,
+        `${data.courseOfferings || 0} course offerings active`,
+      ],
+    };
+  }
+
+  if (role === "teacher") {
+    const nextPeriod = data.todayPeriods?.[0];
+    return {
+      myClassesCount: data.stats?.assignedCourses || 0,
+      pendingGrading: data.stats?.pendingSubmissions || 0,
+      nextClass: nextPeriod?.courseOffering?.title || "No classes",
+      nextClassTime: nextPeriod
+        ? `${nextPeriod.startTime} - ${nextPeriod.endTime}`
+        : "Enjoy your day!",
+    };
+  }
+
+  return {
+    myAttendance: `${data.stats?.averageProgress || 0}% progress`,
+    pendingAssignments: data.recentResults?.length || 0,
+    nextExam: data.todayPeriods?.[0]?.courseOffering?.title || "None",
+    nextExamDate: data.todayPeriods?.[0]?.startTime || "Keep studying!",
+  };
 }

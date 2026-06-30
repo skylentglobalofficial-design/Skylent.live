@@ -13,7 +13,7 @@ import {
 import { FieldGroup } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { CustomInput } from "@/components/global/CustomInput";
-import { api } from "@/lib/api";
+import { api, saveAuthSession, toApiRole } from "@/lib/api";
 import { CustomSelect } from "@/components/global/CustomSelect";
 import { useEffect, useState } from "react";
 // import { useAuth } from "@/hooks/AuthProvider";
@@ -43,10 +43,10 @@ const createSchema = (type: FormType) => {
           ? z
               .string()
               .optional()
-              .refine((val) => !val || val.length >= 6, {
-                message: "Password must be at least 6 characters",
+              .refine((val) => !val || val.length >= 8, {
+                message: "Password must be at least 8 characters",
               })
-          : z.string().min(6, "Password must be at least 6 characters"),
+          : z.string().min(8, "Password must be at least 8 characters"),
       confirmPassword:
         type === "create"
           ? z.string().min(8, {
@@ -153,28 +153,32 @@ const UniversalUserForm = ({ type, initialData, onSuccess, role }: Props) => {
 
   async function onSubmit(data: FormValues) {
     try {
-      // console.log(data);
-      const payload = {
-        studentClass: data.classId ? data.classId : undefined,
-        teacherSubjects: data.subjectIds ? data.subjectIds : [],
-        // role: role,
-        ...data,
-      };
       if (isLogin) {
-        const { data: user } = await api.post("/users/login", {
+        const { data: auth } = await api.post("/auth/login", {
           email: data.email,
           password: data.password,
         });
-        //   todo: set user context
-        console.log(user);
+        saveAuthSession(auth.token, auth.user);
         toast.success("Logged in successfully");
         window.location.href = "/dashboard";
       } else if (type === "create") {
-        await api.post("/users/register", payload);
+        await api.post("/users", {
+          name: data.name,
+          email: data.email,
+          password: data.password,
+          role: toApiRole(data.role || role),
+          batchId: data.classId || undefined,
+        });
         toast.success("Account created successfully!");
         if (onSuccess) onSuccess();
       } else if (type === "update" && initialData?._id) {
-        await api.put(`/users/update/${initialData._id}`, payload);
+        await api.put(`/users/${initialData._id}`, {
+          name: data.name,
+          email: data.email,
+          password: data.password || undefined,
+          role: toApiRole(data.role || role),
+          batchId: data.classId || undefined,
+        });
         toast.success("User updated successfully");
         if (onSuccess) onSuccess();
       }

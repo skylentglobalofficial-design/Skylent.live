@@ -2,7 +2,14 @@ import { Router } from "express";
 import { AccountStatus, UserRole } from "@prisma/client";
 import { z } from "zod";
 import { authenticate, requireOrganization, requireRole, validate } from "../middleware/index.js";
-import { createUser, createUsersBulk, listUsers } from "../services/user.service.js";
+import {
+  createUser,
+  createUsersBulk,
+  deactivateUser,
+  getUserProfile,
+  listUsers,
+  updateUser,
+} from "../services/user.service.js";
 
 const router = Router();
 
@@ -17,6 +24,18 @@ const createUserSchema = z.object({
   batchId: z.string().uuid().optional(),
   designation: z.string().optional(),
   department: z.string().optional(),
+});
+
+const updateUserSchema = createUserSchema
+  .partial()
+  .extend({
+    password: z.string().min(8).optional(),
+    status: z.nativeEnum(AccountStatus).optional(),
+    batchId: z.string().uuid().nullable().optional(),
+  });
+
+const idParamsSchema = z.object({
+  id: z.string().uuid(),
 });
 
 const admissionRecordSchema = z.object({
@@ -80,6 +99,15 @@ router.get(
   }
 );
 
+router.get("/profile", authenticate, async (req, res, next) => {
+  try {
+    const user = await getUserProfile(req.user!.id);
+    res.json({ status: "success", data: user });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post(
   "/",
   authenticate,
@@ -114,6 +142,45 @@ router.post(
         users: req.body.users,
       });
       res.status(201).json({ status: "success", data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.put(
+  "/:id",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  validate({ params: idParamsSchema, body: updateUserSchema }),
+  async (req, res, next) => {
+    try {
+      const user = await updateUser({
+        id: (req.params as { id: string }).id,
+        actorRole: req.user!.role,
+        actorOrganizationId: req.organizationId,
+        data: req.body,
+      });
+      res.json({ status: "success", data: user });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.delete(
+  "/:id",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  validate({ params: idParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const user = await deactivateUser({
+        id: (req.params as { id: string }).id,
+        actorRole: req.user!.role,
+        actorOrganizationId: req.organizationId,
+      });
+      res.json({ status: "success", data: user });
     } catch (error) {
       next(error);
     }

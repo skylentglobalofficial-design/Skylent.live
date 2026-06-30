@@ -88,6 +88,7 @@ export function listBatches(organizationId: string) {
     include: {
       program: { select: { id: true, name: true, code: true } },
       academicYear: { select: { id: true, name: true } },
+      currentSemester: { select: { id: true, name: true } },
       classTeacher: { select: { id: true, name: true, email: true } },
       _count: { select: { students: true, batchSubjects: true, courseOfferings: true } },
     },

@@ -91,22 +91,18 @@ export function SubjectForm({
   }, [initialData, form, open]);
 
   const onSubmit = async (values: SubjectFormValues) => {
-    // console.log("Submitting:", values);
     try {
-      // Logic: Convert empty array -> null for the backend
       const payload = {
-        ...values,
-        teacher:
-          !values.teacher || values.teacher.length === 0
-            ? null
-            : values.teacher,
+        name: values.name,
+        code: values.code,
+        isActive: values.isActive,
       };
 
       if (initialData) {
-        await api.patch(`/subjects/update/${initialData._id}`, payload);
+        await api.patch(`/subjects/${initialData._id}`, payload);
         toast.success("Subject updated successfully");
       } else {
-        await api.post("/subjects/create", payload);
+        await api.post("/subjects", payload);
         toast.success("Subject created successfully");
       }
       onSuccess();

@@ -28,7 +28,7 @@ import { useLocation, useNavigate } from "react-router";
 import { useAuth } from "@/hooks/AuthProvider";
 import { useMemo } from "react";
 import { toast } from "sonner";
-import { api } from "@/lib/api";
+import { clearAuthSession } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ThemeToogle } from "./ThemeToogle";
@@ -201,11 +201,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const logout = async () => {
     try {
-      await api.post("/users/logout").finally(() => {
-        setUser(null);
-        navigate("/login");
-        toast.success("Logged out successfully");
-      });
+      clearAuthSession();
+      setUser(null);
+      navigate("/login");
+      toast.success("Logged out successfully");
     } catch (error) {
       console.error("Logout failed:", error);
       toast.error("Logout failed. Please try again.");

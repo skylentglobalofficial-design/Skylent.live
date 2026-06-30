@@ -18,7 +18,6 @@ import {
 import type { Class } from "@/types";
 import { CustomInput } from "@/components/global/CustomInput";
 import { CustomSelect } from "@/components/global/CustomSelect";
-import { CustomMultiSelect } from "@/components/global/CustomMultiSelect";
 import Modal from "@/components/global/Modal";
 
 interface Option {
@@ -35,9 +34,9 @@ interface Props {
 const ClassForm = ({ open, onOpenChange, initialData, onSuccess }: Props) => {
   const [teachers, setTeachers] = useState<Option[]>([]);
   const [years, setYears] = useState<Option[]>([]);
+  const [programs, setPrograms] = useState<Option[]>([]);
+  const [semesters, setSemesters] = useState<Option[]>([]);
   const [loadingOptions, setLoadingOptions] = useState(false);
-  const [loadingSubjects, setLoadingSubjects] = useState(false);
-  const [subjects, setSubjects] = useState<Option[]>([]);
 
   // fetch teachers and years
   useEffect(() => {
@@ -45,12 +44,17 @@ const ClassForm = ({ open, onOpenChange, initialData, onSuccess }: Props) => {
       const fetchData = async () => {
         setLoadingOptions(true);
         try {
-          const [teachersRes, yearsRes] = await Promise.all([
+          const [teachersRes, yearsRes, programsRes, semestersRes] =
+            await Promise.all([
             api.get("/users?role=teacher"),
             api.get("/academic-years"),
-          ]);
+              api.get("/programs"),
+              api.get("/semesters"),
+            ]);
           setTeachers(teachersRes.data.users);
           setYears(yearsRes.data.years);
+          setPrograms(programsRes.data);
+          setSemesters(semestersRes.data);
         } catch (error) {
           toast.error("Failed to load options");
         } finally {
@@ -61,23 +65,6 @@ const ClassForm = ({ open, onOpenChange, initialData, onSuccess }: Props) => {
     }
   }, [open]);
 
-  //   fetch subjects
-  useEffect(() => {
-    const fetchSubjects = async () => {
-      try {
-        setLoadingSubjects(true);
-        const { data } = await api.get("/subjects");
-        setSubjects(data.subjects);
-        setLoadingSubjects(false);
-      } catch (error) {
-        toast.error("Failed to load subjects");
-      } finally {
-        setLoadingOptions(false);
-      }
-    };
-    fetchSubjects();
-  }, []);
-
   //   form
   const form = useForm<ClassFormValues>({
     resolver: zodResolver(classFormSchema) as Resolver<ClassFormValues>,
@@ -85,8 +72,9 @@ const ClassForm = ({ open, onOpenChange, initialData, onSuccess }: Props) => {
       name: "",
       capacity: 40,
       academicYear: "",
+      programId: "",
+      currentSemesterId: "",
       classTeacher: "",
-      subjectIds: [],
     },
   });
 
@@ -97,16 +85,18 @@ const ClassForm = ({ open, onOpenChange, initialData, onSuccess }: Props) => {
         name: initialData.name,
         capacity: initialData.capacity,
         academicYear: initialData.academicYear?._id || "",
+        programId: initialData.program?._id || "",
+        currentSemesterId: initialData.currentSemester?._id || "",
         classTeacher: initialData.classTeacher?._id || "",
-        subjectIds: initialData.subjects.map((s) => s._id),
       });
     } else {
       form.reset({
         name: "",
         capacity: 40,
         academicYear: "",
+        programId: "",
+        currentSemesterId: "",
         classTeacher: "",
-        subjectIds: [],
       });
     }
   }, [initialData, form, open]);
@@ -114,18 +104,21 @@ const ClassForm = ({ open, onOpenChange, initialData, onSuccess }: Props) => {
   const onSubmit = async (data: ClassFormValues) => {
     try {
       const payload = {
-        ...data,
-        classTeacher:
+        name: data.name,
+        capacity: data.capacity,
+        academicYearId: data.academicYear,
+        programId: data.programId,
+        currentSemesterId: data.currentSemesterId || undefined,
+        classTeacherId:
           data.classTeacher === "unassigned" || data.classTeacher === ""
-            ? null
+            ? undefined
             : data.classTeacher,
-        subjects: data.subjectIds,
       };
       if (initialData) {
-        await api.put(`/classes/update/${initialData._id}`, payload);
+        await api.put(`/batches/${initialData._id}`, payload);
         toast.success("Class updated successfully");
       } else {
-        await api.post("/classes/create", payload);
+        await api.post("/batches", payload);
         toast.success("Class created successfully");
       }
       onSuccess();
@@ -142,9 +135,13 @@ const ClassForm = ({ open, onOpenChange, initialData, onSuccess }: Props) => {
     label: year.name,
     value: year._id,
   }));
-  const subjectOptions = subjects.map((subject) => ({
-    label: subject.name,
-    value: subject._id,
+  const programOptions = programs.map((program) => ({
+    label: program.name,
+    value: program._id,
+  }));
+  const semesterOptions = semesters.map((semester) => ({
+    label: semester.name,
+    value: semester._id,
   }));
   const teachersOptions = teachers.map((teacher) => ({
     label: teacher.name,
@@ -180,8 +177,28 @@ const ClassForm = ({ open, onOpenChange, initialData, onSuccess }: Props) => {
           <div className="grid grid-cols-2 gap-4">
             <CustomSelect
               control={form.control}
+              name="programId"
+              label="Program"
+              placeholder="Select Program"
+              options={programOptions}
+              disabled={pending}
+              loading={loadingOptions}
+            />
+            <CustomSelect
+              control={form.control}
+              name="currentSemesterId"
+              label="Current Semester"
+              placeholder="Select Semester"
+              options={semesterOptions}
+              disabled={pending}
+              loading={loadingOptions}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <CustomSelect
+              control={form.control}
               name="classTeacher"
-              label="Year"
+              label="Class Teacher"
               placeholder="Select Teacher"
               options={teachersOptions}
               disabled={pending}
@@ -201,15 +218,6 @@ const ClassForm = ({ open, onOpenChange, initialData, onSuccess }: Props) => {
               )}
             />
           </div>
-          <CustomMultiSelect
-            control={form.control}
-            name="subjectIds"
-            label="Subjects"
-            placeholder="Select subjects..."
-            options={subjectOptions}
-            loading={loadingSubjects}
-            disabled={pending}
-          />
         </FieldGroup>
         <Button
           className="w-full mt-2"

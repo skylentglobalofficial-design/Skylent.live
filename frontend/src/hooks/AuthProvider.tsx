@@ -1,5 +1,5 @@
 import { createContext, useState, useEffect, useContext } from "react";
-import { api } from "@/lib/api";
+import { api, clearAuthSession, getAuthToken } from "@/lib/api";
 import type { academicYear, user } from "@/types";
 
 // 1. Create Context
@@ -21,31 +21,46 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [year, setYear] = useState<academicYear | null>(null);
 
   useEffect(() => {
-    const checkAuth = async () => {
+    let mounted = true;
+
+    const bootstrap = async () => {
+      if (!getAuthToken()) {
+        setUser(null);
+        setYear(null);
+        setLoading(false);
+        return;
+      }
+
       try {
         setLoading(true);
-        const { data } = await api.get("/users/profile");
-        setUser(data.user);
+        const [profileRes, yearsRes] = await Promise.all([
+          api.get("/users/profile"),
+          api.get("/academic-years").catch(() => ({ data: { years: [] } })),
+        ]);
+
+        if (!mounted) return;
+
+        const years = yearsRes.data.years || [];
+        setUser(profileRes.data.user);
+        setYear(
+          years.find((item: academicYear) => item.isCurrent) || years[0] || null
+        );
       } catch (error) {
         console.log(error);
-        setLoading(false);
+        clearAuthSession();
+        if (!mounted) return;
         setUser(null);
-      }
-    };
-    const fetchYear = async () => {
-      try {
-        const { data } = await api.get("/academic-years/current");
-        setYear(data);
-        setLoading(false);
-      } catch (error) {
-        console.log(error);
-        setLoading(false);
         setYear(null);
+      } finally {
+        if (mounted) setLoading(false);
       }
     };
 
-    checkAuth();
-    fetchYear();
+    bootstrap();
+
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   return (

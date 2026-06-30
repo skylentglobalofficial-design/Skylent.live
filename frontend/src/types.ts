@@ -28,9 +28,12 @@ export interface Class {
   _id: string;
   name: string; // e.g., "Grade 10"
   academicYear: academicYear; // Link to "2024-2025"
-  classTeacher: user; // The main teacher in charge
-  subjects: subject[]; // List of subjects taught in this class
-  students: user[]; // List of students enrolled
+  program?: { _id: string; name: string; code?: string };
+  currentSemester?: { _id: string; name: string };
+  classTeacher?: user; // The main teacher in charge
+  subjects?: subject[]; // List of subjects taught in this class
+  students?: user[]; // List of students enrolled
+  studentCount?: number;
   capacity: number; // Max students allowed (optional)
 }
 

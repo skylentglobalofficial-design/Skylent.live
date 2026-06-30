@@ -219,7 +219,7 @@ export function listUsers(filters: {
     where: {
       organizationId: filters.organizationId,
       role: filters.role,
-      status: filters.status,
+      status: filters.status ?? AccountStatus.ACTIVE,
     },
     skip: (page - 1) * limit,
     take: limit,
@@ -246,4 +246,126 @@ export function listUsers(filters: {
       },
     },
   });
+}
+
+export async function getUserProfile(id: string) {
+  const user = await prisma.user.findUnique({
+    where: { id },
+    include: {
+      organization: {
+        select: { id: true, name: true, slug: true },
+      },
+      batch: {
+        select: { id: true, name: true },
+      },
+    },
+  });
+
+  if (!user) {
+    throw ApiError.notFound("User not found");
+  }
+
+  const { password: _password, ...safeUser } = user;
+  return safeUser;
+}
+
+export async function updateUser(input: {
+  id: string;
+  actorRole: UserRole;
+  actorOrganizationId?: string | null;
+  data: {
+    name?: string;
+    email?: string;
+    password?: string;
+    role?: UserRole;
+    organizationId?: string;
+    phone?: string;
+    enrollmentNo?: string;
+    batchId?: string | null;
+    designation?: string;
+    department?: string;
+    status?: AccountStatus;
+  };
+}) {
+  const existing = await prisma.user.findFirst({
+    where: {
+      id: input.id,
+      ...(input.actorRole === UserRole.SUPER_ADMIN
+        ? {}
+        : { organizationId: input.actorOrganizationId || undefined }),
+    },
+  });
+
+  if (!existing) {
+    throw ApiError.notFound("User not found");
+  }
+
+  if (input.data.email && input.data.email !== existing.email) {
+    const duplicate = await prisma.user.findUnique({ where: { email: input.data.email } });
+    if (duplicate) {
+      throw ApiError.conflict("A user with this email already exists", { field: "email" });
+    }
+  }
+
+  const updateData = { ...input.data };
+  if (input.actorRole !== UserRole.SUPER_ADMIN) {
+    delete updateData.organizationId;
+  }
+
+  if (updateData.password) {
+    updateData.password = await bcrypt.hash(updateData.password, 10);
+  } else {
+    delete updateData.password;
+  }
+
+  const user = await prisma.user.update({
+    where: { id: input.id },
+    data: updateData,
+    include: {
+      organization: {
+        select: { id: true, name: true, slug: true },
+      },
+      batch: {
+        select: { id: true, name: true },
+      },
+    },
+  });
+
+  const { password: _password, ...safeUser } = user;
+  return safeUser;
+}
+
+export async function deactivateUser(input: {
+  id: string;
+  actorRole: UserRole;
+  actorOrganizationId?: string | null;
+}) {
+  const existing = await prisma.user.findFirst({
+    where: {
+      id: input.id,
+      ...(input.actorRole === UserRole.SUPER_ADMIN
+        ? {}
+        : { organizationId: input.actorOrganizationId || undefined }),
+    },
+  });
+
+  if (!existing) {
+    throw ApiError.notFound("User not found");
+  }
+
+  const user = await prisma.user.update({
+    where: { id: input.id },
+    data: { status: AccountStatus.INACTIVE },
+    include: {
+      organization: {
+        select: { id: true, name: true, slug: true },
+      },
+      batch: {
+        select: { id: true, name: true },
+      },
+    },
+  });
+
+  const { password: _password, ...safeUser } = user;
+  return safeUser;
 }

@@ -74,11 +74,18 @@ const AcademicYearForm = ({
 
   const onSubmit = async (data: FormValues) => {
     try {
+      const payload = {
+        name: data.name,
+        fromDate: data.fromYear,
+        toDate: data.toYear,
+        status: data.isCurrent ? "ACTIVE" : "UPCOMING",
+      };
+
       if (initialData) {
-        await api.patch(`/academic-years/update/${initialData._id}`, data);
+        await api.patch(`/academic-years/${initialData._id}`, payload);
         toast.success("Academic year updated");
       } else {
-        await api.post("/academic-years/create", data);
+        await api.post("/academic-years", payload);
         toast.success("Academic year created");
       }
       onSuccess();

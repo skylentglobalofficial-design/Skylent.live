@@ -84,7 +84,8 @@ const ClassTable = ({
                 <TableCell>
                   <div className="flex items-center gap-1">
                     <Users className="h-4 w-4 text-muted-foreground" />
-                    {cls.students?.length || 0} / {cls.capacity}
+                    {cls.studentCount ?? cls.students?.length ?? 0} /{" "}
+                    {cls.capacity}
                   </div>
                 </TableCell>
                 <TableCell className="text-right">
