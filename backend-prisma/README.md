@@ -9,10 +9,28 @@ bun install
 cp .env.example .env
 bun run prisma:generate
 bun run prisma:migrate
+bun run prisma:seed
 bun run dev
 ```
 
 The existing Mongo backend in `../backend` is untouched.
+
+## Demo Users
+
+After migrations are applied to a real database, run:
+
+```bash
+bun run prisma:seed
+```
+
+It creates a demo tenant, academic setup, one course offering, and these users:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | admin@demo.edunexus.test | Test@12345 |
+| Teacher | teacher@demo.edunexus.test | Test@12345 |
+| Student | student@demo.edunexus.test | Test@12345 |
+| Parent | parent@demo.edunexus.test | Test@12345 |
 
 ## Scale Notes
 
