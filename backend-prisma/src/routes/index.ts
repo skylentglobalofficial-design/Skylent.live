@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { auditMutations } from "../middleware/index.js";
 import healthRoutes from "./health.js";
 import authRoutes from "./auth.js";
 import organizationRoutes from "./organizations.js";
@@ -23,6 +24,7 @@ import placementRoutes from "./placements.js";
 
 const router = Router();
 
+router.use(auditMutations);
 router.use(healthRoutes);
 router.use("/api/auth", authRoutes);
 router.use("/api/organizations", organizationRoutes);
