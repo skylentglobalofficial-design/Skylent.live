@@ -18,6 +18,7 @@ import ActivityLogs from "@/pages/admin/ActivityLogs";
 import GeneralSettings from "@/pages/settings/GeneralSettings";
 import RolesPermissions from "@/pages/settings/RolesPermissions";
 import Fees from "@/pages/finance/Fees";
+import Placements from "@/pages/placements/Placements";
 
 export const router = createBrowserRouter([
   {
@@ -109,6 +110,10 @@ export const router = createBrowserRouter([
           {
             path: "finance/fees",
             element: <Fees />,
+          },
+          {
+            path: "placements",
+            element: <Placements />,
           },
           {
             path: "lms/exams/:id",

@@ -83,7 +83,7 @@ export default function Dashboard() {
             </Button>
           )}
           {user?.role === "teacher" && (
-            <Button onClick={() => navigate("/lms/quizzes")}>
+            <Button onClick={() => navigate("/lms/exams")}>
               Create Quiz
             </Button>
           )}

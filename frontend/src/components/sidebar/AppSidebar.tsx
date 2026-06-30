@@ -7,6 +7,7 @@ import {
   Users,
   LayoutDashboard,
   Banknote,
+  BriefcaseBusiness,
   type LucideIcon,
   LogOut,
 } from "lucide-react";
@@ -137,6 +138,13 @@ export const sidebardata = {
           roles: ["admin"], // Only Admin can see other Admins
         },
       ],
+    },
+    {
+      title: "Career",
+      url: "#",
+      icon: BriefcaseBusiness,
+      roles: ["admin", "student"],
+      items: [{ title: "Placements", url: "/placements" }],
     },
     {
       title: "Finance",
