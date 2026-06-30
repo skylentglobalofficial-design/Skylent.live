@@ -324,6 +324,22 @@ enum PaymentTransactionStatus {
   REFUNDED
 }
 
+enum StudentFeeStatus {
+  PENDING
+  PARTIAL
+  PAID
+  OVERDUE
+  WAIVED
+  CANCELLED
+}
+
+enum StudentFeePaymentStatus {
+  INITIATED
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
 enum StudentDocumentType {
   PHOTO
   ID_PROOF
@@ -398,6 +414,9 @@ model Organization {
   studentBankDetails StudentBankDetail[]
   feedbackForms      FeedbackForm[]
   feedbackResponses  FeedbackResponse[]
+  feeStructures      FeeStructure[]
+  studentFees        StudentFee[]
+  studentFeePayments StudentFeePayment[]
 
   @@map("organizations")
 }
@@ -502,6 +521,10 @@ model User {
   roleAssignments       UserRoleAssignment[]
   feedbackFormsCreated  FeedbackForm[]          @relation("FeedbackFormCreator")
   feedbackResponses     FeedbackResponse[]      @relation("FeedbackRespondent")
+  feeStructuresCreated  FeeStructure[]          @relation("FeeStructureCreator")
+  studentFees           StudentFee[]            @relation("StudentFees")
+  feePayments           StudentFeePayment[]     @relation("StudentFeePayments")
+  feePaymentsRecorded   StudentFeePayment[]     @relation("FeePaymentRecorder")
 
   @@index([organizationId])
   @@index([batchId])
@@ -633,6 +656,7 @@ model AcademicYear {
   courseOfferings CourseOffering[]
   timetables      Timetable[]
   resultDeclarations ResultDeclaration[]
+  feeStructures   FeeStructure[]
 
   @@unique([name, organizationId])
   @@index([organizationId])
@@ -656,6 +680,7 @@ model Semester {
   courseOfferings CourseOffering[]
   timetables      Timetable[]
   resultDeclarations ResultDeclaration[]
+  feeStructures   FeeStructure[]
 
   @@index([academicYearId])
   @@index([organizationId])
@@ -726,6 +751,7 @@ model Batch {
   assignments        Assignment[]
   attendanceSessions AttendanceSession[]
   resultDeclarations ResultDeclaration[]
+  feeStructures      FeeStructure[]
 
   @@unique([name, organizationId, academicYearId])
   @@index([organizationId])
@@ -1801,6 +1827,91 @@ model PaymentTransaction {
   @@index([organizationId, status])
   @@index([invoiceId])
   @@map("payment_transactions")
+}
+
+// ============================================================
+// STUDENT FINANCE
+// ============================================================
+
+model FeeStructure {
+  id             String   @id @default(uuid())
+  organizationId String
+  academicYearId String?
+  semesterId     String?
+  batchId        String?
+  createdById    String?
+  name           String
+  description    String?
+  amount         Decimal  @db.Decimal(12, 2)
+  currency       String   @default("INR")
+  dueDate        DateTime
+  components     Json?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id], onDelete: SetNull)
+  semester     Semester?     @relation(fields: [semesterId], references: [id], onDelete: SetNull)
+  batch        Batch?        @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  createdBy    User?         @relation("FeeStructureCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  studentFees  StudentFee[]
+
+  @@index([organizationId, isActive])
+  @@index([batchId])
+  @@index([academicYearId, semesterId])
+  @@map("fee_structures")
+}
+
+model StudentFee {
+  id             String           @id @default(uuid())
+  organizationId String
+  feeStructureId String
+  studentId      String
+  amount         Decimal          @db.Decimal(12, 2)
+  currency       String           @default("INR")
+  dueDate        DateTime
+  status         StudentFeeStatus @default(PENDING)
+  paidAmount     Decimal          @default(0) @db.Decimal(12, 2)
+  paidAt         DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  feeStructure FeeStructure        @relation(fields: [feeStructureId], references: [id], onDelete: Cascade)
+  student      User                @relation("StudentFees", fields: [studentId], references: [id], onDelete: Cascade)
+  payments     StudentFeePayment[]
+
+  @@unique([feeStructureId, studentId])
+  @@index([organizationId, status])
+  @@index([studentId, status])
+  @@map("student_fees")
+}
+
+model StudentFeePayment {
+  id             String                  @id @default(uuid())
+  organizationId String
+  studentFeeId   String
+  studentId      String
+  recordedById   String?
+  amount         Decimal                 @db.Decimal(12, 2)
+  currency       String                  @default("INR")
+  method         String?
+  providerRef    String?
+  status         StudentFeePaymentStatus @default(SUCCESS)
+  paidAt         DateTime?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  studentFee   StudentFee   @relation(fields: [studentFeeId], references: [id], onDelete: Cascade)
+  student      User         @relation("StudentFeePayments", fields: [studentId], references: [id], onDelete: Cascade)
+  recordedBy   User?        @relation("FeePaymentRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status])
+  @@index([studentFeeId])
+  @@index([studentId])
+  @@map("student_fee_payments")
 }
 
 // ============================================================

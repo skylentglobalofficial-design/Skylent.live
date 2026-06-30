@@ -21,6 +21,7 @@ import activityLogRoutes from "./activity-logs.js";
 import platformSettingRoutes from "./platform-settings.js";
 import cmsRoutes from "./cms.js";
 import placementRoutes from "./placements.js";
+import studentFinanceRoutes from "./student-finance.js";
 
 const router = Router();
 
@@ -45,6 +46,7 @@ router.use("/api", activityLogRoutes);
 router.use("/api", platformSettingRoutes);
 router.use("/api", cmsRoutes);
 router.use("/api", placementRoutes);
+router.use("/api", studentFinanceRoutes);
 router.use("/api", academicRoutes);
 
 export default router;
