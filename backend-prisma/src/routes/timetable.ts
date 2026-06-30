@@ -14,6 +14,7 @@ import {
   createImportJob,
   createRoom,
   createTimetable,
+  importTimetablePeriods,
   listImportJobs,
   listRooms,
   listTimetables,
@@ -55,6 +56,12 @@ const periodSchema = z.object({
   subjectId: z.string().uuid().optional(),
   teacherId: z.string().uuid().optional(),
   roomId: z.string().uuid().optional(),
+});
+
+const periodImportSchema = z.object({
+  replaceExisting: z.boolean().optional(),
+  importJobId: z.string().uuid().optional(),
+  periods: z.array(periodSchema).min(1).max(500),
 });
 
 const importJobSchema = z.object({
@@ -151,6 +158,30 @@ router.post(
         timetableId: id,
       });
       res.status(201).json({ status: "success", data: period });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/timetables/:id/periods/import",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ params: timetableParamsSchema, body: periodImportSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const periods = await importTimetablePeriods({
+        organizationId: req.organizationId!,
+        actor: req.user!,
+        timetableId: id,
+        periods: req.body.periods,
+        replaceExisting: req.body.replaceExisting,
+        importJobId: req.body.importJobId,
+      });
+      res.status(201).json({ status: "success", data: periods });
     } catch (error) {
       next(error);
     }

@@ -205,6 +205,274 @@ export async function addTimetablePeriod(input: {
   });
 }
 
+type TimetablePeriodInput = {
+  day: DayOfWeek;
+  startTime: string;
+  endTime: string;
+  courseOfferingId?: string;
+  teachingAssignmentId?: string;
+  subjectId?: string;
+  teacherId?: string;
+  roomId?: string;
+};
+
+function assertNoInternalPeriodClashes(periods: TimetablePeriodInput[]) {
+  for (let i = 0; i < periods.length; i += 1) {
+    for (let j = i + 1; j < periods.length; j += 1) {
+      const first = periods[i];
+      const second = periods[j];
+      if (
+        first.day === second.day &&
+        first.startTime < second.endTime &&
+        first.endTime > second.startTime
+      ) {
+        throw ApiError.conflict(`Imported rows ${i + 1} and ${j + 1} overlap`);
+      }
+    }
+  }
+}
+
+async function assertTimetablePeriodReferences(input: {
+  organizationId: string;
+  batchId: string;
+  periods: TimetablePeriodInput[];
+}) {
+  const courseOfferingIds = [...new Set(input.periods.flatMap((period) => period.courseOfferingId ?? []))];
+  const teachingAssignmentIds = [
+    ...new Set(input.periods.flatMap((period) => period.teachingAssignmentId ?? [])),
+  ];
+  const subjectIds = [...new Set(input.periods.flatMap((period) => period.subjectId ?? []))];
+  const teacherIds = [...new Set(input.periods.flatMap((period) => period.teacherId ?? []))];
+  const roomIds = [...new Set(input.periods.flatMap((period) => period.roomId ?? []))];
+
+  const [courseOfferings, teachingAssignments, subjects, teachers, rooms] = await Promise.all([
+    courseOfferingIds.length
+      ? prisma.courseOffering.count({
+          where: {
+            id: { in: courseOfferingIds },
+            organizationId: input.organizationId,
+            batchId: input.batchId,
+          },
+        })
+      : 0,
+    teachingAssignmentIds.length
+      ? prisma.teachingAssignment.count({
+          where: {
+            id: { in: teachingAssignmentIds },
+            organizationId: input.organizationId,
+            courseOffering: { batchId: input.batchId },
+          },
+        })
+      : 0,
+    subjectIds.length
+      ? prisma.subject.count({
+          where: { id: { in: subjectIds }, organizationId: input.organizationId },
+        })
+      : 0,
+    teacherIds.length
+      ? prisma.user.count({
+          where: {
+            id: { in: teacherIds },
+            organizationId: input.organizationId,
+            role: UserRole.FACULTY,
+          },
+        })
+      : 0,
+    roomIds.length
+      ? prisma.room.count({
+          where: { id: { in: roomIds }, organizationId: input.organizationId },
+        })
+      : 0,
+  ]);
+
+  if (courseOfferings !== courseOfferingIds.length) {
+    throw ApiError.badRequest("One or more courseOfferingId values are invalid for this timetable");
+  }
+  if (teachingAssignments !== teachingAssignmentIds.length) {
+    throw ApiError.badRequest("One or more teachingAssignmentId values are invalid");
+  }
+  if (subjects !== subjectIds.length) {
+    throw ApiError.badRequest("One or more subjectId values are invalid");
+  }
+  if (teachers !== teacherIds.length) {
+    throw ApiError.badRequest("One or more teacherId values are invalid");
+  }
+  if (rooms !== roomIds.length) {
+    throw ApiError.badRequest("One or more roomId values are invalid");
+  }
+}
+
+async function assertNoExternalTimetableClashes(input: {
+  organizationId: string;
+  timetableId: string;
+  periods: TimetablePeriodInput[];
+}) {
+  for (const [index, period] of input.periods.entries()) {
+    if (period.teacherId) {
+      const teacherClash = await prisma.timetablePeriod.findFirst({
+        where: {
+          timetableId: { not: input.timetableId },
+          teacherId: period.teacherId,
+          day: period.day,
+          startTime: { lt: period.endTime },
+          endTime: { gt: period.startTime },
+          timetable: {
+            organizationId: input.organizationId,
+            status: TimetableStatus.PUBLISHED,
+          },
+        },
+      });
+
+      if (teacherClash) {
+        throw ApiError.conflict(`Teacher has a published class clash at imported row ${index + 1}`);
+      }
+    }
+
+    if (period.roomId) {
+      const roomClash = await prisma.timetablePeriod.findFirst({
+        where: {
+          timetableId: { not: input.timetableId },
+          roomId: period.roomId,
+          day: period.day,
+          startTime: { lt: period.endTime },
+          endTime: { gt: period.startTime },
+          timetable: {
+            organizationId: input.organizationId,
+            status: TimetableStatus.PUBLISHED,
+          },
+        },
+      });
+
+      if (roomClash) {
+        throw ApiError.conflict(`Room has a published booking clash at imported row ${index + 1}`);
+      }
+    }
+  }
+}
+
+export async function importTimetablePeriods(input: {
+  organizationId: string;
+  actor: Actor;
+  timetableId: string;
+  periods: TimetablePeriodInput[];
+  replaceExisting?: boolean;
+  importJobId?: string;
+}) {
+  assertCanManageTimetable(input.actor);
+
+  if (input.periods.length === 0) {
+    throw ApiError.badRequest("At least one timetable period is required");
+  }
+
+  const timetable = await prisma.timetable.findFirst({
+    where: { id: input.timetableId, organizationId: input.organizationId },
+  });
+
+  if (!timetable) {
+    throw ApiError.notFound("Timetable not found");
+  }
+
+  for (const period of input.periods) {
+    assertValidTimeRange(period.startTime, period.endTime);
+  }
+
+  assertNoInternalPeriodClashes(input.periods);
+  await assertTimetablePeriodReferences({
+    organizationId: input.organizationId,
+    batchId: timetable.batchId,
+    periods: input.periods,
+  });
+  await assertNoExternalTimetableClashes(input);
+
+  if (input.importJobId) {
+    const importJob = await prisma.importJob.findFirst({
+      where: {
+        id: input.importJobId,
+        organizationId: input.organizationId,
+        type: ImportJobType.TIMETABLE,
+      },
+      select: { id: true },
+    });
+
+    if (!importJob) {
+      throw ApiError.notFound("Timetable import job not found");
+    }
+  }
+
+  if (!input.replaceExisting) {
+    for (const [index, period] of input.periods.entries()) {
+      const existing = await prisma.timetablePeriod.findFirst({
+        where: {
+          timetableId: input.timetableId,
+          day: period.day,
+          startTime: { lt: period.endTime },
+          endTime: { gt: period.startTime },
+        },
+      });
+
+      if (existing) {
+        throw ApiError.conflict(`Existing class period overlaps imported row ${index + 1}`);
+      }
+    }
+  }
+
+  return prisma.$transaction(async (tx) => {
+    if (input.importJobId) {
+      await tx.importJob.updateMany({
+        where: {
+          id: input.importJobId,
+          organizationId: input.organizationId,
+          type: ImportJobType.TIMETABLE,
+        },
+        data: { status: ImportJobStatus.VALIDATING },
+      });
+    }
+
+    if (input.replaceExisting) {
+      await tx.timetablePeriod.deleteMany({
+        where: { timetableId: input.timetableId },
+      });
+    }
+
+    await tx.timetablePeriod.createMany({
+      data: input.periods.map((period) => ({
+        timetableId: input.timetableId,
+        day: period.day,
+        startTime: period.startTime,
+        endTime: period.endTime,
+        courseOfferingId: period.courseOfferingId,
+        teachingAssignmentId: period.teachingAssignmentId,
+        subjectId: period.subjectId,
+        teacherId: period.teacherId,
+        roomId: period.roomId,
+      })),
+    });
+
+    if (input.importJobId) {
+      await tx.importJob.update({
+        where: { id: input.importJobId },
+        data: {
+          status: ImportJobStatus.IMPORTED,
+          summary: {
+            importedPeriods: input.periods.length,
+            replacedExisting: input.replaceExisting ?? false,
+          },
+        },
+      });
+    }
+
+    return tx.timetablePeriod.findMany({
+      where: { timetableId: input.timetableId },
+      orderBy: [{ day: "asc" }, { startTime: "asc" }],
+      include: {
+        courseOffering: { select: { id: true, title: true } },
+        teacher: { select: { id: true, name: true, email: true } },
+        room: { select: { id: true, name: true, code: true } },
+      },
+    });
+  });
+}
+
 export async function publishTimetable(input: {
   organizationId: string;
   actor: Actor;
