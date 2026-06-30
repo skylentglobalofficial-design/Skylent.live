@@ -17,6 +17,7 @@ import assignmentRoutes from "./assignments.js";
 import feedbackRoutes from "./feedback.js";
 import parentRoutes from "./parents.js";
 import activityLogRoutes from "./activity-logs.js";
+import platformSettingRoutes from "./platform-settings.js";
 
 const router = Router();
 
@@ -37,6 +38,7 @@ router.use("/api", assignmentRoutes);
 router.use("/api", feedbackRoutes);
 router.use("/api", parentRoutes);
 router.use("/api", activityLogRoutes);
+router.use("/api", platformSettingRoutes);
 router.use("/api", academicRoutes);
 
 export default router;
