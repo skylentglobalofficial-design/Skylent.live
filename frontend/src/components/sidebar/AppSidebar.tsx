@@ -163,6 +163,7 @@ export const sidebardata = {
       roles: ["admin"],
       items: [
         { title: "School Settings", url: "/settings/general" }, // Added to match router
+        { title: "Portal Content", url: "/settings/content" },
         { title: "Academic Years", url: "/settings/academic-years" },
         { title: "Roles & Permissions", url: "/settings/roles" },
       ],

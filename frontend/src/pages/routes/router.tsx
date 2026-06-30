@@ -17,6 +17,7 @@ import Marks from "@/pages/lms/Marks";
 import ActivityLogs from "@/pages/admin/ActivityLogs";
 import GeneralSettings from "@/pages/settings/GeneralSettings";
 import RolesPermissions from "@/pages/settings/RolesPermissions";
+import PortalContent from "@/pages/settings/PortalContent";
 import Fees from "@/pages/finance/Fees";
 import Placements from "@/pages/placements/Placements";
 import Feedback from "@/pages/lms/Feedback";
@@ -35,6 +36,7 @@ export const router = createBrowserRouter([
           { path: "activity-logs", element: <ActivityLogs /> },
           { path: "settings/academic-years", element: <AcademicYear /> },
           { path: "settings/general", element: <GeneralSettings /> },
+          { path: "settings/content", element: <PortalContent /> },
           { path: "settings/roles", element: <RolesPermissions /> },
           {
             path: "users/students",
