@@ -8,6 +8,7 @@ type RateLimiterConfig = Partial<Options> & {
 
 function createLimiter(config: RateLimiterConfig) {
   const redis = getRedis();
+  const { prefix, ...rateLimitConfig } = config;
 
   return rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -22,12 +23,12 @@ function createLimiter(config: RateLimiterConfig) {
     ...(redis && {
       passOnStoreError: true,
       store: new RedisStore({
-        prefix: config.prefix,
+        prefix,
         sendCommand: (command: string, ...args: string[]) =>
           redis.call(command, ...args) as Promise<RedisReply>,
       }),
     }),
-    ...config,
+    ...rateLimitConfig,
   });
 }
 
