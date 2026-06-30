@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Sparkles, Loader2 } from "lucide-react"; // Added Search icon
+import { CalendarPlus, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 
@@ -11,7 +11,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
 import {
   Card,
   CardContent,
@@ -23,9 +22,7 @@ import { Label } from "@/components/ui/label";
 import type { academicYear, Class } from "@/types";
 
 export interface GenSettings {
-  startTime: string;
-  endTime: string;
-  periods: number;
+  semesterId?: string;
 }
 
 interface Props {
@@ -38,6 +35,7 @@ interface Props {
   isGenerating: boolean;
   selectedClass: string;
   setSelectedClass: (classId: string) => void;
+  canManage?: boolean;
 }
 const GeneratorControls = ({
   onGenerate,
@@ -45,16 +43,13 @@ const GeneratorControls = ({
   isGenerating,
   selectedClass,
   setSelectedClass,
+  canManage = false,
 }: Props) => {
-  const hideGenerate = true;
   const [classes, setClasses] = useState<Class[]>([]);
   const [years, setYears] = useState<academicYear[]>([]);
   const [selectedYear, setSelectedYear] = useState("");
   const [loadingData, setLoadingData] = useState(false);
-  // Time Settings
-  const [startTime, setStartTime] = useState("08:00");
-  const [endTime, setEndTime] = useState("14:00");
-  const [periods, setPeriods] = useState("5");
+  const selectedClassData = classes.find((item) => item._id === selectedClass);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -87,10 +82,14 @@ const GeneratorControls = ({
       toast.error("Please select both a Class and Academic Year");
       return;
     }
+
+    if (!selectedClassData?.currentSemester?._id) {
+      toast.error("Selected class needs a current semester");
+      return;
+    }
+
     onGenerate(selectedClass, selectedYear, {
-      startTime,
-      endTime,
-      periods: parseInt(periods, 10) || 5,
+      semesterId: selectedClassData.currentSemester._id,
     });
   };
 
@@ -104,18 +103,16 @@ const GeneratorControls = ({
         <div className="flex items-center justify-between">
           <div>
             <CardTitle>
-              {hideGenerate ? "View Timetable" : "Timetable Controls"}
+              {canManage ? "Timetable Controls" : "View Timetable"}
             </CardTitle>
             <CardDescription>
-              {hideGenerate
-                ? "Select a class to view its schedule"
-                : "Configure constraints and generate schedule"}
+              Select class and academic year schedule
             </CardDescription>
           </div>
           {isGenerating && (
             <div className="flex items-center gap-2 text-sm text-amber-600 bg-amber-50 px-3 py-1 rounded-full animate-pulse">
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>AI is thinking...</span>
+              <span>Saving timetable...</span>
             </div>
           )}
         </div>
@@ -161,57 +158,22 @@ const GeneratorControls = ({
             </Select>
           </div>
         </div>
-        {!hideGenerate && (
-          <>
-            <div className="grid grid-cols-3 gap-4 border-t pt-4 mt-4">
-              <div className="space-y-2">
-                <Label>Start Time</Label>
-                <Input
-                  type="time"
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                  disabled={isGenerating}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>End Time</Label>
-                <Input
-                  type="time"
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                  disabled={isGenerating}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Periods / Day</Label>
-                <Input
-                  type="number"
-                  min={1}
-                  max={10}
-                  value={periods}
-                  onChange={(e) => setPeriods(e.target.value)}
-                  disabled={isGenerating}
-                />
-              </div>
-            </div>
-
-            <Button
-              className="w-full mt-2"
-              onClick={handleGenerateClick}
-              disabled={isGenerating || !selectedClass || !selectedYear}
-            >
-              {isGenerating ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Optimizing
-                  Schedule...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="mr-2 h-4 w-4" /> Generate with AI
-                </>
-              )}
-            </Button>
-          </>
+        {canManage && (
+          <Button
+            className="w-full mt-2"
+            onClick={handleGenerateClick}
+            disabled={isGenerating || !selectedClass || !selectedYear}
+          >
+            {isGenerating ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating
+              </>
+            ) : (
+              <>
+                <CalendarPlus className="mr-2 h-4 w-4" /> Create Timetable
+              </>
+            )}
+          </Button>
         )}
       </CardContent>
     </Card>

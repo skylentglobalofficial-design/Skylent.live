@@ -12,6 +12,17 @@ interface Props {
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 const TimetableGrid = ({ schedule, isLoading }: Props) => {
+  const timeSlots = useMemo(() => {
+    if (!schedule) return [];
+    const times = new Set<string>();
+    schedule.forEach((day) => {
+      day.periods.forEach((period) => {
+        times.add(period.startTime);
+      });
+    });
+    return Array.from(times).sort();
+  }, [schedule]);
+
   // loading
   if (isLoading) {
     return (
@@ -37,18 +48,6 @@ const TimetableGrid = ({ schedule, isLoading }: Props) => {
     );
   }
 
-  const timeSlots = useMemo(() => {
-    if (!schedule) return [];
-    const times = new Set<string>();
-    schedule.forEach((day) => {
-      day.periods.forEach((period) => {
-        times.add(period.startTime);
-      });
-    });
-    //   the issue is here, we need to sort the times
-    return Array.from(times).sort();
-  }, [schedule]);
-
   const getRowLabel = (startTime: string) => {
     for (const day of schedule) {
       const found = day.periods.find((p) => p.startTime === startTime);
@@ -58,7 +57,7 @@ const TimetableGrid = ({ schedule, isLoading }: Props) => {
     }
     return startTime;
   };
-  // now fix the design, next we can have generate and test
+
   return (
     <ScrollArea className="w-full whitespace-nowrap rounded-md border">
       <div className="flex w-max min-w-full flex-col">
