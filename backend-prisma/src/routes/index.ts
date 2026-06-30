@@ -19,6 +19,7 @@ import parentRoutes from "./parents.js";
 import activityLogRoutes from "./activity-logs.js";
 import platformSettingRoutes from "./platform-settings.js";
 import cmsRoutes from "./cms.js";
+import placementRoutes from "./placements.js";
 
 const router = Router();
 
@@ -41,6 +42,7 @@ router.use("/api", parentRoutes);
 router.use("/api", activityLogRoutes);
 router.use("/api", platformSettingRoutes);
 router.use("/api", cmsRoutes);
+router.use("/api", placementRoutes);
 router.use("/api", academicRoutes);
 
 export default router;
