@@ -549,6 +549,38 @@ router.post(
   }
 );
 
+router.get(
+  "/course-offerings/:id/enrollments",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN, UserRole.FACULTY),
+  requireOrganization,
+  validate({ params: courseOfferingParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const enrollments = await prisma.courseEnrollment.findMany({
+        where: {
+          organizationId: req.organizationId!,
+          courseOfferingId: id,
+          courseOffering: {
+            organizationId: req.organizationId!,
+            ...(req.user!.role === UserRole.FACULTY
+              ? { teachingAssignments: { some: { facultyId: req.user!.id } } }
+              : {}),
+          },
+        },
+        orderBy: { student: { name: "asc" } },
+        include: {
+          student: { select: { id: true, name: true, email: true, enrollmentNo: true } },
+        },
+      });
+      res.json({ status: "success", data: enrollments });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 router.post(
   "/course-offerings/:id/enrollments/bulk",
   authenticate,
