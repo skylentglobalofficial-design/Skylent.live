@@ -15,6 +15,7 @@ import communicationRoutes from "./communication.js";
 import studentInfoRoutes from "./student-info.js";
 import assignmentRoutes from "./assignments.js";
 import feedbackRoutes from "./feedback.js";
+import parentRoutes from "./parents.js";
 
 const router = Router();
 
@@ -33,6 +34,7 @@ router.use("/api", communicationRoutes);
 router.use("/api", studentInfoRoutes);
 router.use("/api", assignmentRoutes);
 router.use("/api", feedbackRoutes);
+router.use("/api", parentRoutes);
 router.use("/api", academicRoutes);
 
 export default router;
