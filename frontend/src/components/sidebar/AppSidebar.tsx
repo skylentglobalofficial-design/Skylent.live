@@ -69,7 +69,7 @@ export const sidebardata = {
         },
         {
           title: "Activities Log",
-          url: "/activies-log",
+          url: "/activity-logs",
           roles: ["admin"], // Restricted to Admin
         },
       ],

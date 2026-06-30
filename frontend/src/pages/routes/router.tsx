@@ -10,6 +10,9 @@ import { Subjects } from "@/pages/academics/Subjects";
 import Timetable from "@/pages/academics/Timetable";
 import Exams from "@/pages/lms/Exams";
 import Exam from "../lms/Exam";
+import ActivityLogs from "@/pages/admin/ActivityLogs";
+import GeneralSettings from "@/pages/settings/GeneralSettings";
+import RolesPermissions from "@/pages/settings/RolesPermissions";
 
 export const router = createBrowserRouter([
   {
@@ -22,8 +25,10 @@ export const router = createBrowserRouter([
         element: <PrivateRoutes />, // Assuming PrivateRoutes is imported
         children: [
           { path: "dashboard", element: <Dashboard /> },
-          { path: "activities-log", element: <Dashboard /> },
+          { path: "activity-logs", element: <ActivityLogs /> },
           { path: "settings/academic-years", element: <AcademicYear /> },
+          { path: "settings/general", element: <GeneralSettings /> },
+          { path: "settings/roles", element: <RolesPermissions /> },
           {
             path: "users/students",
             element: (
