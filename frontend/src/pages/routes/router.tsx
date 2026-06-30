@@ -11,6 +11,8 @@ import Timetable from "@/pages/academics/Timetable";
 import Attendance from "@/pages/academics/Attendance";
 import Exams from "@/pages/lms/Exams";
 import Exam from "../lms/Exam";
+import Assignments from "@/pages/lms/Assignments";
+import Materials from "@/pages/lms/Materials";
 import ActivityLogs from "@/pages/admin/ActivityLogs";
 import GeneralSettings from "@/pages/settings/GeneralSettings";
 import RolesPermissions from "@/pages/settings/RolesPermissions";
@@ -89,6 +91,14 @@ export const router = createBrowserRouter([
           {
             path: "lms/exams",
             element: <Exams />,
+          },
+          {
+            path: "lms/assignments",
+            element: <Assignments />,
+          },
+          {
+            path: "lms/materials",
+            element: <Materials />,
           },
           {
             path: "lms/exams/:id",
