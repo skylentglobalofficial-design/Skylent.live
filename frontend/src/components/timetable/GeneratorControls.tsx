@@ -21,7 +21,6 @@ import {
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import type { academicYear, Class } from "@/types";
-import { useAuth } from "@/hooks/AuthProvider";
 
 export interface GenSettings {
   startTime: string;
@@ -47,8 +46,7 @@ const GeneratorControls = ({
   selectedClass,
   setSelectedClass,
 }: Props) => {
-  const { user } = useAuth();
-  const hideGenerate = user?.role !== "admin";
+  const hideGenerate = true;
   const [classes, setClasses] = useState<Class[]>([]);
   const [years, setYears] = useState<academicYear[]>([]);
   const [selectedYear, setSelectedYear] = useState("");
@@ -70,9 +68,9 @@ const GeneratorControls = ({
         setYears(yearRes.data.years);
 
         // Auto-select current year
-        const current = Array.isArray(yearRes.data)
-          ? yearRes.data.find((y: academicYear) => y.isCurrent)
-          : yearRes.data;
+        const current = yearRes.data.years?.find(
+          (y: academicYear) => y.isCurrent
+        );
 
         if (current?._id) setSelectedYear(current._id);
       } catch (error) {

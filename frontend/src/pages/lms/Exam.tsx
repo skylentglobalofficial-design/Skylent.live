@@ -40,30 +40,16 @@ const Exam = () => {
 
   // handle fetch exam details
   const fetch = async () => {
-    setLoading(true);
-    await api
-      .get(`/exams/${id}`)
-      .then((res) => {
-        setExam(res.data);
-        setLoading(false);
-      })
-      .catch(() => {
-        toast.error("Failed to load exam");
-        navigate("/lms/exams");
-        setLoading(false);
-      });
-    setLoading(true);
-    if (isStudent) {
-      await api
-        .get(`/exams/${id}/result`)
-        .then((res) => {
-          setLoading(false);
-          setSubmission(res.data);
-        })
-        .catch(() => {
-          setLoading(false);
-          setSubmission(null);
-        });
+    try {
+      setLoading(true);
+      const { data } = await api.get(`/exams/${id}`);
+      setExam(data);
+      setSubmission(null);
+    } catch (error) {
+      toast.error("Failed to load exam");
+      navigate("/lms/exams");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -103,7 +89,7 @@ const Exam = () => {
         <p className="text-muted-foreground">
           This exam is currently closed or has expired.
         </p>
-        <Button onClick={() => navigate("/lms/quizzes")}>Back to List</Button>
+        <Button onClick={() => navigate("/lms/exams")}>Back to List</Button>
       </div>
     );
   }
@@ -113,7 +99,7 @@ const Exam = () => {
     try {
       await api.delete(`/exams/${id}`); // Ensure delete route exists
       toast.success("Exam deleted");
-      navigate("/lms/quizzes");
+      navigate("/lms/exams");
     } catch (error) {
       toast.error("Failed to delete");
     }
@@ -136,10 +122,13 @@ const Exam = () => {
         answer: ans,
       }));
 
-      const { data } = await api.post(`/exams/${id}/submit`, {
+      const attemptRes = await api.post(`/exams/${id}/attempts`);
+      const submissionId = attemptRes.data._id || attemptRes.data.id;
+
+      const { data } = await api.post(`/exams/${id}/attempts/${submissionId}/submit`, {
         answers: payload,
       });
-      toast.success(`Exam submitted! Score: ${data.score}`);
+      toast.success(`Exam submitted! Score: ${data.score ?? "pending"}`);
       navigate("/lms/exams");
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Submission failed");
@@ -151,7 +140,7 @@ const Exam = () => {
   const handleToggleStatus = async () => {
     try {
       const { data } = await api.patch(`/exams/${id}/status`);
-      toast.success(data.message);
+      toast.success(data.isActive ? "Exam published" : "Exam unpublished");
       fetch(); // Refresh the list to update the UI
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to update status");
@@ -235,7 +224,7 @@ const Exam = () => {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => navigate("/lms/quizzes")}
+              onClick={() => navigate("/lms/exams")}
             >
               <ArrowLeft className="h-4 w-4 mr-2" /> Back to Quizzes
             </Button>

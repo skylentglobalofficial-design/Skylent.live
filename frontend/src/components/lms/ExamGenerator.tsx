@@ -75,14 +75,8 @@ const ExamGenerator = ({ open, onOpenChange, onSuccess }: Props) => {
   const onSubmit = async (values: FormValues) => {
     try {
       setLoading(true);
-
-      // Trigger AI Generation (Inngest)
-      await api.post("/exams/generate", {
-        ...values,
-        title: `${values.topic} Quiz`, // Auto-generate title
-      });
-
-      toast.success("AI is generating the exam! Check back in a moment.");
+      console.log(values);
+      toast.info("Manual exam creation UI is not enabled yet.");
       onSuccess();
       onOpenChange(false);
     } catch (error: any) {

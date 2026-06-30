@@ -101,6 +101,7 @@ export function listTimetables(input: {
         orderBy: [{ day: "asc" }, { startTime: "asc" }],
         include: {
           courseOffering: { select: { id: true, title: true } },
+          subject: { select: { id: true, name: true, code: true } },
           teacher: { select: { id: true, name: true, email: true } },
           room: { select: { id: true, name: true, code: true } },
         },

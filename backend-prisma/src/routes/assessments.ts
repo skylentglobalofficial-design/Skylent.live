@@ -10,6 +10,7 @@ import {
 } from "@prisma/client";
 import { z } from "zod";
 import { authenticate, requireOrganization, requireRole, validate } from "../middleware/index.js";
+import { prisma } from "../lib/prisma.js";
 import {
   createAssessmentComponent,
   createExamWithQuestions,
@@ -108,6 +109,13 @@ const scoreReportQuerySchema = z.object({
   courseOfferingId: z.string().uuid().optional(),
 });
 
+const examInclude = {
+  subject: { select: { id: true, name: true, code: true } },
+  batch: { select: { id: true, name: true } },
+  creator: { select: { id: true, name: true, email: true } },
+  questions: { orderBy: { orderIndex: "asc" as const } },
+};
+
 router.post(
   "/exams",
   authenticate,
@@ -122,6 +130,149 @@ router.post(
         createdBy: req.user!.id,
       });
       res.status(201).json({ status: "success", data: exam });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get("/exams", authenticate, requireOrganization, async (req, res, next) => {
+  try {
+    const exams = await prisma.exam.findMany({
+      where: {
+        organizationId: req.organizationId!,
+        ...(req.user!.role === UserRole.STUDENT
+          ? {
+              status: ExamStatus.PUBLISHED,
+              courseOffering: {
+                enrollments: { some: { studentId: req.user!.id } },
+              },
+            }
+          : {}),
+        ...(req.user!.role === UserRole.FACULTY
+          ? {
+              courseOffering: {
+                teachingAssignments: { some: { facultyId: req.user!.id } },
+              },
+            }
+          : {}),
+      },
+      orderBy: { createdAt: "desc" },
+      include: examInclude,
+    });
+
+    res.json({ status: "success", data: exams });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get(
+  "/exams/:id",
+  authenticate,
+  requireOrganization,
+  validate({ params: idParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const exam = await prisma.exam.findFirst({
+        where: {
+          id,
+          organizationId: req.organizationId!,
+          ...(req.user!.role === UserRole.STUDENT
+            ? {
+                status: ExamStatus.PUBLISHED,
+                courseOffering: {
+                  enrollments: { some: { studentId: req.user!.id } },
+                },
+              }
+            : {}),
+          ...(req.user!.role === UserRole.FACULTY
+            ? {
+                courseOffering: {
+                  teachingAssignments: { some: { facultyId: req.user!.id } },
+                },
+              }
+            : {}),
+        },
+        include: examInclude,
+      });
+
+      if (!exam) {
+        return res.status(404).json({ status: 404, code: "NOT_FOUND", message: "Exam not found" });
+      }
+
+      res.json({ status: "success", data: exam });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.patch(
+  "/exams/:id/status",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN, UserRole.FACULTY),
+  requireOrganization,
+  validate({ params: idParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const existing = await prisma.exam.findFirst({
+        where: {
+          id,
+          organizationId: req.organizationId!,
+          ...(req.user!.role === UserRole.FACULTY
+            ? { courseOffering: { teachingAssignments: { some: { facultyId: req.user!.id } } } }
+            : {}),
+        },
+      });
+
+      if (!existing) {
+        return res.status(404).json({ status: 404, code: "NOT_FOUND", message: "Exam not found" });
+      }
+
+      const exam = await prisma.exam.update({
+        where: { id },
+        data: {
+          status:
+            existing.status === ExamStatus.PUBLISHED ? ExamStatus.DRAFT : ExamStatus.PUBLISHED,
+        },
+        include: examInclude,
+      });
+
+      res.json({ status: "success", data: exam });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.delete(
+  "/exams/:id",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN, UserRole.FACULTY),
+  requireOrganization,
+  validate({ params: idParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const existing = await prisma.exam.findFirst({
+        where: {
+          id,
+          organizationId: req.organizationId!,
+          ...(req.user!.role === UserRole.FACULTY
+            ? { courseOffering: { teachingAssignments: { some: { facultyId: req.user!.id } } } }
+            : {}),
+        },
+      });
+
+      if (!existing) {
+        return res.status(404).json({ status: 404, code: "NOT_FOUND", message: "Exam not found" });
+      }
+
+      await prisma.exam.delete({ where: { id } });
+      res.json({ status: "success", data: { id } });
     } catch (error) {
       next(error);
     }

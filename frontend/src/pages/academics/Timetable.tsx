@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/AuthProvider";
-import type { schedule } from "@/types";
+import type { period, schedule } from "@/types";
 import GeneratorControls, {
   type GenSettings,
 } from "@/components/timetable/GeneratorControls";
@@ -23,8 +23,10 @@ const Timetable = () => {
     if (!classId) return;
 
     try {
-      const { data } = await api.get(`/timetables/${classId}`);
-      setScheduleData(data.schedule || []);
+      setLoadingSchedule(true);
+      const { data } = await api.get(`/timetables?batchId=${classId}`);
+      const timetable = Array.isArray(data) ? data[0] : null;
+      setScheduleData(toSchedule(timetable?.periods || []));
     } catch (error: any) {
       if (error.response && error.response.status === 404) {
         setScheduleData([]);
@@ -48,31 +50,12 @@ const Timetable = () => {
   }, [selectedClass]);
 
   const handleGenerate = async (
-    selectedClass: string,
-    yearId: string,
-    settings: GenSettings
+    _selectedClass: string,
+    _yearId: string,
+    _settings: GenSettings
   ) => {
-    try {
-      setIsGenerating(true);
-      // sorry about that, we should be passing classId instead of selectedClass, now that won't work coz class is not assigned teachers and subjects
-      const { data } = await api.post("/timetables/generate", {
-        classId: selectedClass,
-        academicYearId: yearId,
-        settings,
-      });
-
-      toast.success(data.message || "AI Generation Started");
-
-      // Poll for updates (simple version)
-      setTimeout(() => {
-        fetchTimetable(selectedClass);
-        setIsGenerating(false);
-        toast.success("Schedule refreshed!");
-      }, 5000);
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Generation failed");
-      setIsGenerating(false);
-    }
+    setIsGenerating(false);
+    toast.info("Timetable import/create UI is not enabled yet.");
   };
   //   console.log("class timetable:", scheduleData);
   //   console.log("selected class:", selectedClass);
@@ -103,3 +86,33 @@ const Timetable = () => {
 };
 
 export default Timetable;
+
+function toSchedule(periods: any[]): schedule[] {
+  const byDay = new Map<string, period[]>();
+
+  for (const item of periods) {
+    const day = toTitleDay(item.day);
+    const row: period = {
+      _id: item._id || item.id,
+      subject: item.subject || {
+        _id: item.courseOffering?._id || item.courseOffering?.id || "",
+        name: item.courseOffering?.title || "Class",
+        code: "",
+      },
+      teacher: item.teacher || { _id: "", name: "Unassigned" },
+      startTime: item.startTime,
+      endTime: item.endTime,
+    };
+
+    byDay.set(day, [...(byDay.get(day) || []), row]);
+  }
+
+  return [...byDay.entries()].map(([day, rows]) => ({
+    day,
+    periods: rows.sort((a, b) => a.startTime.localeCompare(b.startTime)),
+  }));
+}
+
+function toTitleDay(day: string) {
+  return day.charAt(0).toUpperCase() + day.slice(1).toLowerCase();
+}
