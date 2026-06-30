@@ -110,6 +110,7 @@ export const sidebardata = {
       items: [
         { title: "Assignments", url: "/lms/assignments" },
         { title: "Exams", url: "/lms/exams" },
+        { title: "Marks", url: "/lms/marks" },
         { title: "Study Materials", url: "/lms/materials" },
       ],
     },

@@ -77,6 +77,10 @@ const componentSchema = z.object({
   weightage: z.coerce.number().min(0).optional(),
 });
 
+const componentQuerySchema = z.object({
+  courseOfferingId: z.string().uuid().optional(),
+});
+
 const markRowsSchema = z.object({
   marks: z
     .array(
@@ -358,6 +362,44 @@ router.post(
         organizationId: req.organizationId!,
       });
       res.status(201).json({ status: "success", data: component });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/assessment-components",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN, UserRole.FACULTY),
+  requireOrganization,
+  validate({ query: componentQuerySchema }),
+  async (req, res, next) => {
+    try {
+      const components = await prisma.assessmentComponent.findMany({
+        where: {
+          organizationId: req.organizationId!,
+          courseOfferingId: req.query.courseOfferingId as string | undefined,
+          ...(req.user!.role === UserRole.FACULTY
+            ? {
+                courseOffering: {
+                  teachingAssignments: { some: { facultyId: req.user!.id } },
+                },
+              }
+            : {}),
+        },
+        orderBy: { createdAt: "desc" },
+        include: {
+          courseOffering: { select: { id: true, title: true } },
+          marks: {
+            include: {
+              student: { select: { id: true, name: true, enrollmentNo: true } },
+            },
+          },
+        },
+      });
+
+      res.json({ status: "success", data: components });
     } catch (error) {
       next(error);
     }
