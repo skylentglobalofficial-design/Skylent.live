@@ -2,7 +2,7 @@ import { Router } from "express";
 import { AccountStatus, UserRole } from "@prisma/client";
 import { z } from "zod";
 import { authenticate, requireOrganization, requireRole, validate } from "../middleware/index.js";
-import { createUser, listUsers } from "../services/user.service.js";
+import { createUser, createUsersBulk, listUsers } from "../services/user.service.js";
 
 const router = Router();
 
@@ -17,6 +17,38 @@ const createUserSchema = z.object({
   batchId: z.string().uuid().optional(),
   designation: z.string().optional(),
   department: z.string().optional(),
+});
+
+const admissionRecordSchema = z.object({
+  registrationNo: z.string().optional(),
+  universityEnrollmentNo: z.string().optional(),
+  applicationNo: z.string().optional(),
+  rollNo: z.string().optional(),
+  admissionYear: z.string().optional(),
+  academicBatch: z.string().optional(),
+  admissionCategory: z.string().optional(),
+});
+
+const bulkUserSchema = z.object({
+  organizationId: z.string().uuid().optional(),
+  defaultPassword: z.string().min(8).optional(),
+  users: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        email: z.string().email(),
+        password: z.string().min(8).optional(),
+        role: z.nativeEnum(UserRole).optional(),
+        phone: z.string().optional(),
+        enrollmentNo: z.string().optional(),
+        batchId: z.string().uuid().optional(),
+        designation: z.string().optional(),
+        department: z.string().optional(),
+        admissionRecord: admissionRecordSchema.optional(),
+      })
+    )
+    .min(1)
+    .max(500),
 });
 
 const listUsersQuerySchema = z.object({
@@ -60,6 +92,28 @@ router.post(
 
       const user = await createUser({ ...req.body, organizationId });
       res.status(201).json({ status: "success", data: user });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/bulk",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  validate({ body: bulkUserSchema }),
+  async (req, res, next) => {
+    try {
+      const organizationId =
+        req.user?.role === UserRole.SUPER_ADMIN ? req.body.organizationId : req.organizationId;
+
+      const result = await createUsersBulk({
+        organizationId,
+        defaultPassword: req.body.defaultPassword,
+        users: req.body.users,
+      });
+      res.status(201).json({ status: "success", data: result });
     } catch (error) {
       next(error);
     }

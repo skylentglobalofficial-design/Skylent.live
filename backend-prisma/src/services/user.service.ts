@@ -46,6 +46,165 @@ export async function createUser(input: {
   return safeUser;
 }
 
+type BulkUserInput = {
+  name: string;
+  email: string;
+  password?: string;
+  role?: UserRole;
+  phone?: string;
+  enrollmentNo?: string;
+  batchId?: string;
+  designation?: string;
+  department?: string;
+  admissionRecord?: {
+    registrationNo?: string;
+    universityEnrollmentNo?: string;
+    applicationNo?: string;
+    rollNo?: string;
+    admissionYear?: string;
+    academicBatch?: string;
+    admissionCategory?: string;
+  };
+};
+
+function assertNoDuplicates(values: string[], field: string) {
+  const seen = new Set<string>();
+  for (const value of values) {
+    if (seen.has(value)) {
+      throw ApiError.badRequest(`Duplicate ${field} in request`, { field, value });
+    }
+    seen.add(value);
+  }
+}
+
+export async function createUsersBulk(input: {
+  organizationId?: string;
+  defaultPassword?: string;
+  users: BulkUserInput[];
+}) {
+  if (!input.organizationId) {
+    throw ApiError.badRequest("organizationId is required");
+  }
+
+  if (input.users.length === 0) {
+    throw ApiError.badRequest("At least one user is required");
+  }
+
+  const emails = input.users.map((user) => user.email);
+  const enrollmentNos = input.users.flatMap((user) => user.enrollmentNo ?? []);
+  assertNoDuplicates(emails, "email");
+  assertNoDuplicates(enrollmentNos, "enrollmentNo");
+
+  for (const user of input.users) {
+    if (!user.password && !input.defaultPassword) {
+      throw ApiError.badRequest("Each user requires password or defaultPassword");
+    }
+    if (user.batchId && (user.role ?? UserRole.STUDENT) !== UserRole.STUDENT) {
+      throw ApiError.badRequest("batchId can only be assigned to student users");
+    }
+    if (user.admissionRecord && (user.role ?? UserRole.STUDENT) !== UserRole.STUDENT) {
+      throw ApiError.badRequest("admissionRecord can only be assigned to student users");
+    }
+  }
+
+  const [existingEmail, existingEnrollment] = await Promise.all([
+    prisma.user.findFirst({
+      where: { email: { in: emails } },
+      select: { email: true },
+    }),
+    enrollmentNos.length
+      ? prisma.user.findFirst({
+          where: { enrollmentNo: { in: enrollmentNos } },
+          select: { enrollmentNo: true },
+        })
+      : null,
+  ]);
+
+  if (existingEmail) {
+    throw ApiError.conflict("A user with this email already exists", {
+      field: "email",
+      value: existingEmail.email,
+    });
+  }
+
+  if (existingEnrollment) {
+    throw ApiError.conflict("A user with this enrollment number already exists", {
+      field: "enrollmentNo",
+      value: existingEnrollment.enrollmentNo,
+    });
+  }
+
+  const batchIds = [...new Set(input.users.flatMap((user) => user.batchId ?? []))];
+  if (batchIds.length) {
+    const validBatchCount = await prisma.batch.count({
+      where: { id: { in: batchIds }, organizationId: input.organizationId },
+    });
+
+    if (validBatchCount !== batchIds.length) {
+      throw ApiError.badRequest("One or more batch IDs are invalid for this organization");
+    }
+  }
+
+  const uniquePasswords = [
+    ...new Set(input.users.map((user) => user.password ?? input.defaultPassword!)),
+  ];
+  const passwordHashes = new Map(
+    await Promise.all(
+      uniquePasswords.map(async (password) => [password, await bcrypt.hash(password, 10)] as const)
+    )
+  );
+
+  const created = await prisma.$transaction(async (tx) => {
+    const rows = [];
+
+    for (const user of input.users) {
+      const role = user.role ?? UserRole.STUDENT;
+      const password = passwordHashes.get(user.password ?? input.defaultPassword!);
+      const createdUser = await tx.user.create({
+        data: {
+          name: user.name,
+          email: user.email,
+          password: password!,
+          role,
+          status: AccountStatus.ACTIVE,
+          organizationId: input.organizationId,
+          phone: user.phone,
+          enrollmentNo: user.enrollmentNo,
+          batchId: role === UserRole.STUDENT ? user.batchId : undefined,
+          designation: user.designation,
+          department: user.department,
+          ...(role === UserRole.STUDENT && user.admissionRecord
+            ? {
+                admissionRecord: {
+                  create: {
+                    organizationId: input.organizationId!,
+                    ...user.admissionRecord,
+                  },
+                },
+              }
+            : {}),
+        },
+        include: {
+          organization: {
+            select: { id: true, name: true, slug: true },
+          },
+          batch: {
+            select: { id: true, name: true },
+          },
+          admissionRecord: true,
+        },
+      });
+
+      const { password: _password, ...safeUser } = createdUser;
+      rows.push(safeUser);
+    }
+
+    return rows;
+  });
+
+  return { count: created.length, users: created };
+}
+
 export function listUsers(filters: {
   organizationId?: string;
   role?: UserRole;
