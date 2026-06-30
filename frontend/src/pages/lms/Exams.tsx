@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { FileText, Clock, Users, Loader2 } from "lucide-react";
+import { FileText, Clock, Users, Loader2, Plus } from "lucide-react";
 import { useAuth } from "@/hooks/AuthProvider";
 
 import { Button } from "@/components/ui/button";
@@ -15,11 +15,13 @@ import {
 import { useNavigate } from "react-router";
 import type { exam } from "@/types";
 import { toast } from "sonner";
+import ExamGenerator from "@/components/lms/ExamGenerator";
 
 const Exams = () => {
   const { user } = useAuth();
   const isTeacher = user?.role === "teacher" || user?.role === "admin";
   const [exams, setExams] = useState<exam[]>([]);
+  const [isGenOpen, setIsGenOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
@@ -60,6 +62,11 @@ const Exams = () => {
             Manage assessments and view results.
           </p>
         </div>
+        {isTeacher && (
+          <Button onClick={() => setIsGenOpen(true)}>
+            <Plus className="mr-2 size-4" /> New Exam
+          </Button>
+        )}
       </div>
       {exams.length === 0 && (
         <div className="flex items-center justify-center h-full">
@@ -108,6 +115,11 @@ const Exams = () => {
           </Card>
         ))}
       </div>
+      <ExamGenerator
+        open={isGenOpen}
+        onOpenChange={setIsGenOpen}
+        onSuccess={fetchExams}
+      />
     </div>
   );
 };

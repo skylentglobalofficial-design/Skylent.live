@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
-import { useForm, Controller, type Resolver } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { toast } from "sonner";
-import { Sparkles, Loader2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -22,23 +21,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field";
-import type { Class, subject } from "@/types";
+import { Label } from "@/components/ui/label";
 
-const schema = z.object({
-  subject: z.string().min(1, "Subject is required"),
-  class: z.string().min(1, "Class is required"),
-  topic: z.string().min(3, "Topic is required"),
-  difficulty: z.enum(["Easy", "Medium", "Hard"]),
-  count: z.coerce.number().min(1).max(20),
-});
+type CourseOffering = {
+  _id?: string;
+  id?: string;
+  title: string;
+  batch?: { name?: string };
+};
 
-type FormValues = z.infer<typeof schema>;
+type QuestionDraft = {
+  questionText: string;
+  options: string[];
+  correctAnswer: string;
+  points: number;
+};
 
 interface Props {
   open: boolean;
@@ -46,173 +43,371 @@ interface Props {
   onSuccess: () => void;
 }
 
+const emptyQuestion = (): QuestionDraft => ({
+  questionText: "",
+  options: ["", "", "", ""],
+  correctAnswer: "",
+  points: 1,
+});
+
 const ExamGenerator = ({ open, onOpenChange, onSuccess }: Props) => {
-  const [subjects, setSubjects] = useState<subject[]>([]);
-  const [classes, setClasses] = useState<Class[]>([]);
+  const [courseOfferings, setCourseOfferings] = useState<CourseOffering[]>([]);
+  const [courseOfferingId, setCourseOfferingId] = useState("");
+  const [title, setTitle] = useState("");
+  const [duration, setDuration] = useState(30);
+  const [maxAttempts, setMaxAttempts] = useState(1);
+  const [opensAt, setOpensAt] = useState("");
+  const [closesAt, setClosesAt] = useState("");
+  const [randomizeQuestions, setRandomizeQuestions] = useState(true);
+  const [showScoreImmediately, setShowScoreImmediately] = useState(false);
+  const [publishNow, setPublishNow] = useState(false);
+  const [questions, setQuestions] = useState<QuestionDraft[]>([emptyQuestion()]);
   const [loading, setLoading] = useState(false);
+  const [loadingOptions, setLoadingOptions] = useState(false);
 
-  const form = useForm<FormValues>({
-    resolver: zodResolver(schema) as Resolver<FormValues>,
-    defaultValues: {
-      topic: "",
-      difficulty: "Medium",
-      count: 5,
-    },
-  });
-
-  // Fetch Options
   useEffect(() => {
-    if (open) {
-      Promise.all([api.get("/subjects"), api.get("/classes")]).then(
-        ([subRes, clsRes]) => {
-          setSubjects(subRes.data.subjects);
-          setClasses(clsRes.data.classes);
-        }
-      );
-    }
+    if (!open) return;
+
+    const fetchCourseOfferings = async () => {
+      try {
+        setLoadingOptions(true);
+        const { data } = await api.get("/course-offerings");
+        setCourseOfferings(Array.isArray(data) ? data : []);
+      } catch (error) {
+        console.log(error);
+        toast.error("Failed to load course offerings");
+      } finally {
+        setLoadingOptions(false);
+      }
+    };
+
+    fetchCourseOfferings();
   }, [open]);
 
-  const onSubmit = async (values: FormValues) => {
+  const updateQuestion = (index: number, patch: Partial<QuestionDraft>) => {
+    setQuestions((current) =>
+      current.map((question, questionIndex) =>
+        questionIndex === index ? { ...question, ...patch } : question
+      )
+    );
+  };
+
+  const updateOption = (questionIndex: number, optionIndex: number, value: string) => {
+    setQuestions((current) =>
+      current.map((question, index) => {
+        if (index !== questionIndex) return question;
+
+        const options = [...question.options];
+        const previousOption = options[optionIndex];
+        options[optionIndex] = value;
+
+        return {
+          ...question,
+          options,
+          correctAnswer:
+            question.correctAnswer === previousOption ? value : question.correctAnswer,
+        };
+      })
+    );
+  };
+
+  const addQuestion = () => {
+    setQuestions((current) => [...current, emptyQuestion()]);
+  };
+
+  const removeQuestion = (index: number) => {
+    setQuestions((current) => current.filter((_, itemIndex) => itemIndex !== index));
+  };
+
+  const onSubmit = async () => {
+    if (!courseOfferingId) {
+      toast.error("Select a course offering");
+      return;
+    }
+    if (!title.trim()) {
+      toast.error("Exam title is required");
+      return;
+    }
+    if (!closesAt) {
+      toast.error("Close time is required");
+      return;
+    }
+
+    const cleanedQuestions = questions.map((question, index) => ({
+      questionText: question.questionText.trim(),
+      type: "MCQ",
+      options: question.options.map((option) => option.trim()).filter(Boolean),
+      correctAnswer: question.correctAnswer.trim(),
+      points: Number(question.points) || 1,
+      orderIndex: index,
+    }));
+
+    const invalidQuestion = cleanedQuestions.find(
+      (question) =>
+        !question.questionText ||
+        question.options.length < 2 ||
+        !question.correctAnswer ||
+        !question.options.includes(question.correctAnswer)
+    );
+
+    if (invalidQuestion) {
+      toast.error("Each question needs text, at least two options, and a valid answer");
+      return;
+    }
+
     try {
       setLoading(true);
-      console.log(values);
-      toast.info("Manual exam creation UI is not enabled yet.");
+      await api.post("/exams", {
+        courseOfferingId,
+        title: title.trim(),
+        kind: "QUIZ",
+        duration,
+        opensAt: opensAt || undefined,
+        closesAt,
+        dueDate: closesAt,
+        maxAttempts,
+        randomizeQuestions,
+        showScoreImmediately,
+        status: publishNow ? "PUBLISHED" : "DRAFT",
+        questions: cleanedQuestions,
+      });
+
+      toast.success("Exam created");
       onSuccess();
       onOpenChange(false);
+      resetForm();
     } catch (error: any) {
-      toast.error("Failed to start generation");
+      toast.error(error.response?.data?.message || "Failed to create exam");
     } finally {
       setLoading(false);
     }
   };
+
+  const resetForm = () => {
+    setCourseOfferingId("");
+    setTitle("");
+    setDuration(30);
+    setMaxAttempts(1);
+    setOpensAt("");
+    setClosesAt("");
+    setRandomizeQuestions(true);
+    setShowScoreImmediately(false);
+    setPublishNow(false);
+    setQuestions([emptyQuestion()]);
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-125">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-violet-600" />
-            Generate AI Quiz
-          </DialogTitle>
+          <DialogTitle>Create Exam</DialogTitle>
           <DialogDescription>
-            Describe the topic, and AI will create questions for you.
+            Add MCQ questions, marks, attempt limits, and the exam time slot.
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={form.handleSubmit(onSubmit)}>
-          <FieldGroup className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <Controller
-                name="subject"
-                control={form.control}
-                render={({ field }) => (
-                  <Field>
-                    <FieldLabel>Subject</FieldLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {subjects.map((s) => (
-                          <SelectItem key={s._id} value={s._id}>
-                            {s.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                )}
-              />
-
-              <Controller
-                name="class"
-                control={form.control}
-                render={({ field }) => (
-                  <Field>
-                    <FieldLabel>Class</FieldLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {classes.map((c) => (
-                          <SelectItem key={c._id} value={c._id}>
-                            {c.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                )}
+        <div className="space-y-5">
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label>Course Offering</Label>
+              <Select
+                value={courseOfferingId}
+                onValueChange={setCourseOfferingId}
+                disabled={loadingOptions || loading}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select course" />
+                </SelectTrigger>
+                <SelectContent>
+                  {courseOfferings.map((course) => {
+                    const id = course._id || course.id || "";
+                    return (
+                      <SelectItem key={id} value={id}>
+                        {course.title}
+                        {course.batch?.name ? ` - ${course.batch.name}` : ""}
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Title</Label>
+              <Input
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="Computer Networks Quiz 1"
+                disabled={loading}
               />
             </div>
+            <div className="space-y-2">
+              <Label>Opens At</Label>
+              <Input
+                type="datetime-local"
+                value={opensAt}
+                onChange={(event) => setOpensAt(event.target.value)}
+                disabled={loading}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Closes At</Label>
+              <Input
+                type="datetime-local"
+                value={closesAt}
+                onChange={(event) => setClosesAt(event.target.value)}
+                disabled={loading}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Duration Minutes</Label>
+              <Input
+                type="number"
+                min={1}
+                value={duration}
+                onChange={(event) => setDuration(Number(event.target.value))}
+                disabled={loading}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Max Attempts</Label>
+              <Input
+                type="number"
+                min={1}
+                value={maxAttempts}
+                onChange={(event) => setMaxAttempts(Number(event.target.value))}
+                disabled={loading}
+              />
+            </div>
+          </div>
 
-            <Controller
-              name="topic"
-              control={form.control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel>Topic / Concept</FieldLabel>
-                  <Input
-                    placeholder="e.g. Photosynthesis, WW2, Algebra"
-                    {...field}
-                  />
-                  {fieldState.invalid && (
-                    <FieldError errors={[fieldState.error]} />
-                  )}
-                </Field>
-              )}
+          <div className="grid gap-3 rounded-md border p-4 md:grid-cols-3">
+            <ToggleRow
+              label="Randomize"
+              checked={randomizeQuestions}
+              onCheckedChange={setRandomizeQuestions}
             />
+            <ToggleRow
+              label="Instant Score"
+              checked={showScoreImmediately}
+              onCheckedChange={setShowScoreImmediately}
+            />
+            <ToggleRow
+              label="Publish Now"
+              checked={publishNow}
+              onCheckedChange={setPublishNow}
+            />
+          </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <Controller
-                name="difficulty"
-                control={form.control}
-                render={({ field }) => (
-                  <Field>
-                    <FieldLabel>Difficulty</FieldLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
+          <div className="space-y-4">
+            {questions.map((question, questionIndex) => (
+              <div key={questionIndex} className="space-y-3 rounded-md border p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <Label>Question {questionIndex + 1}</Label>
+                  {questions.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => removeQuestion(questionIndex)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  )}
+                </div>
+                <Textarea
+                  value={question.questionText}
+                  onChange={(event) =>
+                    updateQuestion(questionIndex, { questionText: event.target.value })
+                  }
+                  placeholder="Write the question"
+                  disabled={loading}
+                />
+                <div className="grid gap-3 md:grid-cols-2">
+                  {question.options.map((option, optionIndex) => (
+                    <Input
+                      key={optionIndex}
+                      value={option}
+                      onChange={(event) =>
+                        updateOption(questionIndex, optionIndex, event.target.value)
+                      }
+                      placeholder={`Option ${optionIndex + 1}`}
+                      disabled={loading}
+                    />
+                  ))}
+                </div>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label>Correct Answer</Label>
+                    <Select
+                      value={question.correctAnswer}
+                      onValueChange={(value) =>
+                        updateQuestion(questionIndex, { correctAnswer: value })
+                      }
+                      disabled={loading}
+                    >
                       <SelectTrigger>
-                        <SelectValue />
+                        <SelectValue placeholder="Select correct option" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Easy">Easy</SelectItem>
-                        <SelectItem value="Medium">Medium</SelectItem>
-                        <SelectItem value="Hard">Hard</SelectItem>
+                        {question.options
+                          .map((option) => option.trim())
+                          .filter(Boolean)
+                          .map((option) => (
+                            <SelectItem key={option} value={option}>
+                              {option}
+                            </SelectItem>
+                          ))}
                       </SelectContent>
                     </Select>
-                  </Field>
-                )}
-              />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Marks</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={question.points}
+                      onChange={(event) =>
+                        updateQuestion(questionIndex, {
+                          points: Number(event.target.value),
+                        })
+                      }
+                      disabled={loading}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
 
-              <Controller
-                name="count"
-                control={form.control}
-                render={({ field }) => (
-                  <Field>
-                    <FieldLabel>Question Count</FieldLabel>
-                    <Input type="number" {...field} />
-                  </Field>
-                )}
-              />
-            </div>
-
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />{" "}
-                  Generating...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="mr-2 h-4 w-4" /> Generate Questions
-                </>
-              )}
+          <div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
+            <Button type="button" variant="outline" onClick={addQuestion} disabled={loading}>
+              <Plus className="mr-2 size-4" /> Add Question
             </Button>
-          </FieldGroup>
-        </form>
+            <Button type="button" onClick={onSubmit} disabled={loading}>
+              {loading ? "Creating..." : "Create Exam"}
+            </Button>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   );
 };
-// let try again
+
+function ToggleRow({
+  label,
+  checked,
+  onCheckedChange,
+}: {
+  label: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <Label>{label}</Label>
+      <Switch checked={checked} onCheckedChange={onCheckedChange} />
+    </div>
+  );
+}
+
 export default ExamGenerator;
