@@ -126,6 +126,31 @@ enum AnnouncementAudience {
   SPECIFIC_PROGRAM
 }
 
+enum FeedbackFormStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+  ARCHIVED
+}
+
+enum FeedbackAudience {
+  ALL
+  STUDENTS
+  FACULTY
+  ORG_ADMINS
+  SPECIFIC_BATCH
+  SPECIFIC_PROGRAM
+  COURSE_OFFERING
+}
+
+enum FeedbackQuestionType {
+  RATING
+  SINGLE_CHOICE
+  MULTI_CHOICE
+  TEXT
+  YES_NO
+}
+
 enum TicketStatus {
   OPEN
   IN_PROGRESS
@@ -371,6 +396,8 @@ model Organization {
   admissionRecords   AdmissionRecord[]
   studentDocuments   StudentDocument[]
   studentBankDetails StudentBankDetail[]
+  feedbackForms      FeedbackForm[]
+  feedbackResponses  FeedbackResponse[]
 
   @@map("organizations")
 }
@@ -473,6 +500,8 @@ model User {
   supportTicketsAssigned SupportTicket[]       @relation("TicketAssignee")
   ticketResponses       TicketResponse[]        @relation("TicketResponseAuthor")
   roleAssignments       UserRoleAssignment[]
+  feedbackFormsCreated  FeedbackForm[]          @relation("FeedbackFormCreator")
+  feedbackResponses     FeedbackResponse[]      @relation("FeedbackRespondent")
 
   @@index([organizationId])
   @@index([batchId])
@@ -766,6 +795,7 @@ model CourseOffering {
   assessmentComponents AssessmentComponent[]
   resultDeclarations  ResultDeclaration[]
   timetablePeriods    TimetablePeriod[]
+  feedbackForms       FeedbackForm[]
 
   @@unique([subjectId, batchId, semesterId, academicYearId, component])
   @@index([organizationId])
@@ -1521,6 +1551,89 @@ model NotificationRecipient {
   @@unique([notificationId, userId])
   @@index([userId, isRead])
   @@map("notification_recipients")
+}
+
+// ============================================================
+// FEEDBACK FORMS
+// ============================================================
+
+model FeedbackForm {
+  id               String             @id @default(uuid())
+  organizationId   String
+  courseOfferingId String?
+  createdById      String
+  title            String
+  description      String?
+  audience         FeedbackAudience   @default(ALL)
+  targetId         String?
+  status           FeedbackFormStatus @default(DRAFT)
+  isAnonymous      Boolean            @default(false)
+  opensAt          DateTime?
+  closesAt         DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  courseOffering CourseOffering? @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
+  createdBy      User            @relation("FeedbackFormCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  questions      FeedbackQuestion[]
+  responses      FeedbackResponse[]
+
+  @@index([organizationId, status])
+  @@index([courseOfferingId])
+  @@index([targetId])
+  @@map("feedback_forms")
+}
+
+model FeedbackQuestion {
+  id        String               @id @default(uuid())
+  formId    String
+  prompt    String
+  type      FeedbackQuestionType
+  options   String[]
+  required  Boolean              @default(true)
+  maxRating Int?
+  position  Int                  @default(0)
+
+  form    FeedbackForm     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  answers FeedbackAnswer[]
+
+  @@index([formId, position])
+  @@map("feedback_questions")
+}
+
+model FeedbackResponse {
+  id             String   @id @default(uuid())
+  formId         String
+  organizationId String
+  respondentId   String?
+  submittedAt    DateTime @default(now())
+
+  form         FeedbackForm     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  respondent   User?            @relation("FeedbackRespondent", fields: [respondentId], references: [id], onDelete: SetNull)
+  answers      FeedbackAnswer[]
+
+  @@unique([formId, respondentId])
+  @@index([organizationId])
+  @@index([respondentId])
+  @@map("feedback_responses")
+}
+
+model FeedbackAnswer {
+  id         String   @id @default(uuid())
+  responseId String
+  questionId String
+  textValue  String?
+  values     String[]
+  rating     Int?
+
+  response FeedbackResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  question FeedbackQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([responseId, questionId])
+  @@index([questionId])
+  @@map("feedback_answers")
 }
 
 // ============================================================
