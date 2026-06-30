@@ -16,6 +16,7 @@ import Materials from "@/pages/lms/Materials";
 import ActivityLogs from "@/pages/admin/ActivityLogs";
 import GeneralSettings from "@/pages/settings/GeneralSettings";
 import RolesPermissions from "@/pages/settings/RolesPermissions";
+import Fees from "@/pages/finance/Fees";
 
 export const router = createBrowserRouter([
   {
@@ -99,6 +100,10 @@ export const router = createBrowserRouter([
           {
             path: "lms/materials",
             element: <Materials />,
+          },
+          {
+            path: "finance/fees",
+            element: <Fees />,
           },
           {
             path: "lms/exams/:id",

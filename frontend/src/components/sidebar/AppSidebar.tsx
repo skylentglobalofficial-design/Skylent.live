@@ -144,8 +144,6 @@ export const sidebardata = {
       roles: ["admin"],
       items: [
         { title: "Fee Collection", url: "/finance/fees" },
-        { title: "Expenses", url: "/finance/expenses" },
-        { title: "Salary", url: "/finance/salary" },
       ],
     },
     {
