@@ -6,7 +6,7 @@ import { isStorageConfigured } from "../lib/storage.js";
 const router = Router();
 
 router.get("/", (_req, res) => {
-  res.json({ status: "OK", service: "edunexus-prisma-api" });
+  res.json({ status: "OK", service: "skylent-prisma-api" });
 });
 
 router.get("/api/health", (_req, res) => {

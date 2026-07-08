@@ -25,17 +25,17 @@ async function main() {
     update: {
       name: "Demo College",
       email: "admin@demo-college.edu",
-      website: "https://demo-college.edunexus.local",
+      website: "https://demo-college.skylent.local",
       isActive: true,
     },
     create: {
       name: "Demo College",
       slug: "demo-college",
       email: "admin@demo-college.edu",
-      website: "https://demo-college.edunexus.local",
+      website: "https://demo-college.skylent.local",
       domains: {
         create: {
-          domain: "demo-college.edunexus.local",
+          domain: "demo-college.skylent.local",
           isPrimary: true,
           isVerified: true,
         },
@@ -70,7 +70,7 @@ async function main() {
 
   const superAdmin = await upsertUser({
     name: "Platform Super Admin",
-    email: "superadmin@demo.edunexus.test",
+    email: "superadmin@demo.skylent.test",
     role: UserRole.SUPER_ADMIN,
     passwordHash,
     organizationId: organization.id,
@@ -80,7 +80,7 @@ async function main() {
 
   const admin = await upsertUser({
     name: "Demo Admin",
-    email: "admin@demo.edunexus.test",
+    email: "admin@demo.skylent.test",
     role: UserRole.ORG_ADMIN,
     passwordHash,
     organizationId: organization.id,
@@ -90,7 +90,7 @@ async function main() {
 
   const teacher = await upsertUser({
     name: "Demo Teacher",
-    email: "teacher@demo.edunexus.test",
+    email: "teacher@demo.skylent.test",
     role: UserRole.FACULTY,
     passwordHash,
     organizationId: organization.id,
@@ -129,7 +129,7 @@ async function main() {
 
   const student = await upsertUser({
     name: "Demo Student",
-    email: "student@demo.edunexus.test",
+    email: "student@demo.skylent.test",
     role: UserRole.STUDENT,
     passwordHash,
     organizationId: organization.id,
@@ -139,7 +139,7 @@ async function main() {
 
   const parent = await upsertUser({
     name: "Demo Parent",
-    email: "parent@demo.edunexus.test",
+    email: "parent@demo.skylent.test",
     role: UserRole.PARENT,
     passwordHash,
     organizationId: organization.id,

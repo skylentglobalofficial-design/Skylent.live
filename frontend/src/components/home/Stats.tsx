@@ -23,7 +23,7 @@ const Stats = () => {
     <section id="stats" className="py-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-16 space-y-4">
-          <h2 className="text-[#3ecf8e] font-bold tracking-widest uppercase text-sm">
+          <h2 className="text-[#3b82f6] font-bold tracking-widest uppercase text-sm">
             Our Impact
           </h2>
           <h3 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white">
@@ -46,8 +46,8 @@ const Stats = () => {
                 <AreaChart data={data}>
                   <defs>
                     <linearGradient id="colorGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3ecf8e" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#3ecf8e" stopOpacity={0} />
+                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid
@@ -63,12 +63,12 @@ const Stats = () => {
                       border: "1px solid #ddd",
                       borderRadius: "8px",
                     }}
-                    itemStyle={{ color: "#3ecf8e" }}
+                    itemStyle={{ color: "#3b82f6" }}
                   />
                   <Area
                     type="monotone"
                     dataKey="graduates"
-                    stroke="#3ecf8e"
+                    stroke="#3b82f6"
                     fillOpacity={1}
                     fill="url(#colorGrad)"
                     strokeWidth={3}
@@ -97,7 +97,7 @@ const Stats = () => {
                 icon: Globe,
                 title: "50+ Global Partners",
                 desc: "Study exchange programs with Ivy League universities.",
-                color: "text-[#3ecf8e]",
+                color: "text-[#3b82f6]",
               },
               {
                 icon: Award,
@@ -108,7 +108,7 @@ const Stats = () => {
             ].map((item, idx) => (
               <div
                 key={idx}
-                className="bg-white dark:bg-[#1c1c1c] p-6 rounded-2xl border border-gray-200 dark:border-gray-800 flex items-start space-x-4 hover:border-[#3ecf8e]/30 transition-all cursor-default shadow-sm hover:shadow-md"
+                className="bg-white dark:bg-[#1c1c1c] p-6 rounded-2xl border border-gray-200 dark:border-gray-800 flex items-start space-x-4 hover:border-[#3b82f6]/30 transition-all cursor-default shadow-sm hover:shadow-md"
               >
                 <div
                   className={`p-3 rounded-lg bg-gray-50 dark:bg-[#121212] ${item.color}`}

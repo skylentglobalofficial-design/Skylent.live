@@ -1,4 +1,4 @@
-# Edunexus Prisma Backend
+# SkylentEducation Prisma Backend
 
 Separate Express + Prisma backend for the PostgreSQL schema in `prisma/schema.prisma`.
 
@@ -27,10 +27,10 @@ It creates a demo tenant, academic setup, one course offering, and these users:
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Admin | admin@demo.edunexus.test | Test@12345 |
-| Teacher | teacher@demo.edunexus.test | Test@12345 |
-| Student | student@demo.edunexus.test | Test@12345 |
-| Parent | parent@demo.edunexus.test | Test@12345 |
+| Admin | admin@demo.skylent.test | Test@12345 |
+| Teacher | teacher@demo.skylent.test | Test@12345 |
+| Student | student@demo.skylent.test | Test@12345 |
+| Parent | parent@demo.skylent.test | Test@12345 |
 
 ## Scale Notes
 

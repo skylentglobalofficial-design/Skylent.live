@@ -21,11 +21,11 @@ const Navbar = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center">
           <div className="flex items-center space-x-2">
-            <div className="bg-[#3ecf8e] p-1.5 rounded-lg">
+            <div className="bg-[#3b82f6] p-1.5 rounded-lg">
               <GraduationCap className="text-black w-6 h-6" />
             </div>
             <span className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
-              EDU<span className="text-[#3ecf8e]">NEXUS</span>
+              EDU<span className="text-[#3b82f6]">NEXUS</span>
             </span>
           </div>
 
@@ -33,31 +33,31 @@ const Navbar = () => {
           <div className="hidden md:flex items-center space-x-6">
             <a
               href="#home"
-              className="text-gray-600 dark:text-gray-300 hover:text-[#3ecf8e] transition-colors font-medium"
+              className="text-gray-600 dark:text-gray-300 hover:text-[#3b82f6] transition-colors font-medium"
             >
               Overview
             </a>
             <a
               href="#programs"
-              className="text-gray-600 dark:text-gray-300 hover:text-[#3ecf8e] transition-colors font-medium"
+              className="text-gray-600 dark:text-gray-300 hover:text-[#3b82f6] transition-colors font-medium"
             >
               Programs
             </a>
             <a
               href="#stats"
-              className="text-gray-600 dark:text-gray-300 hover:text-[#3ecf8e] transition-colors font-medium"
+              className="text-gray-600 dark:text-gray-300 hover:text-[#3b82f6] transition-colors font-medium"
             >
               Research
             </a>
             <a
               href="#assistant"
-              className="text-gray-600 dark:text-gray-300 hover:text-[#3ecf8e] transition-colors font-medium"
+              className="text-gray-600 dark:text-gray-300 hover:text-[#3b82f6] transition-colors font-medium"
             >
               AI Guide
             </a>
             <Link
               to="/login?intent=apply"
-              className="bg-[#3ecf8e] text-black px-5 py-2 rounded-md font-bold hover:bg-[#34b27b] transition-all transform hover:scale-105"
+              className="bg-[#3b82f6] text-black px-5 py-2 rounded-md font-bold hover:bg-[#2563eb] transition-all transform hover:scale-105"
             >
               Apply Now
             </Link>
@@ -84,32 +84,32 @@ const Navbar = () => {
         <div className="md:hidden bg-white dark:bg-[#1c1c1c] border-b border-gray-200 dark:border-gray-800 px-4 pt-2 pb-6 space-y-4">
           <a
             href="#home"
-            className="block text-gray-600 dark:text-gray-300 hover:text-[#3ecf8e] text-lg font-medium"
+            className="block text-gray-600 dark:text-gray-300 hover:text-[#3b82f6] text-lg font-medium"
           >
             Overview
           </a>
           <a
             href="#programs"
-            className="block text-gray-600 dark:text-gray-300 hover:text-[#3ecf8e] text-lg font-medium"
+            className="block text-gray-600 dark:text-gray-300 hover:text-[#3b82f6] text-lg font-medium"
           >
             Programs
           </a>
           <a
             href="#stats"
-            className="block text-gray-600 dark:text-gray-300 hover:text-[#3ecf8e] text-lg font-medium"
+            className="block text-gray-600 dark:text-gray-300 hover:text-[#3b82f6] text-lg font-medium"
           >
             Research
           </a>
           <a
             href="#assistant"
-            className="block text-gray-600 dark:text-gray-300 hover:text-[#3ecf8e] text-lg font-medium"
+            className="block text-gray-600 dark:text-gray-300 hover:text-[#3b82f6] text-lg font-medium"
           >
             AI Guide
           </a>
           <Link
             to="/login?intent=apply"
             onClick={() => setIsOpen(false)}
-            className="block w-full bg-[#3ecf8e] text-black px-5 py-3 rounded-md font-bold text-center"
+            className="block w-full bg-[#3b82f6] text-black px-5 py-3 rounded-md font-bold text-center"
           >
             Apply Now
           </Link>

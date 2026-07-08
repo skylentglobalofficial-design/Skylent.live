@@ -36,7 +36,7 @@ app.use(errorHandler);
 
 if (process.env.VERCEL !== "1") {
   app.listen(port, () => {
-    console.log(`Edunexus Prisma API running on port ${port}`);
+    console.log(`SkylentEducation Prisma API running on port ${port}`);
   });
 }
 

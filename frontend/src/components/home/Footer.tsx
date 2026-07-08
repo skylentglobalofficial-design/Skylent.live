@@ -13,11 +13,11 @@ const Footer = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-16">
           <div className="space-y-6">
             <div className="flex items-center space-x-2">
-              <div className="bg-[#3ecf8e] p-1.5 rounded-lg">
+              <div className="bg-[#3b82f6] p-1.5 rounded-lg">
                 <GraduationCap className="text-black w-6 h-6" />
               </div>
               <span className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white uppercase">
-                Edunexus
+                SkylentEducation
               </span>
             </div>
             <p className="text-gray-600 dark:text-gray-500 leading-relaxed">
@@ -27,19 +27,19 @@ const Footer = () => {
             <div className="flex space-x-4">
               <a
                 href="#"
-                className="w-10 h-10 rounded-full bg-white dark:bg-[#1c1c1c] border border-gray-200 dark:border-gray-800 flex items-center justify-center hover:bg-[#3ecf8e] hover:text-black transition-all text-gray-500 dark:text-gray-400 shadow-sm"
+                className="w-10 h-10 rounded-full bg-white dark:bg-[#1c1c1c] border border-gray-200 dark:border-gray-800 flex items-center justify-center hover:bg-[#3b82f6] hover:text-black transition-all text-gray-500 dark:text-gray-400 shadow-sm"
               >
                 <Twitter className="w-5 h-5" />
               </a>
               <a
                 href="#"
-                className="w-10 h-10 rounded-full bg-white dark:bg-[#1c1c1c] border border-gray-200 dark:border-gray-800 flex items-center justify-center hover:bg-[#3ecf8e] hover:text-black transition-all text-gray-500 dark:text-gray-400 shadow-sm"
+                className="w-10 h-10 rounded-full bg-white dark:bg-[#1c1c1c] border border-gray-200 dark:border-gray-800 flex items-center justify-center hover:bg-[#3b82f6] hover:text-black transition-all text-gray-500 dark:text-gray-400 shadow-sm"
               >
                 <Linkedin className="w-5 h-5" />
               </a>
               <a
                 href="#"
-                className="w-10 h-10 rounded-full bg-white dark:bg-[#1c1c1c] border border-gray-200 dark:border-gray-800 flex items-center justify-center hover:bg-[#3ecf8e] hover:text-black transition-all text-gray-500 dark:text-gray-400 shadow-sm"
+                className="w-10 h-10 rounded-full bg-white dark:bg-[#1c1c1c] border border-gray-200 dark:border-gray-800 flex items-center justify-center hover:bg-[#3b82f6] hover:text-black transition-all text-gray-500 dark:text-gray-400 shadow-sm"
               >
                 <Github className="w-5 h-5" />
               </a>
@@ -54,7 +54,7 @@ const Footer = () => {
               <li>
                 <a
                   href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3ecf8e] transition-colors"
+                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
                 >
                   Undergraduate
                 </a>
@@ -62,7 +62,7 @@ const Footer = () => {
               <li>
                 <a
                   href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3ecf8e] transition-colors"
+                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
                 >
                   Postgraduate
                 </a>
@@ -70,7 +70,7 @@ const Footer = () => {
               <li>
                 <a
                   href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3ecf8e] transition-colors"
+                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
                 >
                   Executive Education
                 </a>
@@ -78,7 +78,7 @@ const Footer = () => {
               <li>
                 <a
                   href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3ecf8e] transition-colors"
+                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
                 >
                   Online Courses
                 </a>
@@ -86,7 +86,7 @@ const Footer = () => {
               <li>
                 <a
                   href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3ecf8e] transition-colors"
+                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
                 >
                   Scholarships
                 </a>
@@ -102,7 +102,7 @@ const Footer = () => {
               <li>
                 <a
                   href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3ecf8e] transition-colors"
+                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
                 >
                   Campus Map
                 </a>
@@ -110,7 +110,7 @@ const Footer = () => {
               <li>
                 <a
                   href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3ecf8e] transition-colors"
+                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
                 >
                   Library
                 </a>
@@ -118,7 +118,7 @@ const Footer = () => {
               <li>
                 <a
                   href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3ecf8e] transition-colors"
+                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
                 >
                   Research Portal
                 </a>
@@ -126,7 +126,7 @@ const Footer = () => {
               <li>
                 <a
                   href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3ecf8e] transition-colors"
+                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
                 >
                   Career Center
                 </a>
@@ -134,7 +134,7 @@ const Footer = () => {
               <li>
                 <a
                   href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3ecf8e] transition-colors"
+                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
                 >
                   Alumni Network
                 </a>
@@ -156,7 +156,7 @@ const Footer = () => {
                 placeholder="Email address"
                 className="bg-white dark:bg-[#1c1c1c] border border-gray-200 dark:border-gray-800 rounded-l-lg px-4 py-3 text-gray-900 dark:text-white focus:outline-none w-full"
               />
-              <button className="bg-[#3ecf8e] text-black px-4 py-3 rounded-r-lg font-bold hover:bg-[#34b27b] transition-colors">
+              <button className="bg-[#3b82f6] text-black px-4 py-3 rounded-r-lg font-bold hover:bg-[#2563eb] transition-colors">
                 Join
               </button>
             </div>
@@ -164,7 +164,7 @@ const Footer = () => {
         </div>
 
         <div className="border-t border-gray-200 dark:border-gray-800 pt-8 flex flex-col md:flex-row items-center justify-between text-sm text-gray-500">
-          <p>© 2025 Edunexus University. All rights reserved.</p>
+          <p>© 2025 SkylentEducation University. All rights reserved.</p>
           <div className="flex space-x-6 mt-4 md:mt-0">
             <a
               href="#"
@@ -187,9 +187,9 @@ const Footer = () => {
           </div>
           <button
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            className="mt-6 md:mt-0 p-3 rounded-full bg-white dark:bg-[#1c1c1c] border border-gray-200 dark:border-gray-800 hover:border-[#3ecf8e] transition-all group shadow-sm"
+            className="mt-6 md:mt-0 p-3 rounded-full bg-white dark:bg-[#1c1c1c] border border-gray-200 dark:border-gray-800 hover:border-[#3b82f6] transition-all group shadow-sm"
           >
-            <ArrowUp className="w-5 h-5 group-hover:text-[#3ecf8e] text-gray-400" />
+            <ArrowUp className="w-5 h-5 group-hover:text-[#3b82f6] text-gray-400" />
           </button>
         </div>
       </div>

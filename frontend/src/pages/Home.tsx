@@ -43,25 +43,25 @@ const Home = () => {
 
         {/* Testimonial Highlight */}
         <section className="py-24 bg-white dark:bg-[#121212] overflow-hidden relative">
-          <div className="absolute top-0 right-0 w-1/3 h-full bg-[#3ecf8e]/5 blur-[100px] rounded-full"></div>
+          <div className="absolute top-0 right-0 w-1/3 h-full bg-[#3b82f6]/5 blur-[100px] rounded-full"></div>
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
             <div className="mb-8 flex justify-center">
-              <div className="w-16 h-1 bg-[#3ecf8e] rounded-full"></div>
+              <div className="w-16 h-1 bg-[#3b82f6] rounded-full"></div>
             </div>
             <h3 className="text-3xl md:text-5xl font-bold text-gray-900 dark:text-white mb-10 leading-tight">
-              "The multidisciplinary approach at Edunexus prepared me for a
+              "The multidisciplinary approach at SkylentEducation prepared me for a
               career that didn't even exist when I started my degree."
             </h3>
             <div className="flex flex-col items-center">
               <img
-                src="https://picsum.photos/seed/edunexus-student/100/100"
+                src="https://picsum.photos/seed/skylenteducation-student/100/100"
                 alt="Student"
-                className="w-20 h-20 rounded-full border-4 border-[#3ecf8e] mb-4 object-cover"
+                className="w-20 h-20 rounded-full border-4 border-[#3b82f6] mb-4 object-cover"
               />
               <p className="text-xl font-bold text-gray-900 dark:text-white">
                 Sarah Chen
               </p>
-              <p className="text-[#3ecf8e] font-medium">
+              <p className="text-[#3b82f6] font-medium">
                 Lead AI Researcher at TechCore • Class of '22
               </p>
             </div>
@@ -72,7 +72,7 @@ const Home = () => {
         <section className="py-24 relative overflow-hidden">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="bg-linear-to-r from-gray-50 to-white dark:from-[#1c1c1c] dark:to-[#2a2a2a] rounded-[3rem] p-12 md:p-20 text-center border border-gray-200 dark:border-gray-800 relative overflow-hidden shadow-xl dark:shadow-none">
-              <div className="absolute top-0 left-0 w-full h-1 bg-[#3ecf8e]"></div>
+              <div className="absolute top-0 left-0 w-full h-1 bg-[#3b82f6]"></div>
               <h2 className="text-4xl md:text-6xl font-bold text-gray-900 dark:text-white mb-6">
                 Ready to Shape the Future?
               </h2>
@@ -83,12 +83,12 @@ const Home = () => {
               <div className="flex flex-col sm:flex-row justify-center gap-4">
                 <Link
                   to="/login?intent=apply"
-                  className="bg-[#3ecf8e] text-black px-10 py-5 rounded-xl font-bold text-lg hover:bg-[#34b27b] transition-all transform hover:scale-105 shadow-lg shadow-[#3ecf8e]/20"
+                  className="bg-[#3b82f6] text-black px-10 py-5 rounded-xl font-bold text-lg hover:bg-[#2563eb] transition-all transform hover:scale-105 shadow-lg shadow-[#3b82f6]/20"
                 >
                   Apply Now
                 </Link>
                 <a
-                  href="mailto:admissions@edunexus.edu"
+                  href="mailto:admissions@skylenteducation.edu"
                   className="bg-transparent border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white px-10 py-5 rounded-xl font-bold text-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-all"
                 >
                   Contact Admissions

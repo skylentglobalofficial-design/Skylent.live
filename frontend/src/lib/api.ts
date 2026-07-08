@@ -1,8 +1,8 @@
 import axios from "axios";
 import type { InternalAxiosRequestConfig } from "axios";
 
-export const AUTH_TOKEN_KEY = "edunexus_access_token";
-export const AUTH_USER_KEY = "edunexus_user";
+export const AUTH_TOKEN_KEY = "skylenteducation_access_token";
+export const AUTH_USER_KEY = "skylenteducation_user";
 
 export function getAuthToken() {
   return localStorage.getItem(AUTH_TOKEN_KEY);
