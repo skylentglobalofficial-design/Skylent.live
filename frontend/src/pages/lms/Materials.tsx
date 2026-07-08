@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { FileUp, Download, Play } from "lucide-react";
+import { Download, Play } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/AuthProvider";
@@ -24,15 +24,6 @@ type CourseOffering = {
   batch?: { name?: string };
 };
 
-type ContentItem = {
-  _id?: string;
-  id?: string;
-  title: string;
-  type: string;
-  bodyText?: string;
-  content?: { fileUrl?: string; description?: string; type?: string };
-  video?: { streamUrl?: string; durationSec?: number };
-};
 
 type ContentSection = {
   _id?: string;
