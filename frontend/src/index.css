@@ -164,3 +164,13 @@ body {
     cursor: pointer;
   }
 }
+
+/* Smooth page defaults for marketing + app chrome */
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

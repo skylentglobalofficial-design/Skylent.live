@@ -1,196 +1,66 @@
-import {
-  GraduationCap,
-  Github,
-  Twitter,
-  Linkedin,
-  ArrowUp,
-} from "lucide-react";
+import { GraduationCap } from "lucide-react";
+import { Link } from "react-router";
 
 const Footer = () => {
   return (
-    <footer className="pt-20 pb-10 border-t border-gray-200 dark:border-gray-800 transition-colors duration-300">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-16">
-          <div className="space-y-6">
-            <div className="flex items-center space-x-2">
-              <div className="bg-[#3b82f6] p-1.5 rounded-lg">
-                <GraduationCap className="text-black w-6 h-6" />
+    <footer className="border-t border-slate-200 bg-slate-50">
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className="grid gap-10 md:grid-cols-4">
+          <div className="md:col-span-1 space-y-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600">
+                <GraduationCap className="h-4 w-4 text-white" />
               </div>
-              <span className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white uppercase">
+              <span className="text-sm font-semibold text-slate-900">
                 SkylentEducation
               </span>
             </div>
-            <p className="text-gray-600 dark:text-gray-500 leading-relaxed">
-              Redefining higher education through technology, innovation, and
-              global connectivity. Join the frontier.
+            <p className="text-sm leading-relaxed text-slate-500">
+              Campus LMS for academics, assessments, attendance, and career
+              outcomes — built for modern institutes.
             </p>
-            <div className="flex space-x-4">
-              <a
-                href="#"
-                className="w-10 h-10 rounded-full bg-white dark:bg-[#1c1c1c] border border-gray-200 dark:border-gray-800 flex items-center justify-center hover:bg-[#3b82f6] hover:text-black transition-all text-gray-500 dark:text-gray-400 shadow-sm"
-              >
-                <Twitter className="w-5 h-5" />
-              </a>
-              <a
-                href="#"
-                className="w-10 h-10 rounded-full bg-white dark:bg-[#1c1c1c] border border-gray-200 dark:border-gray-800 flex items-center justify-center hover:bg-[#3b82f6] hover:text-black transition-all text-gray-500 dark:text-gray-400 shadow-sm"
-              >
-                <Linkedin className="w-5 h-5" />
-              </a>
-              <a
-                href="#"
-                className="w-10 h-10 rounded-full bg-white dark:bg-[#1c1c1c] border border-gray-200 dark:border-gray-800 flex items-center justify-center hover:bg-[#3b82f6] hover:text-black transition-all text-gray-500 dark:text-gray-400 shadow-sm"
-              >
-                <Github className="w-5 h-5" />
-              </a>
-            </div>
           </div>
 
           <div>
-            <h4 className="text-gray-900 dark:text-white font-bold mb-6 text-lg">
-              Academics
+            <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Platform
             </h4>
-            <ul className="space-y-4">
-              <li>
-                <a
-                  href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
-                >
-                  Undergraduate
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
-                >
-                  Postgraduate
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
-                >
-                  Executive Education
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
-                >
-                  Online Courses
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
-                >
-                  Scholarships
-                </a>
-              </li>
+            <ul className="space-y-2.5 text-sm text-slate-600">
+              <li><a href="#features" className="hover:text-slate-900">Learning tools</a></li>
+              <li><a href="#programs" className="hover:text-slate-900">Programs</a></li>
+              <li><a href="#impact" className="hover:text-slate-900">Outcomes</a></li>
+              <li><Link to="/login" className="hover:text-slate-900">Student portal</Link></li>
             </ul>
           </div>
 
           <div>
-            <h4 className="text-gray-900 dark:text-white font-bold mb-6 text-lg">
-              Resources
+            <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              For institutes
             </h4>
-            <ul className="space-y-4">
-              <li>
-                <a
-                  href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
-                >
-                  Campus Map
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
-                >
-                  Library
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
-                >
-                  Research Portal
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
-                >
-                  Career Center
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-gray-600 dark:text-gray-500 hover:text-[#3b82f6] transition-colors"
-                >
-                  Alumni Network
-                </a>
-              </li>
+            <ul className="space-y-2.5 text-sm text-slate-600">
+              <li><span className="hover:text-slate-900">Faculty workspace</span></li>
+              <li><span className="hover:text-slate-900">Timetable & attendance</span></li>
+              <li><span className="hover:text-slate-900">Exams & grading</span></li>
+              <li><span className="hover:text-slate-900">Fees & placements</span></li>
             </ul>
           </div>
 
           <div>
-            <h4 className="text-gray-900 dark:text-white font-bold mb-6 text-lg">
-              Newsletter
+            <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Support
             </h4>
-            <p className="text-gray-600 dark:text-gray-500 mb-6">
-              Stay updated with the latest research breakthroughs and campus
-              news.
-            </p>
-            <div className="flex">
-              <input
-                type="email"
-                placeholder="Email address"
-                className="bg-white dark:bg-[#1c1c1c] border border-gray-200 dark:border-gray-800 rounded-l-lg px-4 py-3 text-gray-900 dark:text-white focus:outline-none w-full"
-              />
-              <button className="bg-[#3b82f6] text-black px-4 py-3 rounded-r-lg font-bold hover:bg-[#2563eb] transition-colors">
-                Join
-              </button>
-            </div>
+            <ul className="space-y-2.5 text-sm text-slate-600">
+              <li><Link to="/login" className="hover:text-slate-900">Sign in</Link></li>
+              <li><a href="mailto:support@skylent.education" className="hover:text-slate-900">Contact support</a></li>
+              <li><span>Privacy</span></li>
+              <li><span>Terms</span></li>
+            </ul>
           </div>
         </div>
 
-        <div className="border-t border-gray-200 dark:border-gray-800 pt-8 flex flex-col md:flex-row items-center justify-between text-sm text-gray-500">
-          <p>© 2025 SkylentEducation University. All rights reserved.</p>
-          <div className="flex space-x-6 mt-4 md:mt-0">
-            <a
-              href="#"
-              className="hover:text-gray-900 dark:hover:text-white transition-colors"
-            >
-              Privacy Policy
-            </a>
-            <a
-              href="#"
-              className="hover:text-gray-900 dark:hover:text-white transition-colors"
-            >
-              Terms of Service
-            </a>
-            <a
-              href="#"
-              className="hover:text-gray-900 dark:hover:text-white transition-colors"
-            >
-              Cookie Settings
-            </a>
-          </div>
-          <button
-            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            className="mt-6 md:mt-0 p-3 rounded-full bg-white dark:bg-[#1c1c1c] border border-gray-200 dark:border-gray-800 hover:border-[#3b82f6] transition-all group shadow-sm"
-          >
-            <ArrowUp className="w-5 h-5 group-hover:text-[#3b82f6] text-gray-400" />
-          </button>
+        <div className="mt-12 flex flex-col gap-3 border-t border-slate-200 pt-6 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+          <p>© {new Date().getFullYear()} SkylentEducation. All rights reserved.</p>
+          <p className="text-slate-400">Secure multi-tenant learning platform</p>
         </div>
       </div>
     </footer>

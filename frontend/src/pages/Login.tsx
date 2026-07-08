@@ -1,12 +1,12 @@
 import UniversalUserForm from "@/components/auth/UniversalUserForm";
 import { useAuth } from "@/hooks/AuthProvider";
-import { Check } from "lucide-react";
+import { BookOpen, CalendarDays, GraduationCap, LineChart } from "lucide-react";
 import { Link, Navigate } from "react-router";
 
-const features = [
-  "Access all your courses and materials",
-  "Track your progress and assignments",
-  "Connect with your mentors and peers",
+const highlights = [
+  { icon: BookOpen, text: "Courses, materials, and assignments in one place" },
+  { icon: CalendarDays, text: "Timetable, attendance, and academic calendar" },
+  { icon: LineChart, text: "Exams, marks, and progress tracking" },
 ];
 
 const Login = () => {
@@ -14,73 +14,86 @@ const Login = () => {
   if (user && !loading) {
     return <Navigate to="/dashboard" />;
   }
+
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
-      {/* Left panel — dark blue info area */}
-      <div className="hidden lg:flex flex-col bg-gradient-to-br from-slate-900 via-blue-950 to-sky-900 relative overflow-hidden">
-        {/* Decorative elements */}
-        <div className="absolute top-1/4 left-1/4 w-72 h-72 bg-blue-500/10 rounded-full blur-3xl animate-pulse-slow pointer-events-none" />
-        <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-sky-500/10 rounded-full blur-3xl animate-pulse-slow pointer-events-none" style={{ animationDelay: "1.5s" }} />
-        <div className="absolute bottom-[15%] left-[5%] w-36 h-36 bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl -rotate-6" />
+      {/* Brand panel */}
+      <div className="relative hidden overflow-hidden bg-slate-950 lg:flex">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(37,99,235,0.25),_transparent_55%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_bottom_right,rgba(15,23,42,0.2),transparent)]" />
 
-        <div className="relative z-10 flex flex-col justify-center h-full px-16">
-          {/* Logo */}
-          <Link to="/" className="flex items-center gap-2.5 mb-12">
-            <span className="text-3xl font-bold tracking-tight text-white">
+        <div className="relative z-10 flex w-full flex-col justify-between p-12 xl:p-16">
+          <Link to="/" className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600">
+              <GraduationCap className="h-5 w-5 text-white" />
+            </div>
+            <span className="text-lg font-semibold tracking-tight text-white">
               SkylentEducation
             </span>
           </Link>
 
-          {/* Welcome text */}
-          <h2 className="font-display text-4xl font-bold text-white mb-4 leading-tight">
-            Welcome back.<br />Let&apos;s keep building.
-          </h2>
-          <p className="text-white/60 text-base mb-10 leading-relaxed">
-            Your learning journey continues. Access your courses,<br className="hidden xl:block" />
-            track progress, and stay connected with your mentor.
-          </p>
+          <div className="max-w-md">
+            <p className="mb-3 text-sm font-medium text-blue-300">Campus portal</p>
+            <h1 className="text-3xl font-semibold tracking-tight text-white xl:text-4xl">
+              Your institute&apos;s learning system, ready when you are.
+            </h1>
+            <p className="mt-4 text-base leading-relaxed text-slate-400">
+              Sign in to access courses, assessments, attendance, and academic
+              records managed by your institution.
+            </p>
 
-          {/* Features list */}
-          <div className="space-y-4">
-            {features.map((text) => (
-              <div key={text} className="flex items-center gap-3 text-white/80">
-                <div className="w-6 h-6 bg-blue-500/30 backdrop-blur-sm border border-blue-400/30 rounded-full flex items-center justify-center shrink-0">
-                  <Check size={12} className="text-blue-200" strokeWidth={3} />
-                </div>
-                <span className="text-sm">{text}</span>
-              </div>
-            ))}
+            <ul className="mt-10 space-y-4">
+              {highlights.map(({ icon: Icon, text }) => (
+                <li key={text} className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-blue-400">
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <span className="pt-1.5 text-sm text-slate-300">{text}</span>
+                </li>
+              ))}
+            </ul>
           </div>
+
+          <p className="text-xs text-slate-500">
+            Accounts are provisioned by your institute administrator.
+          </p>
         </div>
       </div>
 
-      {/* Right panel — white form area */}
-      <div className="flex-1 flex items-center justify-center px-6 py-16 bg-white force-light text-gray-900">
-        <div className="w-full max-w-md">
-          {/* Mobile logo */}
-          <Link to="/" className="flex items-center gap-2 mb-8 lg:hidden">
-            <span className="text-3xl font-bold tracking-tight text-gray-900">
+      {/* Form panel */}
+      <div className="flex items-center justify-center bg-white px-6 py-12 force-light">
+        <div className="w-full max-w-[400px]">
+          <Link to="/" className="mb-10 flex items-center gap-2.5 lg:hidden">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600">
+              <GraduationCap className="h-4 w-4 text-white" />
+            </div>
+            <span className="text-base font-semibold text-slate-900">
               SkylentEducation
             </span>
           </Link>
 
-          <div className="mb-6">
-            <h1 className="font-display text-3xl font-bold text-gray-900">Sign in to your account</h1>
-            <p className="text-gray-500 mt-2">
-              Enter your credentials to access your dashboard
+          <div className="mb-8">
+            <h2 className="text-2xl font-semibold tracking-tight text-slate-900">
+              Sign in
+            </h2>
+            <p className="mt-2 text-sm text-slate-500">
+              Use the credentials provided by your institute.
             </p>
           </div>
 
           <UniversalUserForm type="login" />
 
-          {/* CTA */}
-          <div className="mt-4 p-4 bg-blue-50 rounded-xl border border-blue-100">
-            <p className="text-xs text-blue-700 font-medium text-center">
-              Account creation is managed by Skylent Global.
+          <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5">
+            <p className="text-center text-xs leading-relaxed text-slate-500">
+              Need an account? Contact your college admin or{" "}
+              <a
+                href="mailto:support@skylent.education"
+                className="font-medium text-blue-600 hover:text-blue-700"
+              >
+                request access
+              </a>
+              .
             </p>
-            <Link to="/signup" className="block w-full text-center mt-2 text-sm font-semibold text-blue-600 hover:underline">
-              Request access →
-            </Link>
           </div>
         </div>
       </div>
