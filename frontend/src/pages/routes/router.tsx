@@ -21,6 +21,10 @@ import PortalContent from "@/pages/settings/PortalContent";
 import Fees from "@/pages/finance/Fees";
 import Placements from "@/pages/placements/Placements";
 import Feedback from "@/pages/lms/Feedback";
+import AcademicSetup from "@/pages/academics/AcademicSetup";
+import CourseOfferings from "@/pages/academics/CourseOfferings";
+import MySubjects from "@/pages/lms/MySubjects";
+import MyCourses from "@/pages/lms/MyCourses";
 
 export const router = createBrowserRouter([
   {
@@ -79,6 +83,14 @@ export const router = createBrowserRouter([
             ),
           },
           {
+            path: "academics/setup",
+            element: <AcademicSetup />,
+          },
+          {
+            path: "course-offerings",
+            element: <CourseOfferings />,
+          },
+          {
             path: "classes",
             element: <Classes />,
           },
@@ -93,6 +105,14 @@ export const router = createBrowserRouter([
           {
             path: "attendance",
             element: <Attendance />,
+          },
+          {
+            path: "lms/my-subjects",
+            element: <MySubjects />,
+          },
+          {
+            path: "lms/my-courses",
+            element: <MyCourses />,
           },
           {
             path: "lms/exams",

@@ -24,6 +24,7 @@ import {
   createSemester,
   createSubject,
   enrollStudentsBulkInCourseOffering,
+  enrollBatchStudentsInCourseOffering,
   enrollStudentInCourseOffering,
   listAcademicYears,
   listBatches,
@@ -110,6 +111,8 @@ const courseOfferingSchema = z.object({
   component: z.nativeEnum(CourseComponent).optional(),
   credit: z.coerce.number().int().min(0).optional(),
   status: z.nativeEnum(CourseOfferingStatus).optional(),
+  facultyId: z.string().uuid().optional(),
+  enrollBatchStudents: z.boolean().optional(),
 });
 
 const courseOfferingQuerySchema = z.object({
@@ -447,6 +450,21 @@ router.get(
   validate({ query: courseOfferingQuerySchema }),
   async (req, res, next) => {
     try {
+      let facultyId = req.query.facultyId as string | undefined;
+      let studentId = req.query.studentId as string | undefined;
+
+      // Scope role-based views so users only see their own courses by default.
+      if (req.user!.role === UserRole.FACULTY) {
+        facultyId = req.user!.id;
+      }
+      if (req.user!.role === UserRole.STUDENT) {
+        studentId = req.user!.id;
+      }
+      if (req.user!.role === UserRole.PARENT) {
+        // Parents should use parent dashboard; keep empty unless admin filters.
+        studentId = studentId || undefined;
+      }
+
       res.json({
         status: "success",
         data: await listCourseOfferings({
@@ -454,8 +472,8 @@ router.get(
           batchId: req.query.batchId as string | undefined,
           semesterId: req.query.semesterId as string | undefined,
           academicYearId: req.query.academicYearId as string | undefined,
-          facultyId: req.query.facultyId as string | undefined,
-          studentId: req.query.studentId as string | undefined,
+          facultyId,
+          studentId,
         }),
       });
     } catch (error) {
@@ -595,6 +613,26 @@ router.post(
         courseOfferingId: id,
         studentIds: req.body.studentIds,
         registrationType: req.body.registrationType,
+      });
+      res.status(201).json({ status: "success", data: enrollments });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/course-offerings/:id/enrollments/from-batch",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ params: courseOfferingParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const enrollments = await enrollBatchStudentsInCourseOffering({
+        organizationId: req.organizationId!,
+        courseOfferingId: id,
       });
       res.status(201).json({ status: "success", data: enrollments });
     } catch (error) {

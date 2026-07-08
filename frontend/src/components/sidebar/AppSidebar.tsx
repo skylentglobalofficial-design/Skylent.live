@@ -75,6 +75,16 @@ export const sidebardata = {
       roles: ["admin", "teacher", "student", "parent"],
       items: [
         {
+          title: "Academic Setup",
+          url: "/academics/setup",
+          roles: ["admin"],
+        },
+        {
+          title: "Course Offerings",
+          url: "/course-offerings",
+          roles: ["admin"],
+        },
+        {
           title: "Classes",
           url: "/classes",
           roles: ["admin", "teacher"],
@@ -102,6 +112,16 @@ export const sidebardata = {
       icon: GraduationCap,
       roles: ["teacher", "student", "admin"], // Parents usually don't need deep LMS access
       items: [
+        {
+          title: "My Subjects",
+          url: "/lms/my-subjects",
+          roles: ["student"],
+        },
+        {
+          title: "My Courses",
+          url: "/lms/my-courses",
+          roles: ["teacher"],
+        },
         { title: "Assignments", url: "/lms/assignments" },
         { title: "Exams", url: "/lms/exams" },
         { title: "Marks", url: "/lms/marks" },

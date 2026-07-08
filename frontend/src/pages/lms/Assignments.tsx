@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { Download, ExternalLink, FileUp } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/AuthProvider";
 import { Button } from "@/components/ui/button";
@@ -32,9 +33,36 @@ type Assignment = {
   maxMarks: number;
   status: "DRAFT" | "PUBLISHED" | "CLOSED";
   courseOffering?: { title?: string };
-  submissions?: { textContent?: string; marksObtained?: number | null }[];
+  submissions?: Array<{
+    textContent?: string;
+    fileUrl?: string;
+    marksObtained?: number | null;
+    feedback?: string | null;
+  }>;
   _count?: { submissions?: number };
 };
+
+type SubmissionRow = {
+  _id?: string;
+  id?: string;
+  studentId?: string;
+  textContent?: string | null;
+  fileUrl?: string | null;
+  marksObtained?: number | null;
+  feedback?: string | null;
+  submittedAt?: string;
+  student?: {
+    id?: string;
+    _id?: string;
+    name?: string;
+    email?: string;
+    enrollmentNo?: string;
+  };
+};
+
+function getId(item?: { id?: string; _id?: string } | null) {
+  return item?._id || item?.id || "";
+}
 
 export default function Assignments() {
   const { user } = useAuth();
@@ -47,7 +75,12 @@ export default function Assignments() {
   const [dueDate, setDueDate] = useState("");
   const [maxMarks, setMaxMarks] = useState(100);
   const [submissionText, setSubmissionText] = useState<Record<string, string>>({});
+  const [submissionFiles, setSubmissionFiles] = useState<Record<string, File | null>>({});
   const [loading, setLoading] = useState(false);
+  const [gradingId, setGradingId] = useState<string | null>(null);
+  const [submissions, setSubmissions] = useState<SubmissionRow[]>([]);
+  const [marksDraft, setMarksDraft] = useState<Record<string, string>>({});
+  const [feedbackDraft, setFeedbackDraft] = useState<Record<string, string>>({});
 
   useEffect(() => {
     fetchAssignments();
@@ -69,7 +102,11 @@ export default function Assignments() {
 
   const fetchCourseOfferings = async () => {
     try {
-      const { data } = await api.get("/course-offerings");
+      const params =
+        user?.role === "teacher"
+          ? `?facultyId=${user._id || (user as any).id}`
+          : "";
+      const { data } = await api.get(`/course-offerings${params}`);
       setCourseOfferings(Array.isArray(data) ? data : []);
     } catch (error) {
       console.log(error);
@@ -115,18 +152,77 @@ export default function Assignments() {
 
   const submitAssignment = async (assignmentId: string) => {
     const textContent = submissionText[assignmentId]?.trim();
-    if (!textContent) {
-      toast.error("Submission text is required");
+    const file = submissionFiles[assignmentId];
+
+    if (!textContent && !file) {
+      toast.error("Add notes and/or upload a file");
       return;
     }
 
     try {
-      await api.post(`/assignments/${assignmentId}/submissions`, { textContent });
+      let fileUrl: string | undefined;
+      if (file) {
+        const formData = new FormData();
+        formData.append("file", file);
+        const uploadRes = await api.post("/upload", formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+        fileUrl = uploadRes.data?.url || uploadRes.data?.data?.url;
+        if (!fileUrl) {
+          throw new Error("Upload failed");
+        }
+      }
+
+      await api.post(`/assignments/${assignmentId}/submissions`, {
+        textContent: textContent || undefined,
+        fileUrl,
+      });
       toast.success("Assignment submitted");
       setSubmissionText((current) => ({ ...current, [assignmentId]: "" }));
+      setSubmissionFiles((current) => ({ ...current, [assignmentId]: null }));
       fetchAssignments();
     } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to submit assignment");
+      toast.error(error.response?.data?.message || error.message || "Failed to submit assignment");
+    }
+  };
+
+  const openGrading = async (assignmentId: string) => {
+    try {
+      setGradingId(assignmentId);
+      const { data } = await api.get(`/assignments/${assignmentId}/submissions`);
+      const rows = Array.isArray(data) ? data : [];
+      setSubmissions(rows);
+      const marks: Record<string, string> = {};
+      const feedback: Record<string, string> = {};
+      rows.forEach((row: SubmissionRow) => {
+        const studentId = row.studentId || getId(row.student);
+        marks[studentId] =
+          row.marksObtained != null ? String(row.marksObtained) : "";
+        feedback[studentId] = row.feedback || "";
+      });
+      setMarksDraft(marks);
+      setFeedbackDraft(feedback);
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to load submissions");
+    }
+  };
+
+  const gradeSubmission = async (assignmentId: string, studentId: string) => {
+    const marksObtained = Number(marksDraft[studentId]);
+    if (Number.isNaN(marksObtained)) {
+      toast.error("Enter valid marks");
+      return;
+    }
+    try {
+      await api.put(`/assignments/${assignmentId}/submissions/${studentId}/grade`, {
+        marksObtained,
+        feedback: feedbackDraft[studentId] || undefined,
+      });
+      toast.success("Graded successfully");
+      openGrading(assignmentId);
+      fetchAssignments();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to grade submission");
     }
   };
 
@@ -135,7 +231,7 @@ export default function Assignments() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Assignments</h1>
         <p className="text-muted-foreground">
-          Create, publish, submit, and track assignment work.
+          Create, submit files of any supported format, review, and grade assignment work.
         </p>
       </div>
 
@@ -153,7 +249,7 @@ export default function Assignments() {
                 </SelectTrigger>
                 <SelectContent>
                   {courseOfferings.map((course) => {
-                    const id = course._id || course.id || "";
+                    const id = getId(course);
                     return (
                       <SelectItem key={id} value={id}>
                         {course.title}
@@ -193,7 +289,7 @@ export default function Assignments() {
               />
             </div>
             <div className="md:col-span-2">
-              <Button onClick={createAssignment}>Create Assignment</Button>
+              <Button onClick={createAssignment}>Create & Publish</Button>
             </div>
           </CardContent>
         </Card>
@@ -214,7 +310,7 @@ export default function Assignments() {
           </Card>
         ) : (
           assignments.map((assignment) => {
-            const id = assignment._id || assignment.id || "";
+            const id = getId(assignment);
             const submitted = assignment.submissions?.[0];
             return (
               <Card key={id}>
@@ -231,39 +327,136 @@ export default function Assignments() {
                     <div>{assignment.maxMarks} marks</div>
                   </div>
                   {assignment.description && <p>{assignment.description}</p>}
+
                   {canManage ? (
-                    <div className="flex flex-wrap gap-2">
-                      <Badge variant="outline">
-                        {assignment._count?.submissions || 0} submissions
-                      </Badge>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => updateStatus(id, "PUBLISHED")}
-                      >
-                        Publish
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => updateStatus(id, "CLOSED")}
-                      >
-                        Close
-                      </Button>
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap gap-2">
+                        <Badge variant="outline">
+                          {assignment._count?.submissions || 0} submissions
+                        </Badge>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => updateStatus(id, "PUBLISHED")}
+                        >
+                          Publish
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => updateStatus(id, "CLOSED")}
+                        >
+                          Close
+                        </Button>
+                        <Button size="sm" onClick={() => openGrading(id)}>
+                          Review & grade
+                        </Button>
+                      </div>
+
+                      {gradingId === id && (
+                        <div className="space-y-3 rounded-xl border bg-slate-50/70 p-4">
+                          <p className="text-sm font-medium">Submissions</p>
+                          {submissions.length === 0 ? (
+                            <p className="text-sm text-muted-foreground">No submissions yet.</p>
+                          ) : (
+                            submissions.map((row) => {
+                              const studentId = row.studentId || getId(row.student);
+                              return (
+                                <div
+                                  key={studentId}
+                                  className="space-y-2 rounded-lg border bg-white p-3"
+                                >
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                      <p className="font-medium">
+                                        {row.student?.name || "Student"}
+                                      </p>
+                                      <p className="text-xs text-muted-foreground">
+                                        {row.student?.enrollmentNo || row.student?.email}
+                                      </p>
+                                    </div>
+                                    {row.fileUrl && (
+                                      <a
+                                        href={row.fileUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1 text-sm text-blue-600"
+                                      >
+                                        <Download className="h-3.5 w-3.5" /> File
+                                      </a>
+                                    )}
+                                  </div>
+                                  {row.textContent && (
+                                    <p className="rounded-md bg-slate-50 p-2 text-sm">
+                                      {row.textContent}
+                                    </p>
+                                  )}
+                                  <div className="grid gap-2 md:grid-cols-3">
+                                    <Input
+                                      type="number"
+                                      placeholder="Marks"
+                                      value={marksDraft[studentId] || ""}
+                                      onChange={(e) =>
+                                        setMarksDraft((current) => ({
+                                          ...current,
+                                          [studentId]: e.target.value,
+                                        }))
+                                      }
+                                    />
+                                    <Input
+                                      placeholder="Feedback"
+                                      value={feedbackDraft[studentId] || ""}
+                                      onChange={(e) =>
+                                        setFeedbackDraft((current) => ({
+                                          ...current,
+                                          [studentId]: e.target.value,
+                                        }))
+                                      }
+                                    />
+                                    <Button onClick={() => gradeSubmission(id, studentId)}>
+                                      Save grade
+                                    </Button>
+                                  </div>
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div className="space-y-3">
                       {submitted ? (
-                        <Badge variant="secondary">
-                          Submitted
-                          {submitted.marksObtained != null
-                            ? ` - ${submitted.marksObtained}/${assignment.maxMarks}`
-                            : ""}
-                        </Badge>
+                        <div className="space-y-2 rounded-lg border bg-slate-50 p-3">
+                          <Badge variant="secondary">
+                            Submitted
+                            {submitted.marksObtained != null
+                              ? ` — ${submitted.marksObtained}/${assignment.maxMarks}`
+                              : " — awaiting grade"}
+                          </Badge>
+                          {submitted.textContent && (
+                            <p className="text-sm">{submitted.textContent}</p>
+                          )}
+                          {submitted.fileUrl && (
+                            <a
+                              href={submitted.fileUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-sm font-medium text-blue-600"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" /> View submitted file
+                            </a>
+                          )}
+                          {submitted.feedback && (
+                            <p className="text-sm text-muted-foreground">
+                              Feedback: {submitted.feedback}
+                            </p>
+                          )}
+                        </div>
                       ) : (
                         <>
                           <Textarea
-                            placeholder="Write your answer or paste submission notes"
+                            placeholder="Write notes for your submission (optional if uploading a file)"
                             value={submissionText[id] || ""}
                             onChange={(event) =>
                               setSubmissionText((current) => ({
@@ -272,7 +465,26 @@ export default function Assignments() {
                               }))
                             }
                           />
-                          <Button onClick={() => submitAssignment(id)}>Submit</Button>
+                          <div className="space-y-2">
+                            <Label className="flex items-center gap-2">
+                              <FileUp className="h-4 w-4" /> Upload file (PDF, DOC, ZIP, images…)
+                            </Label>
+                            <Input
+                              type="file"
+                              onChange={(event) =>
+                                setSubmissionFiles((current) => ({
+                                  ...current,
+                                  [id]: event.target.files?.[0] || null,
+                                }))
+                              }
+                            />
+                            {submissionFiles[id] && (
+                              <p className="text-xs text-muted-foreground">
+                                Selected: {submissionFiles[id]?.name}
+                              </p>
+                            )}
+                          </div>
+                          <Button onClick={() => submitAssignment(id)}>Submit assignment</Button>
                         </>
                       )}
                     </div>

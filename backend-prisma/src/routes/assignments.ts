@@ -46,7 +46,7 @@ const updateAssignmentSchema = assignmentSchema
 
 const submissionSchema = z
   .object({
-    fileUrl: z.string().url().optional(),
+    fileUrl: z.string().min(1).optional(),
     textContent: z.string().optional(),
   })
   .refine((value) => value.fileUrl || value.textContent, {

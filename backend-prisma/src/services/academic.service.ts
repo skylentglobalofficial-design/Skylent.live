@@ -119,7 +119,7 @@ export function listSubjects(organizationId: string) {
   });
 }
 
-export function createCourseOffering(input: {
+export async function createCourseOffering(input: {
   organizationId: string;
   subjectId: string;
   programId: string;
@@ -131,8 +131,56 @@ export function createCourseOffering(input: {
   component?: CourseComponent;
   credit?: number;
   status?: CourseOfferingStatus;
+  facultyId?: string;
+  enrollBatchStudents?: boolean;
 }) {
-  return prisma.courseOffering.create({ data: input });
+  const {
+    facultyId,
+    enrollBatchStudents = false,
+    ...offeringData
+  } = input;
+
+  const courseOffering = await prisma.courseOffering.create({
+    data: {
+      ...offeringData,
+      status: offeringData.status ?? CourseOfferingStatus.PUBLISHED,
+    },
+  });
+
+  if (facultyId) {
+    await assignFacultyToCourseOffering({
+      organizationId: input.organizationId,
+      courseOfferingId: courseOffering.id,
+      facultyId,
+    });
+  }
+
+  if (enrollBatchStudents) {
+    await enrollBatchStudentsInCourseOffering({
+      organizationId: input.organizationId,
+      courseOfferingId: courseOffering.id,
+      batchId: input.batchId,
+    });
+  }
+
+  return prisma.courseOffering.findFirst({
+    where: { id: courseOffering.id, organizationId: input.organizationId },
+    include: {
+      subject: { select: { id: true, name: true, code: true, type: true } },
+      program: { select: { id: true, name: true, code: true } },
+      batch: { select: { id: true, name: true } },
+      semester: { select: { id: true, name: true } },
+      academicYear: { select: { id: true, name: true } },
+      teachingAssignments: {
+        include: {
+          faculty: { select: { id: true, name: true, email: true } },
+        },
+      },
+      _count: {
+        select: { enrollments: true, contentSections: true, assessmentComponents: true },
+      },
+    },
+  });
 }
 
 export function listCourseOfferings(filters: {
@@ -311,5 +359,44 @@ export async function enrollStudentsBulkInCourseOffering(input: {
       student: { select: { id: true, name: true, email: true, enrollmentNo: true } },
       courseOffering: { select: { id: true, title: true, shortName: true } },
     },
+  });
+}
+
+export async function enrollBatchStudentsInCourseOffering(input: {
+  organizationId: string;
+  courseOfferingId: string;
+  batchId?: string;
+  registrationType?: RegistrationType;
+}) {
+  await assertCourseOffering(input.organizationId, input.courseOfferingId);
+
+  const offering = await prisma.courseOffering.findFirst({
+    where: { id: input.courseOfferingId, organizationId: input.organizationId },
+    select: { batchId: true },
+  });
+
+  const batchId = input.batchId || offering?.batchId;
+  if (!batchId) {
+    throw ApiError.badRequest("Batch is required to enroll students");
+  }
+
+  const students = await prisma.user.findMany({
+    where: {
+      organizationId: input.organizationId,
+      role: UserRole.STUDENT,
+      batchId,
+    },
+    select: { id: true },
+  });
+
+  if (students.length === 0) {
+    return [];
+  }
+
+  return enrollStudentsBulkInCourseOffering({
+    organizationId: input.organizationId,
+    courseOfferingId: input.courseOfferingId,
+    studentIds: students.map((student) => student.id),
+    registrationType: input.registrationType,
   });
 }
