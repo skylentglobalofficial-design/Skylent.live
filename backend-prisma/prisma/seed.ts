@@ -68,6 +68,16 @@ async function main() {
     },
   });
 
+  const superAdmin = await upsertUser({
+    name: "Platform Super Admin",
+    email: "superadmin@demo.edunexus.test",
+    role: UserRole.SUPER_ADMIN,
+    passwordHash,
+    organizationId: organization.id,
+    designation: "System Administrator",
+    department: "Platform Operations",
+  });
+
   const admin = await upsertUser({
     name: "Demo Admin",
     email: "admin@demo.edunexus.test",
@@ -271,6 +281,7 @@ async function main() {
 
   console.log("Demo seed complete.");
   console.table([
+    { role: "Super Admin", email: superAdmin.email, password },
     { role: "Admin", email: admin.email, password },
     { role: "Teacher", email: teacher.email, password },
     { role: "Student", email: student.email, password },

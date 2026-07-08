@@ -9,7 +9,6 @@ export function getRedis() {
 
   if (!redisClient) {
     redisClient = new Redis(process.env.REDIS_URL, {
-      enableOfflineQueue: false,
       maxRetriesPerRequest: 1,
     });
 

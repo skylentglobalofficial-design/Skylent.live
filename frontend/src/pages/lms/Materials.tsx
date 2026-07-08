@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { FileUp, Download, Play } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/AuthProvider";
@@ -38,12 +39,60 @@ type ContentSection = {
   id?: string;
   title: string;
   description?: string;
-  items?: ContentItem[];
+  items?: any[];
 };
 
 type CourseContent = CourseOffering & {
   contentSections?: ContentSection[];
 };
+
+const getEmbedUrl = (url: string) => {
+  if (!url) return null;
+  const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|v=))([\w-]{11})/);
+  return match ? match[1] : null; // Return video ID
+};
+
+function CustomVideoPlayer({ url, title }: { url: string; title: string }) {
+  const [isPlaying, setIsPlaying] = useState(false);
+  const videoId = getEmbedUrl(url);
+
+  if (!videoId) {
+    return <video src={url} controls className="absolute top-0 left-0 w-full h-full" />;
+  }
+
+  const thumbnailUrl = `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`;
+
+  if (isPlaying) {
+    return (
+      <iframe
+        src={`https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&modestbranding=1`}
+        title={title}
+        className="absolute top-0 left-0 w-full h-full border-0"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        allowFullScreen
+      />
+    );
+  }
+
+  return (
+    <div 
+      className="absolute top-0 left-0 w-full h-full group cursor-pointer overflow-hidden bg-zinc-900"
+      onClick={() => setIsPlaying(true)}
+    >
+      <img 
+        src={thumbnailUrl} 
+        alt={title} 
+        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 opacity-80"
+      />
+      <div className="absolute inset-0 bg-black/40 transition-colors group-hover:bg-black/20" />
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div className="w-16 h-16 flex items-center justify-center rounded-full bg-primary/90 text-primary-foreground shadow-[0_0_30px_rgba(var(--primary),0.6)] backdrop-blur-md transition-transform duration-300 group-hover:scale-110">
+          <Play className="w-8 h-8 ml-1" fill="currentColor" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function Materials() {
   const { user } = useAuth();
@@ -54,11 +103,11 @@ export default function Materials() {
   const [sectionTitle, setSectionTitle] = useState("");
   const [sectionDescription, setSectionDescription] = useState("");
   const [selectedSectionId, setSelectedSectionId] = useState("");
-  const [itemType, setItemType] = useState("TEXT");
+  const [itemType, setItemType] = useState("FILE");
   const [itemTitle, setItemTitle] = useState("");
   const [itemBody, setItemBody] = useState("");
   const [itemUrl, setItemUrl] = useState("");
-  const [videoDuration, setVideoDuration] = useState(600);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
 
   const sections = useMemo(() => content?.contentSections || [], [content]);
@@ -123,7 +172,29 @@ export default function Materials() {
     }
 
     try {
-      if (itemType === "TEXT") {
+      if (itemType === "FILE") {
+        if (!selectedFile) {
+          toast.error("Please select a file to upload");
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append("file", selectedFile);
+
+        const uploadRes = await api.post("/upload", formData);
+
+        // The axios response interceptor strips { status, data } and returns the inner data object
+        const uploadedUrl = (uploadRes.data as any).url;
+
+        await api.post(`/content-sections/${selectedSectionId}/items/resource`, {
+          title: itemTitle.trim(),
+          resourceType: "FILE",
+          contentType: "PDF",
+          fileUrl: uploadedUrl,
+          description: itemBody || undefined,
+          isPublished: true,
+        });
+      } else if (itemType === "TEXT") {
         await api.post(`/content-sections/${selectedSectionId}/items/text`, {
           title: itemTitle.trim(),
           bodyText: itemBody,
@@ -133,7 +204,7 @@ export default function Materials() {
         await api.post(`/content-sections/${selectedSectionId}/items/video`, {
           title: itemTitle.trim(),
           streamUrl: itemUrl,
-          durationSec: videoDuration,
+          durationSec: 1, // Defaulting to 1 to remove manual input requirement
           isPublished: true,
         });
       } else {
@@ -151,6 +222,7 @@ export default function Materials() {
       setItemTitle("");
       setItemBody("");
       setItemUrl("");
+      setSelectedFile(null);
       fetchContent(selectedCourseId);
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to add material");
@@ -245,6 +317,7 @@ export default function Materials() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="TEXT">Text</SelectItem>
+                      <SelectItem value="FILE">File Upload</SelectItem>
                       <SelectItem value="LINK">Link/File URL</SelectItem>
                       <SelectItem value="VIDEO">Video URL</SelectItem>
                     </SelectContent>
@@ -260,23 +333,21 @@ export default function Materials() {
                   <Label>Text Content</Label>
                   <Textarea value={itemBody} onChange={(event) => setItemBody(event.target.value)} />
                 </div>
+              ) : itemType === "FILE" ? (
+                <div className="space-y-2">
+                  <Label>Select File</Label>
+                  <Input type="file" onChange={(e) => setSelectedFile(e.target.files?.[0] || null)} />
+                  <div className="space-y-2 mt-3">
+                    <Label>Description (Optional)</Label>
+                    <Textarea value={itemBody} onChange={(event) => setItemBody(event.target.value)} />
+                  </div>
+                </div>
               ) : (
                 <>
                   <div className="space-y-2">
                     <Label>URL</Label>
                     <Input value={itemUrl} onChange={(event) => setItemUrl(event.target.value)} />
                   </div>
-                  {itemType === "VIDEO" && (
-                    <div className="space-y-2">
-                      <Label>Duration Seconds</Label>
-                      <Input
-                        type="number"
-                        min={1}
-                        value={videoDuration}
-                        onChange={(event) => setVideoDuration(Number(event.target.value))}
-                      />
-                    </div>
-                  )}
                 </>
               )}
               <Button onClick={createItem}>Add Material</Button>
@@ -320,15 +391,42 @@ export default function Materials() {
                   section.items?.map((item) => (
                     <div
                       key={item._id || item.id}
-                      className="flex flex-col gap-2 rounded-md border p-3 md:flex-row md:items-center md:justify-between"
+                      className={`flex flex-col gap-2 rounded-md border p-4 ${item.type !== "VIDEO" ? 'md:flex-row md:items-center md:justify-between' : ''}`}
                     >
-                      <div>
-                        <div className="font-medium">{item.title}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {item.bodyText || item.content?.description || item.content?.fileUrl || item.video?.streamUrl}
+                      {item.type === "VIDEO" && item.video?.streamUrl ? (
+                        <div className="w-full space-y-3">
+                          <div className="flex justify-between items-start">
+                            <div className="font-medium text-lg">{item.title}</div>
+                            <Badge variant="outline">{item.type}</Badge>
+                          </div>
+                          <div className="relative pt-[56.25%] w-full max-w-3xl overflow-hidden rounded-lg bg-black/5">
+                            <CustomVideoPlayer url={item.video.streamUrl} title={item.title} />
+                          </div>
+                          {item.bodyText && (
+                            <div className="text-sm text-muted-foreground mt-1">
+                              {item.bodyText}
+                            </div>
+                          )}
                         </div>
-                      </div>
-                      <Badge variant="outline">{item.type}</Badge>
+                      ) : (
+                        <>
+                          <div>
+                            <div className="font-medium">
+                              {item.content?.fileUrl ? (
+                                <a href={item.content.fileUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
+                                  {item.title} <Download className="h-3 w-3" />
+                                </a>
+                              ) : (
+                                item.title
+                              )}
+                            </div>
+                            <div className="text-sm text-muted-foreground mt-1">
+                              {item.bodyText || item.content?.description}
+                            </div>
+                          </div>
+                          <Badge variant="outline">{item.type}</Badge>
+                        </>
+                      )}
                     </div>
                   ))
                 )}
