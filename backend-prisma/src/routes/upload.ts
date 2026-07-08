@@ -9,8 +9,12 @@ const router = Router();
 
 // Ensure the upload directory exists
 const uploadDir = path.join(process.cwd(), "public", "uploads");
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
+try {
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
+} catch (error) {
+  console.warn("Could not create uploads directory (expected in serverless/read-only environments like Vercel). Local uploads will fail.");
 }
 
 // Configure multer storage
