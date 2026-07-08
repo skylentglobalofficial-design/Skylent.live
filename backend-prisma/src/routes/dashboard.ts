@@ -4,6 +4,7 @@ import { authenticate, requireOrganization, requireRole } from "../middleware/in
 import {
   getFacultyDashboard,
   getOrgAdminDashboard,
+  getParentDashboard,
   getStudentDashboard,
 } from "../services/dashboard.service.js";
 
@@ -37,6 +38,24 @@ router.get(
       const dashboard = await getFacultyDashboard({
         organizationId: req.organizationId!,
         facultyId: req.user!.id,
+      });
+      res.json({ status: "success", data: dashboard });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/dashboard/parent",
+  authenticate,
+  requireRole(UserRole.PARENT),
+  requireOrganization,
+  async (req, res, next) => {
+    try {
+      const dashboard = await getParentDashboard({
+        organizationId: req.organizationId!,
+        parentId: req.user!.id,
       });
       res.json({ status: "success", data: dashboard });
     } catch (error) {

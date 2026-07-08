@@ -47,14 +47,7 @@ export interface NavItem {
   }[];
 }
 
-// This is sample data.
 export const sidebardata = {
-  teams: [
-    {
-      name: "Springfield High",
-      logo: School,
-    },
-  ],
   navMain: [
     {
       title: "Dashboard",
@@ -185,6 +178,19 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     avatar: "",
   };
 
+  const organizationName =
+    user?.organization?.name?.trim() || "Your Institute";
+
+  const teams = useMemo(
+    () => [
+      {
+        name: organizationName,
+        logo: School,
+      },
+    ],
+    [organizationName],
+  );
+
   const userRole = (user?.role || "student") as UserRole;
 
   const filteredNav = useMemo(() => {
@@ -222,7 +228,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
-        <TeamSwitcher teams={sidebardata.teams} yearName={year?.name!} />
+        <TeamSwitcher teams={teams} yearName={year?.name || "Academic year"} />
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={filteredNav} />

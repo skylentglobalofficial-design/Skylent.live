@@ -1,4 +1,10 @@
-import { DayOfWeek, UserRole } from "@prisma/client";
+import {
+  AssignmentStatus,
+  AttendanceStatus,
+  DayOfWeek,
+  ExamStatus,
+  UserRole,
+} from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 
 const dayMap: DayOfWeek[] = [
@@ -15,13 +21,93 @@ function dayOfWeek(date = new Date()) {
   return dayMap[date.getDay()];
 }
 
+function roundPct(value: number) {
+  return Math.round(value * 10) / 10;
+}
+
+async function getStudentAttendanceRate(studentId: string) {
+  const records = await prisma.attendanceRecord.groupBy({
+    by: ["status"],
+    where: { studentId },
+    _count: { _all: true },
+  });
+
+  const total = records.reduce((sum, row) => sum + row._count._all, 0);
+  if (total === 0) return null;
+
+  const presentLike = records
+    .filter(
+      (row) =>
+        row.status === AttendanceStatus.PRESENT ||
+        row.status === AttendanceStatus.LATE ||
+        row.status === AttendanceStatus.EXCUSED
+    )
+    .reduce((sum, row) => sum + row._count._all, 0);
+
+  return roundPct((presentLike / total) * 100);
+}
+
+async function getStudentPendingAssignmentCount(input: {
+  organizationId: string;
+  studentId: string;
+}) {
+  return prisma.assignment.count({
+    where: {
+      organizationId: input.organizationId,
+      status: AssignmentStatus.PUBLISHED,
+      courseOffering: {
+        enrollments: { some: { studentId: input.studentId } },
+      },
+      submissions: { none: { studentId: input.studentId } },
+    },
+  });
+}
+
+async function getStudentNextExam(input: {
+  organizationId: string;
+  studentId: string;
+}) {
+  const now = new Date();
+  return prisma.exam.findFirst({
+    where: {
+      organizationId: input.organizationId,
+      status: ExamStatus.PUBLISHED,
+      dueDate: { gte: now },
+      OR: [
+        { batch: { students: { some: { id: input.studentId } } } },
+        {
+          courseOffering: {
+            enrollments: { some: { studentId: input.studentId } },
+          },
+        },
+      ],
+    },
+    orderBy: { dueDate: "asc" },
+    select: {
+      id: true,
+      title: true,
+      dueDate: true,
+      duration: true,
+      courseOffering: { select: { id: true, title: true } },
+    },
+  });
+}
+
 export async function getStudentDashboard(input: {
   organizationId: string;
   studentId: string;
 }) {
   const today = dayOfWeek();
 
-  const [user, enrollments, todayPeriods, recentResults] = await Promise.all([
+  const [
+    user,
+    enrollments,
+    todayPeriods,
+    recentResults,
+    pendingAssignments,
+    attendanceRate,
+    nextExam,
+  ] = await Promise.all([
     prisma.user.findFirst({
       where: { id: input.studentId, organizationId: input.organizationId },
       select: {
@@ -85,24 +171,127 @@ export async function getStudentDashboard(input: {
         courseOffering: { select: { id: true, title: true } },
       },
     }),
+    getStudentPendingAssignmentCount(input),
+    getStudentAttendanceRate(input.studentId),
+    getStudentNextExam(input),
   ]);
+
+  const averageProgress =
+    enrollments.length > 0
+      ? Math.round(
+          (enrollments.reduce((total, enrollment) => total + enrollment.progressPct, 0) /
+            enrollments.length) *
+            100
+        ) / 100
+      : 0;
 
   return {
     user,
     stats: {
       registeredCourses: enrollments.length,
-      averageProgress:
-        enrollments.length > 0
-          ? Math.round(
-              (enrollments.reduce((total, enrollment) => total + enrollment.progressPct, 0) /
-                enrollments.length) *
-                100
-            ) / 100
-          : 0,
+      averageProgress,
+      pendingAssignments,
+      attendanceRate,
+      todayClasses: todayPeriods.length,
     },
     registeredCourses: enrollments,
     todayPeriods,
     recentResults,
+    nextExam,
+  };
+}
+
+export async function getParentDashboard(input: {
+  organizationId: string;
+  parentId: string;
+}) {
+  const links = await prisma.parentStudent.findMany({
+    where: {
+      parentId: input.parentId,
+      student: { organizationId: input.organizationId },
+    },
+    orderBy: { createdAt: "desc" },
+    include: {
+      student: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          enrollmentNo: true,
+          batch: {
+            select: {
+              id: true,
+              name: true,
+              program: { select: { id: true, name: true, code: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const children = await Promise.all(
+    links.map(async (link) => {
+      const studentId = link.student.id;
+      const [attendanceRate, pendingAssignments, nextExam, recentResults] =
+        await Promise.all([
+          getStudentAttendanceRate(studentId),
+          getStudentPendingAssignmentCount({
+            organizationId: input.organizationId,
+            studentId,
+          }),
+          getStudentNextExam({
+            organizationId: input.organizationId,
+            studentId,
+          }),
+          prisma.resultDeclaration.count({
+            where: {
+              organizationId: input.organizationId,
+              status: "PUBLISHED",
+              marks: { some: { studentId } },
+            },
+          }),
+        ]);
+
+      return {
+        id: studentId,
+        name: link.student.name,
+        email: link.student.email,
+        enrollmentNo: link.student.enrollmentNo,
+        batch: link.student.batch,
+        stats: {
+          attendanceRate,
+          pendingAssignments,
+          publishedResults: recentResults,
+        },
+        nextExam,
+      };
+    })
+  );
+
+  const totalPendingAssignments = children.reduce(
+    (sum, child) => sum + child.stats.pendingAssignments,
+    0
+  );
+  const attendanceValues = children
+    .map((child) => child.stats.attendanceRate)
+    .filter((value): value is number => value !== null);
+  const averageAttendanceRate =
+    attendanceValues.length > 0
+      ? roundPct(
+          attendanceValues.reduce((sum, value) => sum + value, 0) / attendanceValues.length
+        )
+      : null;
+  const upcomingExams = children.filter((child) => child.nextExam).length;
+
+  return {
+    stats: {
+      linkedChildren: children.length,
+      totalPendingAssignments,
+      averageAttendanceRate,
+      upcomingExams,
+    },
+    children,
   };
 }
 

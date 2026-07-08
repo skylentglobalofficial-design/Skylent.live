@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/AuthProvider";
 import { api } from "@/lib/api";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 
-// UI Imports
 import {
   Card,
   CardContent,
@@ -13,18 +12,51 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Calendar, FileText, CheckCircle2 } from "lucide-react";
+import { Calendar, FileText, CheckCircle2, Users } from "lucide-react";
 
-// Custom Components
 import { DashboardStats } from "@/components/dashboard/dashboard-stats";
+
+type DashboardViewData = {
+  totalStudents?: number;
+  totalTeachers?: number;
+  activeTimetables?: number;
+  publishedResults?: number;
+  recentActivity?: string[];
+  myClassesCount?: number;
+  pendingGrading?: number;
+  nextClass?: string;
+  nextClassTime?: string;
+  todayClasses?: number;
+  attendanceRate?: number | null;
+  pendingAssignments?: number;
+  nextExamTitle?: string;
+  nextExamDate?: string;
+  averageProgress?: number;
+  registeredCourses?: number;
+  linkedChildren?: number;
+  totalPendingAssignments?: number;
+  averageAttendanceRate?: number | null;
+  upcomingExams?: number;
+  children?: Array<{
+    id: string;
+    name: string;
+    batchName?: string;
+    attendanceRate?: number | null;
+    pendingAssignments?: number;
+    nextExamTitle?: string;
+  }>;
+  todaySchedule?: Array<{
+    title: string;
+    time: string;
+  }>;
+};
 
 export default function Dashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
-  const [statsData, setStatsData] = useState<any>({});
+  const [statsData, setStatsData] = useState<DashboardViewData>({});
 
-  // 1. Fetch Data Logic
   useEffect(() => {
     const fetchDashboardData = async () => {
       if (!user) return;
@@ -35,6 +67,7 @@ export default function Dashboard() {
         setStatsData(normalizeDashboardStats(user.role, data));
       } catch (error) {
         console.error("Failed to load dashboard", error);
+        setStatsData({});
       } finally {
         setLoading(false);
       }
@@ -43,7 +76,6 @@ export default function Dashboard() {
     fetchDashboardData();
   }, [user]);
 
-  // 2. Loading State
   if (loading) {
     return (
       <div className="p-8 space-y-6">
@@ -64,80 +96,158 @@ export default function Dashboard() {
     );
   }
 
+  const role = user?.role || "student";
+  const isAdmin = role === "admin";
+  const isParent = role === "parent";
+
   return (
     <div className="flex-1 space-y-6 p-8 pt-6 bg-slate-50/50 min-h-screen">
-      {/* --- HEADER --- */}
       <div className="flex flex-col md:flex-row md:items-center justify-between space-y-4 md:space-y-0 p-6 bg-white rounded-2xl border border-blue-100 shadow-sm">
         <div>
           <h2 className="text-3xl font-bold tracking-tight text-gray-900">Dashboard</h2>
           <p className="text-blue-600/80 font-medium mt-1">
-            Welcome back, {user?.name}! Here is your daily academic overview.
+            Welcome back, {user?.name}!{" "}
+            {isParent
+              ? "Here is an overview of your linked students."
+              : "Here is your daily academic overview."}
           </p>
         </div>
         <div className="flex items-center space-x-2">
-          {/* Role specific actions */}
-          {user?.role === "admin" && (
-            <Button onClick={() => navigate("/users/students")}>
-              Manage Students
-            </Button>
+          {isAdmin && (
+            <Button onClick={() => navigate("/users/students")}>Manage Students</Button>
           )}
-          {user?.role === "teacher" && (
-            <Button onClick={() => navigate("/lms/exams")}>
-              Create Quiz
+          {role === "teacher" && (
+            <Button onClick={() => navigate("/lms/exams")}>Create Quiz</Button>
+          )}
+          {role === "student" && (
+            <Button variant="outline" onClick={() => navigate("/lms/assignments")}>
+              Assignments
             </Button>
           )}
         </div>
       </div>
 
-      {/* --- TOP ROW: STATS --- */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <DashboardStats role={user?.role || "student"} data={statsData} />
+        <DashboardStats role={role} data={statsData} />
       </div>
 
-      {/* --- MAIN CONTENT GRID --- */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-        {/* LEFT COLUMN (Content) */}
-        {user?.role === "admin" && (
+        {isAdmin && (
           <div className="col-span-4 space-y-4">
-            {/* RECENT ACTIVITY CARD */}
             <Card>
               <CardHeader>
-                <div>
-                  <CardTitle>Recent Activity</CardTitle>
-                  <CardDescription>
-                    Latest updates from the school system.
-                  </CardDescription>
-                </div>
-                <Link to="/"></Link>
+                <CardTitle>Institute snapshot</CardTitle>
+                <CardDescription>Current academic configuration counts.</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  {statsData.recentActivity?.map(
-                    (activity: string, i: number) => (
-                      <div
-                        key={i}
-                        className="flex items-start pb-4 last:mb-0 last:pb-0 border-b last:border-0"
-                      >
-                        <CheckCircle2 className="mr-2 h-4 w-4 text-blue-500 mt-1" />
-                        <div className="space-y-1">
-                          <p className="text-sm font-medium leading-none">
-                            {activity}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            Just now
-                          </p>
-                        </div>
-                      </div>
-                    )
-                  )}
+                  {(statsData.recentActivity || []).map((activity, i) => (
+                    <div
+                      key={i}
+                      className="flex items-start border-b pb-4 last:mb-0 last:border-0 last:pb-0"
+                    >
+                      <CheckCircle2 className="mr-2 mt-1 h-4 w-4 text-blue-500" />
+                      <p className="text-sm font-medium leading-none">{activity}</p>
+                    </div>
+                  ))}
                 </div>
               </CardContent>
             </Card>
           </div>
         )}
 
-        {/* RIGHT COLUMN (Schedule/Quick Links) */}
-        <div className={user?.role === "admin" ? "col-span-3 space-y-4" : "col-span-7 lg:col-span-3 space-y-4"}>
+        {isParent && (
+          <div className="col-span-4 space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Linked students</CardTitle>
+                <CardDescription>
+                  Attendance, pending work, and next exams for each child.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {(statsData.children || []).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No students are linked to this parent account yet. Ask an admin to link
+                    children.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {statsData.children?.map((child) => (
+                      <div
+                        key={child.id}
+                        className="rounded-xl border border-slate-200 bg-slate-50/60 p-4"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="font-medium text-slate-900">{child.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {child.batchName || "No batch assigned"}
+                            </p>
+                          </div>
+                          <Users className="h-4 w-4 text-slate-400" />
+                        </div>
+                        <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                          <div>
+                            <p className="text-muted-foreground">Attendance</p>
+                            <p className="font-semibold text-slate-800">
+                              {child.attendanceRate != null
+                                ? `${child.attendanceRate}%`
+                                : "—"}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Pending</p>
+                            <p className="font-semibold text-slate-800">
+                              {child.pendingAssignments ?? 0}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Next exam</p>
+                            <p className="font-semibold text-slate-800 truncate">
+                              {child.nextExamTitle || "None"}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {(role === "student" || role === "teacher") &&
+          (statsData.todaySchedule || []).length > 0 && (
+            <div className="col-span-4 space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Today&apos;s schedule</CardTitle>
+                  <CardDescription>Published timetable periods for today.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {statsData.todaySchedule?.map((period, index) => (
+                    <div
+                      key={`${period.title}-${index}`}
+                      className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2"
+                    >
+                      <p className="text-sm font-medium">{period.title}</p>
+                      <p className="text-xs text-muted-foreground">{period.time}</p>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+        <div
+          className={
+            isAdmin || isParent || (statsData.todaySchedule || []).length > 0
+              ? "col-span-3 space-y-4"
+              : "col-span-7 lg:col-span-3 space-y-4"
+          }
+        >
           <Card>
             <CardHeader>
               <CardTitle>Quick Links</CardTitle>
@@ -153,11 +263,20 @@ export default function Dashboard() {
               <Button
                 variant="outline"
                 className="justify-start"
-                onClick={() => navigate("/lms/materials")}
+                onClick={() => navigate("/attendance")}
               >
-                <FileText className="mr-2 h-4 w-4" /> Study Materials
+                <FileText className="mr-2 h-4 w-4" /> Attendance
               </Button>
-              {user?.role === "admin" && (
+              {!isParent && (
+                <Button
+                  variant="outline"
+                  className="justify-start"
+                  onClick={() => navigate("/lms/materials")}
+                >
+                  <FileText className="mr-2 h-4 w-4" /> Study Materials
+                </Button>
+              )}
+              {isAdmin && (
                 <Button
                   variant="outline"
                   className="justify-start"
@@ -177,16 +296,28 @@ export default function Dashboard() {
 function dashboardPath(role?: string) {
   if (role === "admin") return "/dashboard/admin";
   if (role === "teacher") return "/dashboard/faculty";
+  if (role === "parent") return "/dashboard/parent";
   return "/dashboard/student";
 }
 
-function normalizeDashboardStats(role: string | undefined, data: any) {
+function formatDate(value?: string | Date | null) {
+  if (!value) return undefined;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return undefined;
+  return date.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function normalizeDashboardStats(role: string | undefined, data: any): DashboardViewData {
   if (role === "admin") {
     return {
-      totalStudents: data.students,
-      totalTeachers: data.faculty,
-      activeExams: data.publishedResults,
-      avgAttendance: `${data.activeTimetables || 0} active timetable(s)`,
+      totalStudents: data.students ?? 0,
+      totalTeachers: data.faculty ?? 0,
+      activeTimetables: data.activeTimetables ?? 0,
+      publishedResults: data.publishedResults ?? 0,
       recentActivity: [
         `${data.programs || 0} programs configured`,
         `${data.batches || 0} batches configured`,
@@ -200,17 +331,49 @@ function normalizeDashboardStats(role: string | undefined, data: any) {
     return {
       myClassesCount: data.stats?.assignedCourses || 0,
       pendingGrading: data.stats?.pendingSubmissions || 0,
-      nextClass: nextPeriod?.courseOffering?.title || "No classes",
+      todayClasses: data.stats?.todayClasses ?? data.todayPeriods?.length ?? 0,
+      nextClass: nextPeriod?.courseOffering?.title || "No classes today",
       nextClassTime: nextPeriod
-        ? `${nextPeriod.startTime} - ${nextPeriod.endTime}`
-        : "Enjoy your day!",
+        ? `${nextPeriod.startTime} – ${nextPeriod.endTime}`
+        : "No periods scheduled",
+      todaySchedule: (data.todayPeriods || []).map((period: any) => ({
+        title: period.courseOffering?.title || "Class",
+        time: `${period.startTime} – ${period.endTime}`,
+      })),
     };
   }
 
+  if (role === "parent") {
+    return {
+      linkedChildren: data.stats?.linkedChildren ?? 0,
+      totalPendingAssignments: data.stats?.totalPendingAssignments ?? 0,
+      averageAttendanceRate: data.stats?.averageAttendanceRate ?? null,
+      upcomingExams: data.stats?.upcomingExams ?? 0,
+      children: (data.children || []).map((child: any) => ({
+        id: child.id,
+        name: child.name,
+        batchName: child.batch?.name,
+        attendanceRate: child.stats?.attendanceRate ?? null,
+        pendingAssignments: child.stats?.pendingAssignments ?? 0,
+        nextExamTitle: child.nextExam?.title,
+      })),
+    };
+  }
+
+  // Student — map real fields only
+  const nextExam = data.nextExam;
   return {
-    myAttendance: `${data.stats?.averageProgress || 0}% progress`,
-    pendingAssignments: data.recentResults?.length || 0,
-    nextExam: data.todayPeriods?.[0]?.courseOffering?.title || "None",
-    nextExamDate: data.todayPeriods?.[0]?.startTime || "Keep studying!",
+    attendanceRate: data.stats?.attendanceRate ?? null,
+    pendingAssignments: data.stats?.pendingAssignments ?? 0,
+    averageProgress: data.stats?.averageProgress ?? 0,
+    registeredCourses: data.stats?.registeredCourses ?? 0,
+    nextExamTitle: nextExam?.title || "None scheduled",
+    nextExamDate: nextExam?.dueDate
+      ? `Due ${formatDate(nextExam.dueDate)}`
+      : "No upcoming published exams",
+    todaySchedule: (data.todayPeriods || []).map((period: any) => ({
+      title: period.courseOffering?.title || "Class",
+      time: `${period.startTime} – ${period.endTime}`,
+    })),
   };
 }

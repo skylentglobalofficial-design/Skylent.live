@@ -1,3 +1,4 @@
+import type { ComponentType } from "react";
 import {
   Users,
   BookOpen,
@@ -5,158 +6,177 @@ import {
   GraduationCap,
   CalendarDays,
   AlertCircle,
+  LineChart,
+  UserRound,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface StatsProps {
   role: string;
-  data: any; // In real app, define a strict interface
+  data: Record<string, unknown>;
 }
 
 export function DashboardStats({ role, data }: StatsProps) {
-  // --- ADMIN VIEW ---
   if (role === "admin") {
     return (
       <>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total Students
-            </CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{data.totalStudents || 0}</div>
-            <p className="text-xs text-muted-foreground">+12% from last year</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total Teachers
-            </CardTitle>
-            <GraduationCap className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{data.totalTeachers || 0}</div>
-            <p className="text-xs text-muted-foreground">Active Staff</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Avg Attendance
-            </CardTitle>
-            <Clock className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {data.avgAttendance || "0%"}
-            </div>
-            <p className="text-xs text-muted-foreground">Today's metrics</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Exams</CardTitle>
-            <BookOpen className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{data.activeExams || 0}</div>
-            <p className="text-xs text-muted-foreground">Currently ongoing</p>
-          </CardContent>
-        </Card>
+        <StatCard
+          title="Total Students"
+          icon={Users}
+          value={String(data.totalStudents ?? 0)}
+          hint="Enrolled in this institute"
+        />
+        <StatCard
+          title="Total Teachers"
+          icon={GraduationCap}
+          value={String(data.totalTeachers ?? 0)}
+          hint="Active faculty"
+        />
+        <StatCard
+          title="Active Timetables"
+          icon={Clock}
+          value={String(data.activeTimetables ?? 0)}
+          hint="Published schedules"
+        />
+        <StatCard
+          title="Published Results"
+          icon={BookOpen}
+          value={String(data.publishedResults ?? 0)}
+          hint="Result declarations"
+        />
       </>
     );
   }
 
-  // --- TEACHER VIEW ---
   if (role === "teacher") {
     return (
       <>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">My Classes</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{data.myClassesCount || 0}</div>
-            <p className="text-xs text-muted-foreground">Assigned sections</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Pending Grading
-            </CardTitle>
-            <AlertCircle className="h-4 w-4 text-orange-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{data.pendingGrading || 0}</div>
-            <p className="text-xs text-muted-foreground">
-              Submissions to review
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Next Class</CardTitle>
-            <Clock className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-xl font-bold truncate">
-              {data.nextClass || "No classes"}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {data.nextClassTime || "Enjoy your day!"}
-            </p>
-          </CardContent>
-        </Card>
+        <StatCard
+          title="My Courses"
+          icon={Users}
+          value={String(data.myClassesCount ?? 0)}
+          hint="Teaching assignments"
+        />
+        <StatCard
+          title="Pending Grading"
+          icon={AlertCircle}
+          value={String(data.pendingGrading ?? 0)}
+          hint="Ungraded submissions"
+          iconClassName="text-orange-500"
+        />
+        <StatCard
+          title="Next Class"
+          icon={Clock}
+          value={String(data.nextClass ?? "No classes")}
+          hint={String(data.nextClassTime ?? "No periods scheduled today")}
+          compact
+        />
+        <StatCard
+          title="Today's Classes"
+          icon={CalendarDays}
+          value={String(data.todayClasses ?? 0)}
+          hint="Periods on today's timetable"
+        />
       </>
     );
   }
 
-  // --- STUDENT VIEW ---
+  if (role === "parent") {
+    return (
+      <>
+        <StatCard
+          title="Linked Children"
+          icon={UserRound}
+          value={String(data.linkedChildren ?? 0)}
+          hint="Students linked to your account"
+        />
+        <StatCard
+          title="Pending Assignments"
+          icon={BookOpen}
+          value={String(data.totalPendingAssignments ?? 0)}
+          hint="Across all linked students"
+        />
+        <StatCard
+          title="Avg Attendance"
+          icon={LineChart}
+          value={
+            data.averageAttendanceRate != null
+              ? `${data.averageAttendanceRate}%`
+              : "—"
+          }
+          hint="Average across children"
+        />
+        <StatCard
+          title="Upcoming Exams"
+          icon={CalendarDays}
+          value={String(data.upcomingExams ?? 0)}
+          hint="Children with a next exam"
+        />
+      </>
+    );
+  }
+
+  // Student
   return (
     <>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Attendance</CardTitle>
-          <Clock className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">{data.myAttendance || "0%"}</div>
-          <p className="text-xs text-muted-foreground">This semester</p>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Assignments</CardTitle>
-          <BookOpen className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">
-            {data.pendingAssignments || 0}
-          </div>
-          <p className="text-xs text-muted-foreground">Due this week</p>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Next Exam</CardTitle>
-          <CalendarDays className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-xl font-bold truncate">
-            {data.nextExam || "None"}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {data.nextExamDate || "Keep studying!"}
-          </p>
-        </CardContent>
-      </Card>
+      <StatCard
+        title="Attendance"
+        icon={Clock}
+        value={
+          data.attendanceRate != null ? `${data.attendanceRate}%` : "No data"
+        }
+        hint="Present / late / excused rate"
+      />
+      <StatCard
+        title="Pending Assignments"
+        icon={BookOpen}
+        value={String(data.pendingAssignments ?? 0)}
+        hint="Published work not yet submitted"
+      />
+      <StatCard
+        title="Next Exam"
+        icon={CalendarDays}
+        value={String(data.nextExamTitle ?? "None scheduled")}
+        hint={String(data.nextExamDate ?? "No upcoming published exams")}
+        compact
+      />
+      <StatCard
+        title="Course Progress"
+        icon={LineChart}
+        value={`${data.averageProgress ?? 0}%`}
+        hint={`${data.registeredCourses ?? 0} enrolled course(s)`}
+      />
     </>
   );
 }
 
-// also an example
+function StatCard({
+  title,
+  icon: Icon,
+  value,
+  hint,
+  compact,
+  iconClassName = "text-muted-foreground",
+}: {
+  title: string;
+  icon: ComponentType<{ className?: string }>;
+  value: string;
+  hint: string;
+  compact?: boolean;
+  iconClassName?: string;
+}) {
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        <Icon className={`h-4 w-4 ${iconClassName}`} />
+      </CardHeader>
+      <CardContent>
+        <div className={compact ? "text-xl font-bold truncate" : "text-2xl font-bold"}>
+          {value}
+        </div>
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      </CardContent>
+    </Card>
+  );
+}

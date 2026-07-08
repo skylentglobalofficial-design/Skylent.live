@@ -7,11 +7,20 @@ export interface pagination {
   limit: number;
 }
 
+export interface organization {
+  _id?: string;
+  id?: string;
+  name: string;
+  slug?: string;
+}
+
 export interface user {
   _id: string;
   name: string;
   email: string;
   role: UserRole;
+  organization?: organization | null;
+  organizationId?: string;
   studentClass?: Class;
   teacherSubjects?: subject[];
 }
