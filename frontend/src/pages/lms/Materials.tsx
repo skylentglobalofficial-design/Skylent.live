@@ -399,7 +399,7 @@ export default function Materials() {
                             <div className="font-medium text-lg">{item.title}</div>
                             <Badge variant="outline">{item.type}</Badge>
                           </div>
-                          <div className="relative pt-[56.25%] w-full max-w-3xl overflow-hidden rounded-lg bg-black/5">
+                          <div className="relative w-full max-w-3xl aspect-video overflow-hidden rounded-lg bg-black/5">
                             <CustomVideoPlayer url={item.video.streamUrl} title={item.title} />
                           </div>
                           {item.bodyText && (

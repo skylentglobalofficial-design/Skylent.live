@@ -37,7 +37,7 @@ const ExamRadio = ({
 
         // 3. Determine Styles based on Logic
         let containerStyle =
-          "flex items-center space-x-2 p-3 rounded-md border transition-all ";
+          "flex items-start space-x-3 p-4 rounded-lg border transition-all cursor-pointer ";
         let badgeText = "";
         let badgeColor = "";
 
@@ -68,8 +68,8 @@ const ExamRadio = ({
           // Normal state (Taking exam)
           containerStyle +=
             answers[q._id] === opt
-              ? "border-primary bg-primary/5"
-              : "border-transparent hover:bg-zinc-100 dark:hover:bg-zinc-800";
+              ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+              : "border-zinc-200 dark:border-zinc-800 hover:border-primary/50 hover:bg-zinc-50 dark:hover:bg-zinc-800/50";
         }
 
         return (
@@ -78,17 +78,17 @@ const ExamRadio = ({
               value={opt}
               id={`${q._id}-${i}`}
               className={
-                submission && isThisOptionCorrect
+                "mt-0.5 " + (submission && isThisOptionCorrect
                   ? "text-green-600 border-green-600"
-                  : ""
+                  : "")
               }
             />
 
             <Label
               htmlFor={`${q._id}-${i}`}
-              className="cursor-pointer w-full py-1 font-normal flex items-center justify-between"
+              className="cursor-pointer w-full font-medium text-sm leading-none flex flex-col gap-2 justify-center min-h-[1.25rem]"
             >
-              <span>{opt}</span>
+              <span className="text-base font-normal">{opt}</span>
 
               {/* 4. Result Badges */}
               {submission && badgeText && (

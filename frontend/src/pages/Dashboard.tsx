@@ -16,7 +16,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Calendar, FileText, CheckCircle2 } from "lucide-react";
 
 // Custom Components
-import { AiInsightWidget } from "@/components/dashboard/ai-insight-widget";
 import { DashboardStats } from "@/components/dashboard/dashboard-stats";
 
 export default function Dashboard() {
@@ -66,12 +65,12 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="flex-1 space-y-6 p-8 pt-6">
+    <div className="flex-1 space-y-6 p-8 pt-6 bg-slate-50/50 min-h-screen">
       {/* --- HEADER --- */}
-      <div className="flex items-center justify-between space-y-2">
+      <div className="flex flex-col md:flex-row md:items-center justify-between space-y-4 md:space-y-0 p-6 bg-white rounded-2xl border border-blue-100 shadow-sm">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
-          <p className="text-muted-foreground">
+          <h2 className="text-3xl font-bold tracking-tight text-gray-900">Dashboard</h2>
+          <p className="text-blue-600/80 font-medium mt-1">
             Welcome back, {user?.name}! Here is your daily academic overview.
           </p>
         </div>
@@ -98,12 +97,9 @@ export default function Dashboard() {
       {/* --- MAIN CONTENT GRID --- */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
         {/* LEFT COLUMN (Content) */}
-        <div className="col-span-4 space-y-4">
-          {/* AI WIDGET */}
-          <AiInsightWidget role={user?.role} />
-
-          {/* RECENT ACTIVITY CARD */}
-          {user?.role === "admin" && (
+        {user?.role === "admin" && (
+          <div className="col-span-4 space-y-4">
+            {/* RECENT ACTIVITY CARD */}
             <Card>
               <CardHeader>
                 <div>
@@ -137,11 +133,11 @@ export default function Dashboard() {
                 </div>
               </CardContent>
             </Card>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* RIGHT COLUMN (Schedule/Quick Links) */}
-        <div className="col-span-3 space-y-4">
+        <div className={user?.role === "admin" ? "col-span-3 space-y-4" : "col-span-7 lg:col-span-3 space-y-4"}>
           <Card>
             <CardHeader>
               <CardTitle>Quick Links</CardTitle>

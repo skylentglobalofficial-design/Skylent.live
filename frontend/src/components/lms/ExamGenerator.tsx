@@ -60,7 +60,7 @@ const ExamGenerator = ({ open, onOpenChange, onSuccess }: Props) => {
   const [closesAt, setClosesAt] = useState("");
   const [randomizeQuestions, setRandomizeQuestions] = useState(true);
   const [showScoreImmediately, setShowScoreImmediately] = useState(false);
-  const [publishNow, setPublishNow] = useState(false);
+  const [publishNow, setPublishNow] = useState(true);
   const [questions, setQuestions] = useState<QuestionDraft[]>([emptyQuestion()]);
   const [loading, setLoading] = useState(false);
   const [loadingOptions, setLoadingOptions] = useState(false);
@@ -192,7 +192,7 @@ const ExamGenerator = ({ open, onOpenChange, onSuccess }: Props) => {
     setClosesAt("");
     setRandomizeQuestions(true);
     setShowScoreImmediately(false);
-    setPublishNow(false);
+    setPublishNow(true);
     setQuestions([emptyQuestion()]);
   };
 

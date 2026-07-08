@@ -26,10 +26,10 @@ const Stats = () => {
           <h2 className="text-[#3b82f6] font-bold tracking-widest uppercase text-sm">
             Our Impact
           </h2>
-          <h3 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white">
+          <h3 className="text-4xl md:text-5xl font-bold text-gray-900">
             Proven Excellence in Education
           </h3>
-          <p className="text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
+          <p className="text-gray-600 max-w-2xl mx-auto">
             We don't just teach; we empower. Our metrics show a consistent
             upward trajectory in student success and research output.
           </p>
@@ -37,8 +37,8 @@ const Stats = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
           {/* Chart Section */}
-          <div className="lg:col-span-2 bg-white dark:bg-[#1c1c1c] p-8 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-xl">
-            <h4 className="text-xl font-bold text-gray-900 dark:text-white mb-6">
+          <div className="lg:col-span-2 bg-white p-8 rounded-2xl border border-gray-200 shadow-xl">
+            <h4 className="text-xl font-bold text-gray-900 mb-6">
               Enrollment & Research Growth
             </h4>
             <div className="h-[300px] w-full">
@@ -53,7 +53,6 @@ const Stats = () => {
                   <CartesianGrid
                     strokeDasharray="3 3"
                     stroke="#e5e7eb"
-                    className="dark:stroke-[#2a2a2a]"
                   />
                   <XAxis dataKey="year" stroke="#666" fontSize={12} />
                   <YAxis stroke="#666" fontSize={12} />
@@ -108,15 +107,15 @@ const Stats = () => {
             ].map((item, idx) => (
               <div
                 key={idx}
-                className="bg-white dark:bg-[#1c1c1c] p-6 rounded-2xl border border-gray-200 dark:border-gray-800 flex items-start space-x-4 hover:border-[#3b82f6]/30 transition-all cursor-default shadow-sm hover:shadow-md"
+                className="bg-white p-6 rounded-2xl border border-gray-100 flex items-start space-x-4 hover:border-[#3b82f6]/30 transition-all cursor-default shadow-sm hover:shadow-md"
               >
                 <div
-                  className={`p-3 rounded-lg bg-gray-50 dark:bg-[#121212] ${item.color}`}
+                  className={`p-3 rounded-lg bg-[#3b82f6]/10 ${item.color}`}
                 >
                   <item.icon className="w-6 h-6" />
                 </div>
                 <div>
-                  <h5 className="text-gray-900 dark:text-white font-bold">
+                  <h5 className="text-gray-900 font-bold">
                     {item.title}
                   </h5>
                   <p className="text-sm text-gray-500">{item.desc}</p>

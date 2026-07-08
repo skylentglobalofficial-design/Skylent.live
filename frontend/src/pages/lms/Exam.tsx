@@ -147,7 +147,7 @@ const Exam = () => {
     }
   };
   return (
-    <div className="max-w-3xl mx-auto p-6 space-y-6">
+    <div className="max-w-4xl mx-auto p-4 md:p-8 space-y-8">
       {/* Header Section */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
@@ -237,9 +237,9 @@ const Exam = () => {
       <div className="space-y-6">
         {exam.questions.map((q, index) => (
           <Card key={q._id}>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg font-medium flex gap-2">
-                <span className="text-muted-foreground">{index + 1}.</span>
+            <CardHeader className="pb-4">
+              <CardTitle className="text-xl font-medium flex gap-3 leading-relaxed">
+                <span className="text-muted-foreground font-semibold">{index + 1}.</span>
                 {q.questionText}
                 <span className="ml-auto text-xs font-normal text-muted-foreground bg-secondary px-2 py-1 rounded">
                   {q.points} pts
@@ -249,20 +249,25 @@ const Exam = () => {
             <CardContent>
               {isTeacher ? (
                 // TEACHER VIEW: List options, highlight correct one
-                <ul className="space-y-2">
+                <ul className="space-y-3">
                   {q.options.map((opt, i) => (
                     <li
                       key={i}
-                      className={`p-3 rounded-md border flex items-center gap-2 ${
+                      className={`p-4 rounded-lg border flex items-center gap-3 transition-all text-sm ${
                         opt === q.correctAnswer
-                          ? "bg-primary font-medium"
-                          : "bg-black/20 dark:bg-black/70"
+                          ? "bg-green-50 border-green-500 text-green-700 dark:bg-green-900/20 font-semibold shadow-sm"
+                          : "bg-transparent border-zinc-200 dark:border-zinc-800 text-muted-foreground"
                       }`}
                     >
                       {opt === q.correctAnswer && (
-                        <CheckCircle className="h-4 w-4" />
+                        <CheckCircle className="h-5 w-5" />
                       )}
-                      {opt}
+                      <span className="text-base">{opt}</span>
+                      {opt === q.correctAnswer && (
+                        <span className="ml-auto text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full dark:bg-green-900 dark:text-green-300">
+                          Correct Answer
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>

@@ -16,7 +16,7 @@ const Navbar = () => {
 
   return (
     <nav
-      className={`fixed w-full z-50 transition-all duration-300 bg-background ${scrolled ? " backdrop-blur-md py-3 shadow-lg" : "bg-transparent py-5"}`}
+      className={`fixed w-full z-50 transition-all duration-300 ${scrolled ? "bg-white/60 backdrop-blur-2xl bg-gradient-to-r from-white/80 via-sky-100/30 to-blue-100/20 border-b border-blue-200/50 shadow-lg shadow-blue-200/30 ring-1 ring-white/40 py-3" : "bg-transparent py-5"}`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center">
@@ -24,8 +24,8 @@ const Navbar = () => {
             <div className="bg-[#3b82f6] p-1.5 rounded-lg">
               <GraduationCap className="text-black w-6 h-6" />
             </div>
-            <span className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
-              EDU<span className="text-[#3b82f6]">NEXUS</span>
+            <span className="text-2xl font-bold tracking-tight text-gray-900">
+              SkylentEducation
             </span>
           </div>
 
@@ -33,25 +33,25 @@ const Navbar = () => {
           <div className="hidden md:flex items-center space-x-6">
             <a
               href="#home"
-              className="text-gray-600 dark:text-gray-300 hover:text-[#3b82f6] transition-colors font-medium"
+              className="text-gray-600 hover:text-[#3b82f6] transition-colors font-medium"
             >
               Overview
             </a>
             <a
               href="#programs"
-              className="text-gray-600 dark:text-gray-300 hover:text-[#3b82f6] transition-colors font-medium"
+              className="text-gray-600 hover:text-[#3b82f6] transition-colors font-medium"
             >
               Programs
             </a>
             <a
               href="#stats"
-              className="text-gray-600 dark:text-gray-300 hover:text-[#3b82f6] transition-colors font-medium"
+              className="text-gray-600 hover:text-[#3b82f6] transition-colors font-medium"
             >
               Research
             </a>
             <a
               href="#assistant"
-              className="text-gray-600 dark:text-gray-300 hover:text-[#3b82f6] transition-colors font-medium"
+              className="text-gray-600 hover:text-[#3b82f6] transition-colors font-medium"
             >
               AI Guide
             </a>
@@ -67,7 +67,7 @@ const Navbar = () => {
           <div className="md:hidden flex items-center space-x-4">
             <button
               onClick={() => setIsOpen(!isOpen)}
-              className="text-gray-600 dark:text-gray-300"
+              className="text-gray-600"
             >
               {isOpen ? (
                 <X className="w-8 h-8" />
@@ -81,28 +81,28 @@ const Navbar = () => {
 
       {/* Mobile Menu */}
       {isOpen && (
-        <div className="md:hidden bg-white dark:bg-[#1c1c1c] border-b border-gray-200 dark:border-gray-800 px-4 pt-2 pb-6 space-y-4">
+        <div className="md:hidden bg-white/95 backdrop-blur-xl border-b border-gray-200 px-4 pt-2 pb-6 space-y-4">
           <a
             href="#home"
-            className="block text-gray-600 dark:text-gray-300 hover:text-[#3b82f6] text-lg font-medium"
+            className="block text-gray-600 hover:text-[#3b82f6] text-lg font-medium"
           >
             Overview
           </a>
           <a
             href="#programs"
-            className="block text-gray-600 dark:text-gray-300 hover:text-[#3b82f6] text-lg font-medium"
+            className="block text-gray-600 hover:text-[#3b82f6] text-lg font-medium"
           >
             Programs
           </a>
           <a
             href="#stats"
-            className="block text-gray-600 dark:text-gray-300 hover:text-[#3b82f6] text-lg font-medium"
+            className="block text-gray-600 hover:text-[#3b82f6] text-lg font-medium"
           >
             Research
           </a>
           <a
             href="#assistant"
-            className="block text-gray-600 dark:text-gray-300 hover:text-[#3b82f6] text-lg font-medium"
+            className="block text-gray-600 hover:text-[#3b82f6] text-lg font-medium"
           >
             AI Guide
           </a>
