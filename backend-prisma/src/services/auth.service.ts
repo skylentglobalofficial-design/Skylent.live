@@ -4,7 +4,8 @@ import { AccountStatus } from "@prisma/client";
 import { ApiError } from "../lib/api-error.js";
 import { prisma } from "../lib/prisma.js";
 
-export async function login(email: string, password: string) {
+export async function login(rawEmail: string, password: string) {
+  const email = rawEmail.trim().toLowerCase();
   const user = await prisma.user.findUnique({
     where: { email },
     include: {
