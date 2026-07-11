@@ -50,23 +50,12 @@ export interface NavItem {
 export const sidebardata = {
   navMain: [
     {
+      // Leaf link — no nested "Dashboard > Dashboard"
       title: "Dashboard",
       url: "/dashboard",
       icon: LayoutDashboard,
       isActive: true,
       roles: ["admin", "teacher", "student", "parent"],
-      items: [
-        {
-          title: "Dashboard",
-          url: "/dashboard",
-          roles: ["admin", "teacher", "student", "parent"],
-        },
-        {
-          title: "Activities Log",
-          url: "/activity-logs",
-          roles: ["admin"], // Restricted to Admin
-        },
-      ],
     },
     {
       title: "Academics",
@@ -206,10 +195,11 @@ export const sidebardata = {
       icon: Settings2,
       roles: ["admin"],
       items: [
-        { title: "School Settings", url: "/settings/general" }, // Added to match router
+        { title: "School Settings", url: "/settings/general" },
         { title: "Portal Content", url: "/settings/content" },
         { title: "Academic Years", url: "/settings/academic-years" },
         { title: "Roles & Permissions", url: "/settings/roles" },
+        { title: "Activities Log", url: "/activity-logs", roles: ["admin"] },
       ],
     },
   ] as NavItem[],
@@ -248,20 +238,34 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     return sidebardata.navMain
       .filter((item) => !item.roles || item.roles.includes(userRole))
       .map((item) => {
-        const isChildActive = item.items?.some((sub) => sub.url === pathname);
-        const isMainActive = item.url === pathname;
+        const childItems = item.items
+          ?.filter(
+            (subItem) => !subItem.roles || subItem.roles.includes(userRole),
+          )
+          .map((subItem) => ({
+            ...subItem,
+            isActive:
+              subItem.url === pathname ||
+              (subItem.url !== "/" && pathname.startsWith(subItem.url + "/")),
+          }));
+
+        const isChildActive = childItems?.some((sub) => sub.isActive) ?? false;
+        const isMainActive =
+          item.url !== "#" &&
+          (item.url === pathname ||
+            (item.url !== "/" && pathname.startsWith(item.url + "/")));
+
         return {
           ...item,
           isActive: isMainActive || isChildActive,
-          items: item.items
-            ?.filter(
-              (subItem) => !subItem.roles || subItem.roles.includes(userRole),
-            )
-            .map((subItem) => ({
-              ...subItem,
-              isActive: subItem.url === pathname,
-            })),
+          // omit empty submenu so parent becomes a leaf link in NavMain
+          items: childItems && childItems.length > 0 ? childItems : undefined,
         };
+      })
+      // Drop groups that only had role-filtered children and no real url
+      .filter((item) => {
+        if (item.url && item.url !== "#") return true;
+        return (item.items?.length ?? 0) > 0;
       });
   }, [pathname, userRole]);
 
