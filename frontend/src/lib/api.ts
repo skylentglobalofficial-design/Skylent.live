@@ -8,6 +8,30 @@ export function getAuthToken() {
   return localStorage.getItem(AUTH_TOKEN_KEY);
 }
 
+/** Download a certificate PDF with auth (returns blob URL; caller should revoke). */
+export async function downloadCertificatePdf(certificateId: string, filename?: string) {
+  const base = import.meta.env.VITE_API_BASE_URL || "http://localhost:5001/api";
+  const token = getAuthToken();
+  const res = await fetch(`${base}/certificates/${certificateId}/download`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new Error(err?.message || "Failed to download certificate");
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename || `certificate-${certificateId}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // Keep URL briefly so download can start, then revoke
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  return url;
+}
+
 export function saveAuthSession(token: string, user?: unknown) {
   localStorage.setItem(AUTH_TOKEN_KEY, token);
   if (user) {

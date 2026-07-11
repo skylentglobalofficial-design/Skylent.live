@@ -11,7 +11,7 @@ import {
   Lock,
   PlayCircle,
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, downloadCertificatePdf } from "@/lib/api";
 import { useAuth } from "@/hooks/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -334,46 +334,34 @@ export default function CourseLearn() {
   };
 
   const issueCertificate = async () => {
-    if (!courseId) return;
+    if (!courseId) return null as string | null;
     try {
       setIssuing(true);
       const { data } = await api.post(`/course-offerings/${courseId}/certificate`);
-      const id = data?.id || data?._id;
+      const id = data?.id || data?._id || null;
       setCertificateId(id);
       setEligible(true);
       toast.success("Certificate issued");
-      if (id) {
-        window.open(
-          `${import.meta.env.VITE_API_BASE_URL || "http://localhost:5001/api"}/certificates/${id}/download`,
-          "_blank"
-        );
-      }
+      return id as string | null;
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Could not issue certificate");
+      return null;
     } finally {
       setIssuing(false);
     }
   };
 
   const downloadCertificate = async () => {
-    if (!certificateId) {
-      await issueCertificate();
-      return;
-    }
-    // Need auth header — open via fetch blob
     try {
-      const base = import.meta.env.VITE_API_BASE_URL || "http://localhost:5001/api";
-      const token = localStorage.getItem("skylenteducation_access_token");
-      const res = await fetch(`${base}/certificates/${certificateId}/download`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!res.ok) throw new Error("Download failed");
-      const html = await res.text();
-      const blob = new Blob([html], { type: "text/html" });
-      const url = URL.createObjectURL(blob);
-      window.open(url, "_blank");
-    } catch {
-      toast.error("Failed to open certificate");
+      let id = certificateId;
+      if (!id) {
+        id = await issueCertificate();
+      }
+      if (!id) return;
+      await downloadCertificatePdf(id, `certificate-${id}.pdf`);
+      toast.success("Certificate PDF downloaded");
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to download certificate");
     }
   };
 

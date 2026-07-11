@@ -139,6 +139,17 @@ async function main() {
     enrollmentNo: "DEMO2024001",
   });
 
+  // Student used to demo certificate PDF with dynamic name stamping
+  const satvik = await upsertUser({
+    name: "Satvik Srivastava",
+    email: "satvik@demo.skylent.test",
+    role: UserRole.STUDENT,
+    passwordHash,
+    organizationId: organization.id,
+    batchId: batch.id,
+    enrollmentNo: "DEMO2024002",
+  });
+
   const parent = await upsertUser({
     name: "Demo Parent",
     email: "parent@demo.skylent.test",
@@ -390,6 +401,200 @@ async function main() {
     });
   }
 
+  // ── Web Development certificate course (2 videos) for Satvik flow ──
+  const webSubject = await prisma.subject.upsert({
+    where: {
+      code_organizationId: {
+        code: "WD101C",
+        organizationId: organization.id,
+      },
+    },
+    update: {
+      name: "Web Development Basics",
+      credits: 2,
+      type: SubjectType.THEORY,
+      isActive: true,
+    },
+    create: {
+      name: "Web Development Basics",
+      code: "WD101C",
+      credits: 2,
+      type: SubjectType.THEORY,
+      organizationId: organization.id,
+      courseOutcomes: ["Build simple web pages", "Understand HTML & CSS basics"],
+      isActive: true,
+    },
+  });
+
+  await prisma.facultySubject.upsert({
+    where: {
+      userId_subjectId: {
+        userId: teacher.id,
+        subjectId: webSubject.id,
+      },
+    },
+    update: {},
+    create: {
+      userId: teacher.id,
+      subjectId: webSubject.id,
+    },
+  });
+
+  await prisma.batchSubject.upsert({
+    where: {
+      batchId_subjectId: {
+        batchId: batch.id,
+        subjectId: webSubject.id,
+      },
+    },
+    update: {},
+    create: {
+      batchId: batch.id,
+      subjectId: webSubject.id,
+    },
+  });
+
+  const webCertOffering = await prisma.courseOffering.upsert({
+    where: {
+      subjectId_batchId_semesterId_academicYearId_component_mode: {
+        subjectId: webSubject.id,
+        batchId: batch.id,
+        semesterId: semester.id,
+        academicYearId: academicYear.id,
+        component: CourseComponent.THEORY,
+        mode: CourseMode.CERTIFICATE,
+      },
+    },
+    update: {
+      title: "Web Development Basics (Certificate)",
+      shortName: "Web Cert",
+      status: CourseOfferingStatus.PUBLISHED,
+      mode: CourseMode.CERTIFICATE,
+      isCertificateEnabled: true,
+      minWatchPct: 90,
+      certificateTitle: "Web Development Basics",
+      programId: program.id,
+      organizationId: organization.id,
+    },
+    create: {
+      organizationId: organization.id,
+      subjectId: webSubject.id,
+      programId: program.id,
+      batchId: batch.id,
+      semesterId: semester.id,
+      academicYearId: academicYear.id,
+      title: "Web Development Basics (Certificate)",
+      shortName: "Web Cert",
+      component: CourseComponent.THEORY,
+      credit: 2,
+      status: CourseOfferingStatus.PUBLISHED,
+      mode: CourseMode.CERTIFICATE,
+      isCertificateEnabled: true,
+      minWatchPct: 90,
+      certificateTitle: "Web Development Basics",
+    },
+  });
+
+  await prisma.teachingAssignment.upsert({
+    where: {
+      courseOfferingId_facultyId_role: {
+        courseOfferingId: webCertOffering.id,
+        facultyId: teacher.id,
+        role: TeachingAssignmentRole.PRIMARY,
+      },
+    },
+    update: {},
+    create: {
+      organizationId: organization.id,
+      courseOfferingId: webCertOffering.id,
+      facultyId: teacher.id,
+      role: TeachingAssignmentRole.PRIMARY,
+    },
+  });
+
+  // Enroll Satvik (primary tester) + demo student
+  for (const enrollee of [satvik, student]) {
+    await prisma.courseEnrollment.upsert({
+      where: {
+        studentId_courseOfferingId: {
+          studentId: enrollee.id,
+          courseOfferingId: webCertOffering.id,
+        },
+      },
+      update: { status: CourseEnrollmentStatus.ACTIVE },
+      create: {
+        organizationId: organization.id,
+        studentId: enrollee.id,
+        courseOfferingId: webCertOffering.id,
+        status: CourseEnrollmentStatus.ACTIVE,
+      },
+    });
+  }
+
+  const webSection = await prisma.contentSection.upsert({
+    where: { id: "00000000-0000-4000-8000-000000000201" },
+    update: {
+      title: "Module 1 — Get started",
+      description: "Watch both videos (90%+) to unlock the certificate",
+      isPublished: true,
+      courseOfferingId: webCertOffering.id,
+      organizationId: organization.id,
+    },
+    create: {
+      id: "00000000-0000-4000-8000-000000000201",
+      organizationId: organization.id,
+      courseOfferingId: webCertOffering.id,
+      title: "Module 1 — Get started",
+      description: "Watch both videos (90%+) to unlock the certificate",
+      position: 0,
+      isPublished: true,
+    },
+  });
+
+  const webItemCount = await prisma.item.count({ where: { sectionId: webSection.id } });
+  if (webItemCount === 0) {
+    const videos = [
+      {
+        title: "HTML in 100 Seconds",
+        streamUrl: "https://www.youtube.com/watch?v=ok-plXXHlWw",
+        durationSec: 120,
+      },
+      {
+        title: "CSS in 100 Seconds",
+        streamUrl: "https://www.youtube.com/watch?v=OEV8gMkCHXQ",
+        durationSec: 120,
+      },
+    ];
+
+    for (let i = 0; i < videos.length; i++) {
+      const v = videos[i]!;
+      const video = await prisma.video.create({
+        data: {
+          organizationId: organization.id,
+          courseOfferingId: webCertOffering.id,
+          streamUrl: v.streamUrl,
+          durationSec: v.durationSec,
+          provider: "youtube",
+        },
+      });
+      await prisma.item.create({
+        data: {
+          organizationId: organization.id,
+          sectionId: webSection.id,
+          courseOfferingId: webCertOffering.id,
+          subjectId: webSubject.id,
+          type: ItemType.VIDEO,
+          title: v.title,
+          videoId: video.id,
+          position: i,
+          durationMin: Math.max(1, Math.ceil(v.durationSec / 60)),
+          isPublished: true,
+          isMandatory: true,
+        },
+      });
+    }
+  }
+
   await prisma.teachingAssignment.upsert({
     where: {
       courseOfferingId_facultyId_role: {
@@ -431,8 +636,18 @@ async function main() {
     { role: "Admin", email: admin.email, password },
     { role: "Teacher", email: teacher.email, password },
     { role: "Student", email: student.email, password },
+    {
+      role: "Student (cert test)",
+      email: satvik.email,
+      password,
+      name: satvik.name,
+    },
     { role: "Parent", email: parent.email, password },
   ]);
+  console.log("\nCertificate course for Satvik:");
+  console.log(`  → ${webCertOffering.title}`);
+  console.log("  → 2 mandatory videos (HTML + CSS in 100 seconds)");
+  console.log("  → Complete both → Download certificate (name = Satvik Srivastava from DB)");
 }
 
 async function upsertUser(input: {

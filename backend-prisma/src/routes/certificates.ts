@@ -7,8 +7,8 @@ import {
   getCertificateByNumber,
   issueCourseCertificate,
   listMyCertificates,
-  renderCertificateHtml,
 } from "../services/certificate.service.js";
+import { generateCertificatePdf } from "../services/certificate-pdf.service.js";
 
 const router = Router();
 
@@ -112,13 +112,16 @@ router.get(
         actor: req.user!,
       });
 
-      const html = renderCertificateHtml(certificate);
-      res.setHeader("Content-Type", "text/html; charset=utf-8");
-      res.setHeader(
-        "Content-Disposition",
-        `inline; filename="certificate-${certificate.certificateNo}.html"`
-      );
-      res.send(html);
+      const pdfBytes = await generateCertificatePdf({
+        studentName: certificate.studentNameSnapshot,
+        issuedAt: certificate.issuedAt,
+      });
+
+      const filename = `certificate-${certificate.certificateNo}.pdf`;
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      res.setHeader("Content-Length", String(pdfBytes.byteLength));
+      res.send(Buffer.from(pdfBytes));
     } catch (error) {
       next(error);
     }

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { Award, Download, ExternalLink } from "lucide-react";
-import { api, getAuthToken } from "@/lib/api";
+import { api, downloadCertificatePdf } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -52,17 +52,13 @@ export default function MyCertificates() {
   const openDownload = async (cert: Certificate) => {
     const id = getId(cert);
     try {
-      const base = import.meta.env.VITE_API_BASE_URL || "http://localhost:5001/api";
-      const token = getAuthToken();
-      const res = await fetch(`${base}/certificates/${id}/download`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!res.ok) throw new Error("failed");
-      const html = await res.text();
-      const blob = new Blob([html], { type: "text/html" });
-      window.open(URL.createObjectURL(blob), "_blank");
-    } catch {
-      toast.error("Could not open certificate");
+      await downloadCertificatePdf(
+        id,
+        `certificate-${cert.certificateNo || id}.pdf`
+      );
+      toast.success("Certificate downloaded");
+    } catch (error: any) {
+      toast.error(error?.message || "Could not download certificate");
     }
   };
 
@@ -86,7 +82,7 @@ export default function MyCertificates() {
             <Award className="h-4 w-4" /> Earned certificates
           </CardTitle>
           <CardDescription>
-            Open a certificate to print or save as PDF from your browser.
+            Download your official Skylent PDF certificate (name and date filled automatically).
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -126,7 +122,7 @@ export default function MyCertificates() {
                     </TableCell>
                     <TableCell className="text-right space-x-2">
                       <Button size="sm" variant="outline" onClick={() => openDownload(cert)}>
-                        <Download className="mr-1 h-3.5 w-3.5" /> Open
+                        <Download className="mr-1 h-3.5 w-3.5" /> Download PDF
                       </Button>
                       {cert.courseOffering && (
                         <Button size="sm" variant="ghost" asChild>
