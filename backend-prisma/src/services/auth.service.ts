@@ -15,8 +15,16 @@ export async function login(rawEmail: string, password: string) {
     },
   });
 
-  if (!user || user.status !== AccountStatus.ACTIVE) {
+  if (!user) {
     throw ApiError.unauthorized("Invalid credentials");
+  }
+
+  if (user.status !== AccountStatus.ACTIVE) {
+    throw ApiError.unauthorized(
+      user.status === AccountStatus.SUSPENDED
+        ? "Account is suspended. Contact your institute admin."
+        : "Account is inactive. Contact your institute admin."
+    );
   }
 
   const isPasswordValid = await bcrypt.compare(password, user.password);

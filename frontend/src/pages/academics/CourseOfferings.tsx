@@ -29,6 +29,10 @@ type Offering = {
   _id?: string;
   title: string;
   status?: string;
+  mode?: string;
+  isCertificateEnabled?: boolean;
+  minWatchPct?: number;
+  certificateTitle?: string;
   subject?: IdName;
   batch?: IdName;
   program?: IdName;
@@ -63,6 +67,10 @@ export default function CourseOfferings() {
   const [yearId, setYearId] = useState("");
   const [facultyId, setFacultyId] = useState("");
   const [enrollBatchStudents, setEnrollBatchStudents] = useState(true);
+  const [mode, setMode] = useState<"ACADEMIC" | "CERTIFICATE">("ACADEMIC");
+  const [isCertificateEnabled, setIsCertificateEnabled] = useState(false);
+  const [minWatchPct, setMinWatchPct] = useState("90");
+  const [certificateTitle, setCertificateTitle] = useState("");
 
   const filteredSemesters = useMemo(() => {
     if (!yearId) return semesters;
@@ -156,11 +164,23 @@ export default function CourseOfferings() {
         facultyId: facultyId || undefined,
         enrollBatchStudents,
         status: "PUBLISHED",
+        mode,
+        isCertificateEnabled:
+          mode === "CERTIFICATE" ? true : isCertificateEnabled,
+        minWatchPct: Number(minWatchPct) || 90,
+        certificateTitle: certificateTitle.trim() || undefined,
       });
-      toast.success("Course offering created");
+      toast.success(
+        mode === "CERTIFICATE"
+          ? "Certificate course created"
+          : "Course offering created"
+      );
       setTitle("");
       setSubjectId("");
       setFacultyId("");
+      setCertificateTitle("");
+      setMode("ACADEMIC");
+      setIsCertificateEnabled(false);
       load();
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to create course offering");
@@ -184,8 +204,8 @@ export default function CourseOfferings() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Course Offerings</h1>
         <p className="text-muted-foreground">
-          Connect a subject to a class/batch for a term, assign a teacher, and enroll students.
-          This unlocks materials, assignments, exams, attendance, and marks.
+          One content engine for both class courses and certificate courses. Choose the mode when
+          creating — students see them in separate LMS sections.
         </p>
       </div>
 
@@ -193,10 +213,30 @@ export default function CourseOfferings() {
         <CardHeader>
           <CardTitle>Create course offering</CardTitle>
           <CardDescription>
-            One-click setup: subject + class + semester + teacher + auto-enroll batch.
+            Academic = class LMS (assignments, exams, attendance). Certificate = self-paced
+            playlist with progress % and downloadable certificate at 100%.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="space-y-2">
+            <Label>Course mode *</Label>
+            <Select
+              value={mode}
+              onValueChange={(value: "ACADEMIC" | "CERTIFICATE") => {
+                setMode(value);
+                if (value === "CERTIFICATE") setIsCertificateEnabled(true);
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ACADEMIC">Academic (class course)</SelectItem>
+                <SelectItem value="CERTIFICATE">Certificate (self-paced)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
           <div className="space-y-2">
             <Label>Class / Batch *</Label>
             <Select value={batchId} onValueChange={setBatchId}>
@@ -303,9 +343,49 @@ export default function CourseOfferings() {
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="DBMS — CSE 2024 Section A"
+              placeholder={
+                mode === "CERTIFICATE"
+                  ? "Python Basics — Certificate Track"
+                  : "DBMS — CSE 2024 Section A"
+              }
             />
           </div>
+
+          {mode === "CERTIFICATE" && (
+            <>
+              <div className="space-y-2">
+                <Label>Certificate title (optional)</Label>
+                <Input
+                  value={certificateTitle}
+                  onChange={(e) => setCertificateTitle(e.target.value)}
+                  placeholder="Printed name on certificate"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Min watch % to complete a video</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={minWatchPct}
+                  onChange={(e) => setMinWatchPct(e.target.value)}
+                />
+              </div>
+            </>
+          )}
+
+          {mode === "ACADEMIC" && (
+            <div className="flex items-center gap-2 pt-7">
+              <Checkbox
+                id="cert-enabled"
+                checked={isCertificateEnabled}
+                onCheckedChange={(checked) => setIsCertificateEnabled(Boolean(checked))}
+              />
+              <Label htmlFor="cert-enabled" className="font-normal">
+                Also allow certificate when 100% complete
+              </Label>
+            </div>
+          )}
 
           <div className="flex items-center gap-2 pt-7">
             <Checkbox
@@ -320,7 +400,11 @@ export default function CourseOfferings() {
 
           <div className="md:col-span-2 xl:col-span-3">
             <Button onClick={createOffering} disabled={saving}>
-              {saving ? "Creating…" : "Create course offering"}
+              {saving
+                ? "Creating…"
+                : mode === "CERTIFICATE"
+                  ? "Create certificate course"
+                  : "Create course offering"}
             </Button>
           </div>
         </CardContent>
@@ -338,6 +422,7 @@ export default function CourseOfferings() {
             <TableHeader>
               <TableRow>
                 <TableHead>Course</TableHead>
+                <TableHead>Mode</TableHead>
                 <TableHead>Class</TableHead>
                 <TableHead>Teacher</TableHead>
                 <TableHead>Students</TableHead>
@@ -348,11 +433,11 @@ export default function CourseOfferings() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={6}>Loading…</TableCell>
+                  <TableCell colSpan={7}>Loading…</TableCell>
                 </TableRow>
               ) : offerings.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-muted-foreground">
+                  <TableCell colSpan={7} className="text-muted-foreground">
                     No course offerings yet. Create one above to unlock LMS modules.
                   </TableCell>
                 </TableRow>
@@ -370,13 +455,22 @@ export default function CourseOfferings() {
                           {offering.semester?.name || "—"}
                         </div>
                       </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={
+                            offering.mode === "CERTIFICATE" ? "default" : "outline"
+                          }
+                        >
+                          {offering.mode === "CERTIFICATE" ? "Certificate" : "Academic"}
+                        </Badge>
+                      </TableCell>
                       <TableCell>{offering.batch?.name || "—"}</TableCell>
                       <TableCell>{teacher}</TableCell>
                       <TableCell>{offering._count?.enrollments || 0}</TableCell>
                       <TableCell>
                         <Badge variant="outline">{offering.status || "—"}</Badge>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="space-x-2">
                         <Button
                           size="sm"
                           variant="outline"

@@ -68,7 +68,10 @@ export default function MySubjects() {
       if (!studentId) return;
       try {
         setLoading(true);
-        const { data } = await api.get(`/course-offerings?studentId=${studentId}`);
+        // Class subjects only — certificate courses live under Certificate Courses
+        const { data } = await api.get(
+          `/course-offerings?studentId=${studentId}&mode=ACADEMIC`
+        );
         const list = Array.isArray(data) ? data : [];
         setOfferings(list);
       } catch (error) {
@@ -141,6 +144,9 @@ export default function MySubjects() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Button asChild>
+              <Link to={`/lms/courses/${selectedId}/learn`}>Open player</Link>
+            </Button>
             <Button asChild variant="outline">
               <Link to="/lms/assignments">Assignments</Link>
             </Button>

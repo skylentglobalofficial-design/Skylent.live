@@ -62,7 +62,10 @@ export default function MyCourses() {
       if (!facultyId) return;
       try {
         setLoading(true);
-        const { data } = await api.get(`/course-offerings?facultyId=${facultyId}`);
+        // Teacher class courses (academic). Certificate courses have their own nav entry.
+        const { data } = await api.get(
+          `/course-offerings?facultyId=${facultyId}&mode=ACADEMIC`
+        );
         setOfferings(Array.isArray(data) ? data : []);
       } catch (error) {
         console.error(error);

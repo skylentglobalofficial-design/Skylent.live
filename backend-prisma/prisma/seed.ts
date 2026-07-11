@@ -4,7 +4,9 @@ import {
   AccountStatus,
   CourseComponent,
   CourseEnrollmentStatus,
+  CourseMode,
   CourseOfferingStatus,
+  ItemType,
   ProgramVisibility,
   SemesterStatus,
   SubjectType,
@@ -213,12 +215,13 @@ async function main() {
 
   const courseOffering = await prisma.courseOffering.upsert({
     where: {
-      subjectId_batchId_semesterId_academicYearId_component: {
+      subjectId_batchId_semesterId_academicYearId_component_mode: {
         subjectId: subject.id,
         batchId: batch.id,
         semesterId: semester.id,
         academicYearId: academicYear.id,
         component: CourseComponent.THEORY,
+        mode: CourseMode.ACADEMIC,
       },
     },
     update: {
@@ -228,6 +231,8 @@ async function main() {
       credit: 3,
       programId: program.id,
       organizationId: organization.id,
+      mode: CourseMode.ACADEMIC,
+      isCertificateEnabled: false,
     },
     create: {
       organizationId: organization.id,
@@ -241,8 +246,149 @@ async function main() {
       component: CourseComponent.THEORY,
       credit: 3,
       status: CourseOfferingStatus.PUBLISHED,
+      mode: CourseMode.ACADEMIC,
+      isCertificateEnabled: false,
     },
   });
+
+  // Sample certificate (self-paced) course sharing same class structure
+  const certOffering = await prisma.courseOffering.upsert({
+    where: {
+      subjectId_batchId_semesterId_academicYearId_component_mode: {
+        subjectId: subject.id,
+        batchId: batch.id,
+        semesterId: semester.id,
+        academicYearId: academicYear.id,
+        component: CourseComponent.THEORY,
+        mode: CourseMode.CERTIFICATE,
+      },
+    },
+    update: {
+      title: "Computer Networks Fundamentals (Certificate)",
+      shortName: "CN Cert",
+      status: CourseOfferingStatus.PUBLISHED,
+      mode: CourseMode.CERTIFICATE,
+      isCertificateEnabled: true,
+      minWatchPct: 90,
+      certificateTitle: "Computer Networks Fundamentals",
+      programId: program.id,
+      organizationId: organization.id,
+    },
+    create: {
+      organizationId: organization.id,
+      subjectId: subject.id,
+      programId: program.id,
+      batchId: batch.id,
+      semesterId: semester.id,
+      academicYearId: academicYear.id,
+      title: "Computer Networks Fundamentals (Certificate)",
+      shortName: "CN Cert",
+      component: CourseComponent.THEORY,
+      credit: 2,
+      status: CourseOfferingStatus.PUBLISHED,
+      mode: CourseMode.CERTIFICATE,
+      isCertificateEnabled: true,
+      minWatchPct: 90,
+      certificateTitle: "Computer Networks Fundamentals",
+    },
+  });
+
+  await prisma.teachingAssignment.upsert({
+    where: {
+      courseOfferingId_facultyId_role: {
+        courseOfferingId: certOffering.id,
+        facultyId: teacher.id,
+        role: TeachingAssignmentRole.PRIMARY,
+      },
+    },
+    update: {},
+    create: {
+      organizationId: organization.id,
+      courseOfferingId: certOffering.id,
+      facultyId: teacher.id,
+      role: TeachingAssignmentRole.PRIMARY,
+    },
+  });
+
+  await prisma.courseEnrollment.upsert({
+    where: {
+      studentId_courseOfferingId: {
+        studentId: student.id,
+        courseOfferingId: certOffering.id,
+      },
+    },
+    update: { status: CourseEnrollmentStatus.ACTIVE },
+    create: {
+      organizationId: organization.id,
+      studentId: student.id,
+      courseOfferingId: certOffering.id,
+      status: CourseEnrollmentStatus.ACTIVE,
+    },
+  });
+
+  const certSection = await prisma.contentSection.upsert({
+    where: { id: "00000000-0000-4000-8000-000000000101" },
+    update: {
+      title: "Module 1 — Introduction",
+      description: "Watch all videos to complete this certificate course",
+      isPublished: true,
+      courseOfferingId: certOffering.id,
+      organizationId: organization.id,
+    },
+    create: {
+      id: "00000000-0000-4000-8000-000000000101",
+      organizationId: organization.id,
+      courseOfferingId: certOffering.id,
+      title: "Module 1 — Introduction",
+      description: "Watch all videos to complete this certificate course",
+      position: 0,
+      isPublished: true,
+    },
+  });
+
+  // Only seed a demo video item if section is empty
+  const existingItems = await prisma.item.count({ where: { sectionId: certSection.id } });
+  if (existingItems === 0) {
+    const video = await prisma.video.create({
+      data: {
+        organizationId: organization.id,
+        courseOfferingId: certOffering.id,
+        streamUrl: "https://www.youtube.com/watch?v=IPvYjXCsTg8",
+        durationSec: 600,
+        provider: "youtube",
+      },
+    });
+    await prisma.item.create({
+      data: {
+        organizationId: organization.id,
+        sectionId: certSection.id,
+        courseOfferingId: certOffering.id,
+        subjectId: subject.id,
+        type: ItemType.VIDEO,
+        title: "What is Computer Networking?",
+        videoId: video.id,
+        position: 0,
+        durationMin: 10,
+        isPublished: true,
+        isMandatory: true,
+      },
+    });
+    await prisma.item.create({
+      data: {
+        organizationId: organization.id,
+        sectionId: certSection.id,
+        courseOfferingId: certOffering.id,
+        subjectId: subject.id,
+        type: ItemType.TEXT,
+        title: "Course overview notes",
+        bodyText:
+          "Read this overview, then mark complete. Finish all modules to unlock your certificate.",
+        position: 1,
+        isPublished: true,
+        isMandatory: true,
+      },
+    });
+  }
 
   await prisma.teachingAssignment.upsert({
     where: {

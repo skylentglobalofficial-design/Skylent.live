@@ -229,6 +229,13 @@ enum CourseOfferingStatus {
   ARCHIVED
 }
 
+// Single content engine, two product surfaces:
+// ACADEMIC = class/semester course; CERTIFICATE = self-paced cert course
+enum CourseMode {
+  ACADEMIC
+  CERTIFICATE
+}
+
 enum CourseEnrollmentStatus {
   ACTIVE
   COMPLETED
@@ -418,6 +425,7 @@ model Organization {
   feeStructures      FeeStructure[]
   studentFees        StudentFee[]
   studentFeePayments StudentFeePayment[]
+  courseCertificates CourseCertificate[]
 
   @@map("organizations")
 }
@@ -511,6 +519,7 @@ model User {
   itemProgress          ItemProgress[]
   videoWatches          VideoWatch[]
   studentMarks          StudentMark[]           @relation("StudentMarks")
+  courseCertificates    CourseCertificate[]
 
   // Common
   activityLogs          ActivityLog[]
@@ -801,6 +810,14 @@ model CourseOffering {
   component      CourseComponent      @default(THEORY)
   credit         Int?
   status         CourseOfferingStatus @default(DRAFT)
+  /// ACADEMIC = class course; CERTIFICATE = Udemy-style playlist + certificate
+  mode           CourseMode           @default(ACADEMIC)
+  /// When true (default for CERTIFICATE mode), students can earn a downloadable certificate at 100%
+  isCertificateEnabled Boolean        @default(false)
+  /// Per-video watch % required before a video item is marked complete
+  minWatchPct    Int                  @default(90)
+  /// Optional display title on the certificate (falls back to offering title)
+  certificateTitle String?
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
 
@@ -823,12 +840,39 @@ model CourseOffering {
   resultDeclarations  ResultDeclaration[]
   timetablePeriods    TimetablePeriod[]
   feedbackForms       FeedbackForm[]
+  certificates        CourseCertificate[]
 
-  @@unique([subjectId, batchId, semesterId, academicYearId, component])
+  @@unique([subjectId, batchId, semesterId, academicYearId, component, mode])
   @@index([organizationId])
   @@index([batchId, semesterId])
   @@index([subjectId])
+  @@index([mode])
   @@map("course_offerings")
+}
+
+// Issued once a student completes a certificate-enabled course (progressPct >= 100).
+model CourseCertificate {
+  id                       String   @id @default(uuid())
+  organizationId           String
+  courseOfferingId         String
+  studentId                String
+  certificateNo            String   @unique
+  studentNameSnapshot      String
+  courseTitleSnapshot      String
+  organizationNameSnapshot String
+  progressPct              Float    @default(100)
+  issuedAt                 DateTime @default(now())
+  pdfUrl                   String?
+
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  courseOffering CourseOffering @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
+  student        User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, courseOfferingId])
+  @@index([organizationId])
+  @@index([courseOfferingId])
+  @@index([studentId])
+  @@map("course_certificates")
 }
 
 model TeachingAssignment {

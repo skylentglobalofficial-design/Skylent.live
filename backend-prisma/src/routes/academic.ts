@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   AcademicYearStatus,
   CourseComponent,
+  CourseMode,
   CourseOfferingStatus,
   ProgramVisibility,
   RegistrationType,
@@ -111,6 +112,10 @@ const courseOfferingSchema = z.object({
   component: z.nativeEnum(CourseComponent).optional(),
   credit: z.coerce.number().int().min(0).optional(),
   status: z.nativeEnum(CourseOfferingStatus).optional(),
+  mode: z.nativeEnum(CourseMode).optional(),
+  isCertificateEnabled: z.boolean().optional(),
+  minWatchPct: z.coerce.number().int().min(1).max(100).optional(),
+  certificateTitle: z.string().min(1).optional(),
   facultyId: z.string().uuid().optional(),
   enrollBatchStudents: z.boolean().optional(),
 });
@@ -121,6 +126,7 @@ const courseOfferingQuerySchema = z.object({
   academicYearId: z.string().uuid().optional(),
   facultyId: z.string().uuid().optional(),
   studentId: z.string().uuid().optional(),
+  mode: z.nativeEnum(CourseMode).optional(),
 });
 
 const courseOfferingParamsSchema = z.object({
@@ -474,6 +480,7 @@ router.get(
           academicYearId: req.query.academicYearId as string | undefined,
           facultyId,
           studentId,
+          mode: req.query.mode as CourseMode | undefined,
         }),
       });
     } catch (error) {

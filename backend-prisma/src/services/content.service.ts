@@ -1,5 +1,6 @@
 import {
   ContentType,
+  CourseEnrollmentStatus,
   ItemProgressStatus,
   ItemType,
   UserRole,
@@ -12,11 +13,6 @@ type Actor = {
   role: UserRole;
   organizationId?: string | null;
 };
-
-function canManageCourse(actor: Actor) {
-  const managerRoles: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN, UserRole.FACULTY];
-  return managerRoles.includes(actor.role);
-}
 
 type ResourceItemType = "FILE" | "LINK" | "CONTENT" | "FOLDER";
 
@@ -35,6 +31,10 @@ async function assertCourseAccess(params: {
       id: true,
       subjectId: true,
       title: true,
+      mode: true,
+      isCertificateEnabled: true,
+      minWatchPct: true,
+      certificateTitle: true,
       teachingAssignments: {
         where: { facultyId: params.actor.id },
         select: { id: true },
@@ -73,6 +73,59 @@ async function assertCourseAccess(params: {
   throw ApiError.forbidden();
 }
 
+/**
+ * progressPct = completed mandatory published items / total mandatory published items * 100
+ */
+export async function recomputeCourseProgress(input: {
+  organizationId: string;
+  courseOfferingId: string;
+  studentId: string;
+}) {
+  const mandatoryItems = await prisma.item.findMany({
+    where: {
+      organizationId: input.organizationId,
+      courseOfferingId: input.courseOfferingId,
+      isPublished: true,
+      isMandatory: true,
+    },
+    select: { id: true },
+  });
+
+  const total = mandatoryItems.length;
+  let completed = 0;
+
+  if (total > 0) {
+    completed = await prisma.itemProgress.count({
+      where: {
+        studentId: input.studentId,
+        organizationId: input.organizationId,
+        status: ItemProgressStatus.COMPLETED,
+        itemId: { in: mandatoryItems.map((item) => item.id) },
+      },
+    });
+  }
+
+  const progressPct = total === 0 ? 0 : Math.round((completed / total) * 10000) / 100;
+  const now = new Date();
+
+  await prisma.courseEnrollment.updateMany({
+    where: {
+      organizationId: input.organizationId,
+      courseOfferingId: input.courseOfferingId,
+      studentId: input.studentId,
+    },
+    data: {
+      progressPct,
+      lastAccessedAt: now,
+      ...(progressPct >= 100
+        ? { status: CourseEnrollmentStatus.COMPLETED }
+        : {}),
+    },
+  });
+
+  return { progressPct, completedCount: completed, totalCount: total };
+}
+
 export async function getCourseContent(input: {
   organizationId: string;
   courseOfferingId: string;
@@ -97,6 +150,17 @@ export async function getCourseContent(input: {
     include: {
       subject: { select: { id: true, name: true, code: true } },
       batch: { select: { id: true, name: true } },
+      semester: { select: { id: true, name: true } },
+      enrollments: {
+        where: { studentId: input.actor.id },
+        select: {
+          id: true,
+          progressPct: true,
+          status: true,
+          lastAccessedAt: true,
+        },
+        take: 1,
+      },
       teachingAssignments: {
         include: {
           faculty: { select: { id: true, name: true, email: true } },
@@ -109,7 +173,14 @@ export async function getCourseContent(input: {
             orderBy: { position: "asc" },
             include: {
               content: true,
-              video: true,
+              video: {
+                include: {
+                  watches: {
+                    where: { studentId: input.actor.id },
+                    take: 1,
+                  },
+                },
+              },
               progress: {
                 where: { studentId: input.actor.id },
               },
@@ -119,6 +190,135 @@ export async function getCourseContent(input: {
       },
     },
   });
+}
+
+export async function getCourseProgress(input: {
+  organizationId: string;
+  courseOfferingId: string;
+  actor: Actor;
+}) {
+  await assertCourseAccess(input);
+
+  const offering = await prisma.courseOffering.findFirst({
+    where: {
+      id: input.courseOfferingId,
+      organizationId: input.organizationId,
+    },
+    select: {
+      id: true,
+      title: true,
+      mode: true,
+      isCertificateEnabled: true,
+      minWatchPct: true,
+      certificateTitle: true,
+      subject: { select: { id: true, name: true, code: true } },
+    },
+  });
+
+  if (!offering) {
+    throw ApiError.notFound("Course offering not found");
+  }
+
+  const enrollment = await prisma.courseEnrollment.findUnique({
+    where: {
+      studentId_courseOfferingId: {
+        studentId: input.actor.id,
+        courseOfferingId: input.courseOfferingId,
+      },
+    },
+    select: {
+      id: true,
+      progressPct: true,
+      status: true,
+      lastAccessedAt: true,
+    },
+  });
+
+  // Live recompute for students so UI stays accurate
+  let progress = {
+    progressPct: enrollment?.progressPct ?? 0,
+    completedCount: 0,
+    totalCount: 0,
+  };
+
+  if (enrollment) {
+    progress = await recomputeCourseProgress({
+      organizationId: input.organizationId,
+      courseOfferingId: input.courseOfferingId,
+      studentId: input.actor.id,
+    });
+  }
+
+  const items = await prisma.item.findMany({
+    where: {
+      courseOfferingId: input.courseOfferingId,
+      organizationId: input.organizationId,
+      isPublished: true,
+    },
+    orderBy: [{ section: { position: "asc" } }, { position: "asc" }],
+    select: {
+      id: true,
+      title: true,
+      type: true,
+      isMandatory: true,
+      sectionId: true,
+      videoId: true,
+      progress: {
+        where: { studentId: input.actor.id },
+        select: { status: true, completedAt: true, score: true },
+      },
+      video: {
+        select: {
+          id: true,
+          durationSec: true,
+          watches: {
+            where: { studentId: input.actor.id },
+            select: { watchedPct: true, lastPositionSec: true },
+            take: 1,
+          },
+        },
+      },
+    },
+  });
+
+  const certificate = enrollment
+    ? await prisma.courseCertificate.findUnique({
+        where: {
+          studentId_courseOfferingId: {
+            studentId: input.actor.id,
+            courseOfferingId: input.courseOfferingId,
+          },
+        },
+      })
+    : null;
+
+  const eligibleForCertificate =
+    Boolean(offering.isCertificateEnabled) &&
+    progress.progressPct >= 100 &&
+    Boolean(enrollment);
+
+  return {
+    course: offering,
+    enrollment: enrollment
+      ? { ...enrollment, progressPct: progress.progressPct }
+      : null,
+    progress,
+    items: items.map((item) => ({
+      id: item.id,
+      title: item.title,
+      type: item.type,
+      isMandatory: item.isMandatory,
+      sectionId: item.sectionId,
+      status: item.progress[0]?.status ?? ItemProgressStatus.NOT_STARTED,
+      completedAt: item.progress[0]?.completedAt ?? null,
+      watchedPct: item.video?.watches[0]?.watchedPct ?? 0,
+      lastPositionSec: item.video?.watches[0]?.lastPositionSec ?? 0,
+      videoId: item.videoId,
+    })),
+    certificate,
+    eligibleForCertificate,
+    hasCertificate: Boolean(certificate),
+  };
 }
 
 export async function createContentSection(input: {
@@ -247,7 +447,9 @@ export async function createResourceItem(input: {
         uploadedById: input.actor.id,
         title: input.title,
         description: input.description,
-        type: input.contentType ?? (input.resourceType === ItemType.LINK ? ContentType.LINK : ContentType.PDF),
+        type:
+          input.contentType ??
+          (input.resourceType === ItemType.LINK ? ContentType.LINK : ContentType.PDF),
         fileUrl: input.fileUrl!,
         fileSize: input.fileSize,
       },
@@ -319,6 +521,37 @@ export async function createVideoItem(input: {
   });
 }
 
+async function markItemCompleted(input: {
+  organizationId: string;
+  itemId: string;
+  studentId: string;
+  score?: number;
+}) {
+  const now = new Date();
+  return prisma.itemProgress.upsert({
+    where: {
+      studentId_itemId: {
+        studentId: input.studentId,
+        itemId: input.itemId,
+      },
+    },
+    create: {
+      organizationId: input.organizationId,
+      studentId: input.studentId,
+      itemId: input.itemId,
+      status: ItemProgressStatus.COMPLETED,
+      score: input.score,
+      startedAt: now,
+      completedAt: now,
+    },
+    update: {
+      status: ItemProgressStatus.COMPLETED,
+      score: input.score,
+      completedAt: now,
+    },
+  });
+}
+
 export async function updateItemProgress(input: {
   organizationId: string;
   itemId: string;
@@ -353,7 +586,7 @@ export async function updateItemProgress(input: {
 
   const now = new Date();
 
-  return prisma.itemProgress.upsert({
+  const progress = await prisma.itemProgress.upsert({
     where: {
       studentId_itemId: {
         studentId: input.studentId,
@@ -376,6 +609,14 @@ export async function updateItemProgress(input: {
       completedAt: input.status === ItemProgressStatus.COMPLETED ? now : null,
     },
   });
+
+  const courseProgress = await recomputeCourseProgress({
+    organizationId: input.organizationId,
+    courseOfferingId: item.courseOfferingId,
+    studentId: input.studentId,
+  });
+
+  return { ...progress, courseProgress };
 }
 
 export async function updateVideoWatch(input: {
@@ -390,7 +631,14 @@ export async function updateVideoWatch(input: {
       id: input.videoId,
       organizationId: input.organizationId,
     },
-    select: { courseOfferingId: true },
+    select: {
+      id: true,
+      courseOfferingId: true,
+      item: { select: { id: true } },
+      courseOffering: {
+        select: { minWatchPct: true },
+      },
+    },
   });
 
   if (!video) {
@@ -412,7 +660,21 @@ export async function updateVideoWatch(input: {
     }
   }
 
-  return prisma.videoWatch.upsert({
+  const existing = await prisma.videoWatch.findUnique({
+    where: {
+      studentId_videoId: {
+        studentId: input.studentId,
+        videoId: input.videoId,
+      },
+    },
+  });
+
+  const clampedPct = Math.min(100, Math.max(0, input.watchedPct));
+  // Never decrease watched % (anti-skip rewind abuse for completion)
+  const watchedPct = Math.max(existing?.watchedPct ?? 0, clampedPct);
+  const lastPositionSec = Math.max(0, Math.floor(input.lastPositionSec));
+
+  const watch = await prisma.videoWatch.upsert({
     where: {
       studentId_videoId: {
         studentId: input.studentId,
@@ -423,12 +685,69 @@ export async function updateVideoWatch(input: {
       organizationId: input.organizationId,
       studentId: input.studentId,
       videoId: input.videoId,
-      lastPositionSec: input.lastPositionSec,
-      watchedPct: input.watchedPct,
+      lastPositionSec,
+      watchedPct,
     },
     update: {
-      lastPositionSec: input.lastPositionSec,
-      watchedPct: input.watchedPct,
+      lastPositionSec,
+      watchedPct,
     },
   });
+
+  const minWatchPct = video.courseOffering?.minWatchPct ?? 90;
+  let itemCompleted = false;
+  let courseProgress: { progressPct: number; completedCount: number; totalCount: number } | null =
+    null;
+
+  if (video.item?.id && watchedPct >= minWatchPct) {
+    await markItemCompleted({
+      organizationId: input.organizationId,
+      itemId: video.item.id,
+      studentId: input.studentId,
+    });
+    itemCompleted = true;
+
+    if (video.courseOfferingId) {
+      courseProgress = await recomputeCourseProgress({
+        organizationId: input.organizationId,
+        courseOfferingId: video.courseOfferingId,
+        studentId: input.studentId,
+      });
+    }
+  } else if (video.item?.id && watchedPct > 0) {
+    // Mark in progress if not already completed
+    const current = await prisma.itemProgress.findUnique({
+      where: {
+        studentId_itemId: {
+          studentId: input.studentId,
+          itemId: video.item.id,
+        },
+      },
+    });
+
+    if (!current || current.status === ItemProgressStatus.NOT_STARTED) {
+      const now = new Date();
+      await prisma.itemProgress.upsert({
+        where: {
+          studentId_itemId: {
+            studentId: input.studentId,
+            itemId: video.item.id,
+          },
+        },
+        create: {
+          organizationId: input.organizationId,
+          studentId: input.studentId,
+          itemId: video.item.id,
+          status: ItemProgressStatus.IN_PROGRESS,
+          startedAt: now,
+        },
+        update: {
+          status: ItemProgressStatus.IN_PROGRESS,
+          startedAt: current?.startedAt ?? now,
+        },
+      });
+    }
+  }
+
+  return { ...watch, itemCompleted, minWatchPct, courseProgress };
 }

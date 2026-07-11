@@ -8,6 +8,7 @@ import {
   createTextItem,
   createVideoItem,
   getCourseContent,
+  getCourseProgress,
   updateItemProgress,
   updateVideoWatch,
 } from "../services/content.service.js";
@@ -94,6 +95,27 @@ router.get(
       });
 
       res.json({ status: "success", data: content });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/course-offerings/:id/progress",
+  authenticate,
+  requireOrganization,
+  validate({ params: courseParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const progress = await getCourseProgress({
+        organizationId: req.organizationId!,
+        courseOfferingId: id,
+        actor: req.user!,
+      });
+
+      res.json({ status: "success", data: progress });
     } catch (error) {
       next(error);
     }

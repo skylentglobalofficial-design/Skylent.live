@@ -122,6 +122,16 @@ export const sidebardata = {
           url: "/lms/my-courses",
           roles: ["teacher"],
         },
+        {
+          title: "Certificate Courses",
+          url: "/lms/certificate-courses",
+          roles: ["student", "teacher", "admin"],
+        },
+        {
+          title: "My Certificates",
+          url: "/lms/my-certificates",
+          roles: ["student"],
+        },
         { title: "Assignments", url: "/lms/assignments" },
         { title: "Exams", url: "/lms/exams" },
         { title: "Marks", url: "/lms/marks" },

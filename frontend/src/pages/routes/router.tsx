@@ -25,6 +25,9 @@ import AcademicSetup from "@/pages/academics/AcademicSetup";
 import CourseOfferings from "@/pages/academics/CourseOfferings";
 import MySubjects from "@/pages/lms/MySubjects";
 import MyCourses from "@/pages/lms/MyCourses";
+import CertificateCourses from "@/pages/lms/CertificateCourses";
+import CourseLearn from "@/pages/lms/CourseLearn";
+import MyCertificates from "@/pages/lms/MyCertificates";
 
 export const router = createBrowserRouter([
   {
@@ -113,6 +116,18 @@ export const router = createBrowserRouter([
           {
             path: "lms/my-courses",
             element: <MyCourses />,
+          },
+          {
+            path: "lms/certificate-courses",
+            element: <CertificateCourses />,
+          },
+          {
+            path: "lms/my-certificates",
+            element: <MyCertificates />,
+          },
+          {
+            path: "lms/courses/:courseId/learn",
+            element: <CourseLearn />,
           },
           {
             path: "lms/exams",

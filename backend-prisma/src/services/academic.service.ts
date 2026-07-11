@@ -1,6 +1,7 @@
 import {
   AcademicYearStatus,
   CourseComponent,
+  CourseMode,
   CourseOfferingStatus,
   ProgramVisibility,
   RegistrationType,
@@ -131,18 +132,33 @@ export async function createCourseOffering(input: {
   component?: CourseComponent;
   credit?: number;
   status?: CourseOfferingStatus;
+  mode?: CourseMode;
+  isCertificateEnabled?: boolean;
+  minWatchPct?: number;
+  certificateTitle?: string;
   facultyId?: string;
   enrollBatchStudents?: boolean;
 }) {
   const {
     facultyId,
     enrollBatchStudents = false,
+    mode = CourseMode.ACADEMIC,
+    isCertificateEnabled,
+    minWatchPct,
+    certificateTitle,
     ...offeringData
   } = input;
+
+  const certificateOn =
+    isCertificateEnabled ?? mode === CourseMode.CERTIFICATE;
 
   const courseOffering = await prisma.courseOffering.create({
     data: {
       ...offeringData,
+      mode,
+      isCertificateEnabled: certificateOn,
+      minWatchPct: minWatchPct ?? 90,
+      certificateTitle,
       status: offeringData.status ?? CourseOfferingStatus.PUBLISHED,
     },
   });
@@ -190,6 +206,7 @@ export function listCourseOfferings(filters: {
   academicYearId?: string;
   facultyId?: string;
   studentId?: string;
+  mode?: CourseMode;
 }) {
   return prisma.courseOffering.findMany({
     where: {
@@ -197,6 +214,7 @@ export function listCourseOfferings(filters: {
       batchId: filters.batchId,
       semesterId: filters.semesterId,
       academicYearId: filters.academicYearId,
+      mode: filters.mode,
       ...(filters.facultyId && {
         teachingAssignments: {
           some: { facultyId: filters.facultyId },
@@ -220,6 +238,18 @@ export function listCourseOfferings(filters: {
           faculty: { select: { id: true, name: true, email: true } },
         },
       },
+      enrollments: filters.studentId
+        ? {
+            where: { studentId: filters.studentId },
+            select: {
+              id: true,
+              progressPct: true,
+              status: true,
+              lastAccessedAt: true,
+            },
+            take: 1,
+          }
+        : false,
       _count: {
         select: { enrollments: true, contentSections: true, assessmentComponents: true },
       },

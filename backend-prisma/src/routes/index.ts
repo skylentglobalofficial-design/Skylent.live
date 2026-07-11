@@ -23,6 +23,7 @@ import cmsRoutes from "./cms.js";
 import placementRoutes from "./placements.js";
 import studentFinanceRoutes from "./student-finance.js";
 import uploadRoutes from "./upload.js";
+import certificateRoutes from "./certificates.js";
 
 const router = Router();
 
@@ -35,6 +36,7 @@ router.use("/api/storage", storageRoutes);
 router.use("/api/upload", uploadRoutes);
 router.use("/api", assessmentRoutes);
 router.use("/api", contentRoutes);
+router.use("/api", certificateRoutes);
 router.use("/api", attendanceRoutes);
 router.use("/api", timetableRoutes);
 router.use("/api", dashboardRoutes);

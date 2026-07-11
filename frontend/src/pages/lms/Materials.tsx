@@ -21,6 +21,8 @@ type CourseOffering = {
   _id?: string;
   id?: string;
   title: string;
+  mode?: string;
+  isCertificateEnabled?: boolean;
   batch?: { name?: string };
 };
 
@@ -241,6 +243,7 @@ export default function Materials() {
                 const id = course._id || course.id || "";
                 return (
                   <SelectItem key={id} value={id}>
+                    {course.mode === "CERTIFICATE" ? "[Cert] " : ""}
                     {course.title}
                     {course.batch?.name ? ` - ${course.batch.name}` : ""}
                   </SelectItem>
