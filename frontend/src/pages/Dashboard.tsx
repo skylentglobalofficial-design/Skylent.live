@@ -15,6 +15,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Calendar, FileText, CheckCircle2, Users } from "lucide-react";
 
 import { DashboardStats } from "@/components/dashboard/dashboard-stats";
+import {
+  StudentHome,
+  type StudentHomeData,
+} from "@/components/dashboard/StudentHome";
 
 type DashboardViewData = {
   totalStudents?: number;
@@ -31,6 +35,7 @@ type DashboardViewData = {
   pendingAssignments?: number;
   nextExamTitle?: string;
   nextExamDate?: string;
+  nextExamId?: string;
   averageProgress?: number;
   registeredCourses?: number;
   linkedChildren?: number;
@@ -49,6 +54,7 @@ type DashboardViewData = {
     title: string;
     time: string;
   }>;
+  studentHome?: StudentHomeData;
 };
 
 export default function Dashboard() {
@@ -100,6 +106,22 @@ export default function Dashboard() {
   const isAdmin = role === "admin";
   const isParent = role === "parent";
 
+  // Dedicated student home — clearer journeys for new users
+  if (role === "student") {
+    return (
+      <StudentHome
+        userName={user?.name}
+        data={statsData.studentHome || {
+          attendanceRate: statsData.attendanceRate,
+          pendingAssignments: statsData.pendingAssignments,
+          nextExamTitle: statsData.nextExamTitle,
+          nextExamDate: statsData.nextExamDate,
+          todaySchedule: statsData.todaySchedule,
+        }}
+      />
+    );
+  }
+
   return (
     <div className="flex-1 space-y-6 p-8 pt-6 bg-slate-50/50 min-h-screen">
       <div className="flex flex-col md:flex-row md:items-center justify-between space-y-4 md:space-y-0 p-6 bg-white rounded-2xl border border-blue-100 shadow-sm">
@@ -118,11 +140,6 @@ export default function Dashboard() {
           )}
           {role === "teacher" && (
             <Button onClick={() => navigate("/lms/exams")}>Create Quiz</Button>
-          )}
-          {role === "student" && (
-            <Button variant="outline" onClick={() => navigate("/lms/assignments")}>
-              Assignments
-            </Button>
           )}
         </div>
       </div>
@@ -360,8 +377,37 @@ function normalizeDashboardStats(role: string | undefined, data: any): Dashboard
     };
   }
 
-  // Student — map real fields only
+  // Student — map real fields only + structured home data
   const nextExam = data.nextExam;
+  const mapEnrollment = (enrollment: any) => ({
+    id: enrollment.courseOffering?.id || enrollment.courseOfferingId || "",
+    title: enrollment.courseOffering?.title || "Course",
+    subjectName: enrollment.courseOffering?.subject?.name,
+    progressPct: enrollment.progressPct ?? 0,
+    mode: enrollment.courseOffering?.mode || "ACADEMIC",
+    lastAccessedAt: enrollment.lastAccessedAt ?? null,
+  });
+
+  const academicCourses = (data.academicCourses || data.registeredCourses || [])
+    .filter(
+      (e: any) =>
+        !e.courseOffering?.mode || e.courseOffering?.mode === "ACADEMIC"
+    )
+    .map(mapEnrollment)
+    .filter((c: { id: string }) => c.id);
+
+  const certificateCourses = (data.certificateCourses || data.registeredCourses || [])
+    .filter((e: any) => e.courseOffering?.mode === "CERTIFICATE")
+    .map(mapEnrollment)
+    .filter((c: { id: string }) => c.id);
+
+  const continueRaw = data.continueCourse;
+  const continueCourse = continueRaw
+    ? mapEnrollment(continueRaw)
+    : certificateCourses.find((c: { progressPct: number }) => c.progressPct < 100) ||
+      academicCourses[0] ||
+      null;
+
   return {
     attendanceRate: data.stats?.attendanceRate ?? null,
     pendingAssignments: data.stats?.pendingAssignments ?? 0,
@@ -371,9 +417,30 @@ function normalizeDashboardStats(role: string | undefined, data: any): Dashboard
     nextExamDate: nextExam?.dueDate
       ? `Due ${formatDate(nextExam.dueDate)}`
       : "No upcoming published exams",
+    nextExamId: nextExam?.id,
     todaySchedule: (data.todayPeriods || []).map((period: any) => ({
       title: period.courseOffering?.title || "Class",
       time: `${period.startTime} – ${period.endTime}`,
     })),
+    studentHome: {
+      attendanceRate: data.stats?.attendanceRate ?? null,
+      pendingAssignments: data.stats?.pendingAssignments ?? 0,
+      nextExamTitle: nextExam?.title || "None scheduled",
+      nextExamDate: nextExam?.dueDate
+        ? `Due ${formatDate(nextExam.dueDate)}`
+        : undefined,
+      nextExamId: nextExam?.id,
+      todaySchedule: (data.todayPeriods || []).map((period: any) => ({
+        title: period.courseOffering?.title || "Class",
+        time: `${period.startTime} – ${period.endTime}`,
+      })),
+      academicCourses,
+      certificateCourses,
+      continueCourse,
+      academicCount: data.stats?.academicCourses ?? academicCourses.length,
+      certificateCount: data.stats?.certificateCourses ?? certificateCourses.length,
+      academicProgress: data.stats?.academicProgress ?? 0,
+      certificateProgress: data.stats?.certificateProgress ?? 0,
+    },
   };
 }

@@ -112,6 +112,7 @@ export const sidebardata = {
       icon: GraduationCap,
       roles: ["teacher", "student", "admin"], // Parents usually don't need deep LMS access
       items: [
+        // Student: class work first, then certificates, then tasks
         {
           title: "My Subjects",
           url: "/lms/my-subjects",
@@ -132,11 +133,31 @@ export const sidebardata = {
           url: "/lms/my-certificates",
           roles: ["student"],
         },
-        { title: "Assignments", url: "/lms/assignments" },
-        { title: "Exams", url: "/lms/exams" },
-        { title: "Marks", url: "/lms/marks" },
-        { title: "Feedback", url: "/lms/feedback" },
-        { title: "Study Materials", url: "/lms/materials" },
+        {
+          title: "Assignments",
+          url: "/lms/assignments",
+          roles: ["student", "teacher", "admin"],
+        },
+        {
+          title: "Exams",
+          url: "/lms/exams",
+          roles: ["student", "teacher", "admin"],
+        },
+        {
+          title: "Marks",
+          url: "/lms/marks",
+          roles: ["student", "teacher", "admin"],
+        },
+        {
+          title: "Feedback",
+          url: "/lms/feedback",
+          roles: ["student", "teacher", "admin"],
+        },
+        {
+          title: "Study Materials",
+          url: "/lms/materials",
+          roles: ["student", "teacher", "admin"],
+        },
       ],
     },
     {

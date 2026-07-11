@@ -129,14 +129,17 @@ export async function getStudentDashboard(input: {
             title: true,
             component: true,
             credit: true,
+            mode: true,
+            isCertificateEnabled: true,
             subject: { select: { code: true, name: true } },
             teachingAssignments: {
               include: { faculty: { select: { id: true, name: true } } },
             },
+            _count: { select: { contentSections: true } },
           },
         },
       },
-      orderBy: { updatedAt: "desc" },
+      orderBy: [{ lastAccessedAt: "desc" }, { updatedAt: "desc" }],
     }),
     prisma.timetablePeriod.findMany({
       where: {
@@ -185,16 +188,44 @@ export async function getStudentDashboard(input: {
         ) / 100
       : 0;
 
+  const academicEnrollments = enrollments.filter(
+    (e) => e.courseOffering.mode === "ACADEMIC"
+  );
+  const certificateEnrollments = enrollments.filter(
+    (e) => e.courseOffering.mode === "CERTIFICATE"
+  );
+
+  const avgFor = (list: typeof enrollments) =>
+    list.length === 0
+      ? 0
+      : Math.round(
+          (list.reduce((t, e) => t + e.progressPct, 0) / list.length) * 100
+        ) / 100;
+
+  const continueCourse =
+    enrollments.find((e) => (e.lastAccessedAt || e.progressPct > 0) && e.progressPct < 100) ||
+    certificateEnrollments.find((e) => e.progressPct < 100) ||
+    academicEnrollments[0] ||
+    enrollments[0] ||
+    null;
+
   return {
     user,
     stats: {
       registeredCourses: enrollments.length,
+      academicCourses: academicEnrollments.length,
+      certificateCourses: certificateEnrollments.length,
       averageProgress,
+      academicProgress: avgFor(academicEnrollments),
+      certificateProgress: avgFor(certificateEnrollments),
       pendingAssignments,
       attendanceRate,
       todayClasses: todayPeriods.length,
     },
     registeredCourses: enrollments,
+    academicCourses: academicEnrollments,
+    certificateCourses: certificateEnrollments,
+    continueCourse,
     todayPeriods,
     recentResults,
     nextExam,
