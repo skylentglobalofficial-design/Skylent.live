@@ -4,11 +4,9 @@ import {
   ArrowRight,
   Award,
   BookOpen,
-  Calendar,
   CheckCircle2,
   ClipboardList,
   FileText,
-  GraduationCap,
   PlayCircle,
   Sparkles,
   X,
@@ -22,7 +20,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 const ONBOARDING_KEY = "edunexus_student_onboarding_dismissed";
@@ -173,7 +170,7 @@ export function StudentHome({ userName, data }: Props) {
       <section className="grid gap-4 md:grid-cols-2">
         <JourneyCard
           icon={BookOpen}
-          badge="Class"
+          badge="Class course"
           title="My class subjects"
           description="Semester work for your batch — materials, assignments, and exams."
           countLabel={
@@ -185,7 +182,6 @@ export function StudentHome({ userName, data }: Props) {
           emptyHint="Ask your admin to enroll you in course offerings."
           cta="Go to My Subjects"
           onCta={() => navigate("/lms/my-subjects")}
-          accent="blue"
           courses={(data.academicCourses || []).slice(0, 3)}
         />
         <JourneyCard
@@ -202,7 +198,6 @@ export function StudentHome({ userName, data }: Props) {
           emptyHint="When your college publishes a certificate course, it will show up here."
           cta="Browse certificate courses"
           onCta={() => navigate("/lms/certificate-courses")}
-          accent="teal"
           courses={(data.certificateCourses || []).slice(0, 3)}
           onCourseClick={(id) => navigate(`/lms/courses/${id}/learn`)}
         />
@@ -310,99 +305,6 @@ export function StudentHome({ userName, data }: Props) {
           </CardContent>
         </Card>
       </section>
-
-      {/* Grouped shortcuts */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
-          Shortcuts
-        </h2>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <ShortcutGroup
-            label="Learn"
-            items={[
-              {
-                label: "My Subjects",
-                hint: "Class / semester",
-                icon: BookOpen,
-                path: "/lms/my-subjects",
-              },
-              {
-                label: "Certificate Courses",
-                hint: "Self-paced + cert",
-                icon: Award,
-                path: "/lms/certificate-courses",
-              },
-              {
-                label: "Study Materials",
-                hint: "All course files",
-                icon: FileText,
-                path: "/lms/materials",
-              },
-            ]}
-            onNavigate={navigate}
-          />
-          <ShortcutGroup
-            label="Do work"
-            items={[
-              {
-                label: "Assignments",
-                hint: "Submit work",
-                icon: ClipboardList,
-                path: "/lms/assignments",
-              },
-              {
-                label: "Exams",
-                hint: "Quizzes & tests",
-                icon: FileText,
-                path: "/lms/exams",
-              },
-              {
-                label: "Marks",
-                hint: "Your scores",
-                icon: GraduationCap,
-                path: "/lms/marks",
-              },
-            ]}
-            onNavigate={navigate}
-          />
-          <ShortcutGroup
-            label="Earn"
-            items={[
-              {
-                label: "My Certificates",
-                hint: "Downloads",
-                icon: Award,
-                path: "/lms/my-certificates",
-              },
-            ]}
-            onNavigate={navigate}
-          />
-          <ShortcutGroup
-            label="College"
-            items={[
-              {
-                label: "Timetable",
-                hint: "Weekly schedule",
-                icon: Calendar,
-                path: "/timetable",
-              },
-              {
-                label: "Attendance",
-                hint: "Presence record",
-                icon: CheckCircle2,
-                path: "/attendance",
-              },
-              {
-                label: "Placements",
-                hint: "Career",
-                icon: Sparkles,
-                path: "/placements",
-              },
-            ]}
-            onNavigate={navigate}
-          />
-        </div>
-      </section>
     </div>
   );
 }
@@ -417,7 +319,6 @@ function JourneyCard({
   emptyHint,
   cta,
   onCta,
-  accent,
   courses,
   onCourseClick,
 }: {
@@ -430,47 +331,37 @@ function JourneyCard({
   emptyHint: string;
   cta: string;
   onCta: () => void;
-  accent: "blue" | "teal";
   courses: CourseCard[];
   onCourseClick?: (id: string) => void;
 }) {
-  const ring =
-    accent === "teal"
-      ? "border-teal-200/80 dark:border-teal-900"
-      : "border-blue-200/80 dark:border-blue-900";
-  const badgeClass =
-    accent === "teal"
-      ? "bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-200"
-      : "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200";
-
   return (
-    <Card className={cn("flex flex-col shadow-sm", ring)}>
-      <CardHeader className="space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted">
-            <Icon className="h-5 w-5 text-primary" />
+    <Card className="flex flex-col border border-border/80 shadow-sm">
+      <CardHeader className="space-y-4 pb-3">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-muted/50">
+            <Icon className="h-5 w-5 text-foreground/70" />
           </div>
-          <Badge variant="secondary" className={badgeClass}>
-            {badge}
-          </Badge>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+              {badge}
+            </p>
+            <CardTitle className="text-lg leading-tight mt-0.5">{title}</CardTitle>
+          </div>
         </div>
-        <div>
-          <CardTitle className="text-xl">{title}</CardTitle>
-          <CardDescription className="mt-1.5 text-sm leading-relaxed">
-            {description}
-          </CardDescription>
-        </div>
+        <CardDescription className="text-sm leading-relaxed">
+          {description}
+        </CardDescription>
       </CardHeader>
-      <CardContent className="mt-auto space-y-4">
+      <CardContent className="mt-auto space-y-4 pt-0">
         <div>
-          <p className="text-sm font-medium">{countLabel}</p>
+          <p className="text-sm font-medium text-foreground/90">{countLabel}</p>
           {typeof progress === "number" && courses.length > 0 && (
-            <div className="mt-2 space-y-1">
+            <div className="mt-2 space-y-1.5">
               <div className="flex justify-between text-xs text-muted-foreground">
                 <span>Average progress</span>
-                <span>{Math.round(progress)}%</span>
+                <span className="tabular-nums">{Math.round(progress)}%</span>
               </div>
-              <Progress value={Math.min(100, progress)} />
+              <Progress value={Math.min(100, progress)} className="h-1.5" />
             </div>
           )}
           {courses.length === 0 && (
@@ -484,7 +375,7 @@ function JourneyCard({
               <li key={c.id}>
                 <button
                   type="button"
-                  className="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-sm hover:bg-muted/60 transition-colors"
+                  className="flex w-full items-center justify-between rounded-md border border-border/70 bg-background px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50"
                   onClick={() =>
                     onCourseClick ? onCourseClick(c.id) : onCta()
                   }
@@ -492,7 +383,7 @@ function JourneyCard({
                   <span className="truncate font-medium pr-2">
                     {c.subjectName || c.title}
                   </span>
-                  <span className="text-xs text-muted-foreground shrink-0">
+                  <span className="text-xs tabular-nums text-muted-foreground shrink-0">
                     {Math.round(c.progressPct)}%
                   </span>
                 </button>
@@ -546,43 +437,4 @@ function UpNextRow({
   );
 }
 
-function ShortcutGroup({
-  label,
-  items,
-  onNavigate,
-}: {
-  label: string;
-  items: Array<{
-    label: string;
-    hint: string;
-    icon: typeof BookOpen;
-    path: string;
-  }>;
-  onNavigate: (path: string) => void;
-}) {
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          {label}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-1.5">
-        {items.map((item) => (
-          <button
-            key={item.path}
-            type="button"
-            onClick={() => onNavigate(item.path)}
-            className="flex items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted/70 transition-colors"
-          >
-            <item.icon className="h-4 w-4 text-primary shrink-0" />
-            <span className="min-w-0">
-              <span className="block text-sm font-medium">{item.label}</span>
-              <span className="block text-xs text-muted-foreground">{item.hint}</span>
-            </span>
-          </button>
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
+
