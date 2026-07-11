@@ -235,7 +235,7 @@ export default function Dashboard() {
           </div>
         )}
 
-        {(role === "student" || role === "teacher") &&
+        {role === "teacher" &&
           (statsData.todaySchedule || []).length > 0 && (
             <div className="col-span-4 space-y-4">
               <Card>
