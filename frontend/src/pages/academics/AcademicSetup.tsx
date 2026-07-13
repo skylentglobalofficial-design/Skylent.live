@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -134,22 +135,45 @@ export default function AcademicSetup() {
         </p>
       </div>
 
-      <div className="grid gap-2 rounded-xl border border-blue-100 bg-blue-50/50 p-4 text-sm text-slate-700 md:grid-cols-4">
+      <div className="grid gap-3 rounded-xl border border-blue-100 bg-blue-50/50 p-4 text-sm text-slate-700 dark:text-slate-200 dark:bg-blue-950/30 dark:border-blue-900 md:grid-cols-2 xl:grid-cols-3">
         <div>
-          <p className="font-semibold text-slate-900">1. Academic Year</p>
+          <p className="font-semibold text-slate-900 dark:text-white">1. Academic Year</p>
           <p className="text-muted-foreground">Settings → Academic Years</p>
         </div>
         <div>
-          <p className="font-semibold text-slate-900">2. Program / Branch</p>
-          <p className="text-muted-foreground">CSE, ECE, MBA…</p>
+          <p className="font-semibold text-slate-900 dark:text-white">2. Program / Branch</p>
+          <p className="text-muted-foreground">CSE, CS, AIML… (this page)</p>
         </div>
         <div>
-          <p className="font-semibold text-slate-900">3. Semester</p>
-          <p className="text-muted-foreground">Sem 1, Sem 2… under a year</p>
+          <p className="font-semibold text-slate-900 dark:text-white">3. Semester</p>
+          <p className="text-muted-foreground">Sem I–VIII under a year (this page)</p>
         </div>
         <div>
-          <p className="font-semibold text-slate-900">4. Classes + Courses</p>
-          <p className="text-muted-foreground">Batches, then Course Offerings</p>
+          <p className="font-semibold text-slate-900 dark:text-white">4. Subjects</p>
+          <p className="text-muted-foreground">
+            Global catalog —{" "}
+            <Link className="text-primary underline" to="/subjects">
+              Subjects
+            </Link>
+          </p>
+        </div>
+        <div>
+          <p className="font-semibold text-slate-900 dark:text-white">5. Classes + students</p>
+          <p className="text-muted-foreground">
+            <Link className="text-primary underline" to="/classes">
+              Classes
+            </Link>{" "}
+            → open roster → add students
+          </p>
+        </div>
+        <div>
+          <p className="font-semibold text-slate-900 dark:text-white">6. Course offerings</p>
+          <p className="text-muted-foreground">
+            <Link className="text-primary underline" to="/course-offerings">
+              Subject × selected classes
+            </Link>{" "}
+            → auto-enroll
+          </p>
         </div>
       </div>
 

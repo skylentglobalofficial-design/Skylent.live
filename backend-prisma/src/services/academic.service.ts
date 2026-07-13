@@ -1,4 +1,5 @@
 import {
+  AccountStatus,
   AcademicYearStatus,
   CourseComponent,
   CourseMode,
@@ -120,6 +121,22 @@ export function listSubjects(organizationId: string) {
   });
 }
 
+const courseOfferingInclude = {
+  subject: { select: { id: true, name: true, code: true, type: true } },
+  program: { select: { id: true, name: true, code: true } },
+  batch: { select: { id: true, name: true } },
+  semester: { select: { id: true, name: true } },
+  academicYear: { select: { id: true, name: true } },
+  teachingAssignments: {
+    include: {
+      faculty: { select: { id: true, name: true, email: true } },
+    },
+  },
+  _count: {
+    select: { enrollments: true, contentSections: true, assessmentComponents: true },
+  },
+} as const;
+
 export async function createCourseOffering(input: {
   organizationId: string;
   subjectId: string;
@@ -181,22 +198,273 @@ export async function createCourseOffering(input: {
 
   return prisma.courseOffering.findFirst({
     where: { id: courseOffering.id, organizationId: input.organizationId },
+    include: courseOfferingInclude,
+  });
+}
+
+/** Create one offering per batch (same subject/term). */
+export async function createCourseOfferingsBulk(input: {
+  organizationId: string;
+  subjectId: string;
+  programId: string;
+  batchIds: string[];
+  semesterId: string;
+  academicYearId: string;
+  /** Optional base title; defaults to subject name. Per-batch title = "{base} — {batchName}" when multiple. */
+  title?: string;
+  shortName?: string;
+  component?: CourseComponent;
+  credit?: number;
+  status?: CourseOfferingStatus;
+  mode?: CourseMode;
+  isCertificateEnabled?: boolean;
+  minWatchPct?: number;
+  certificateTitle?: string;
+  facultyId?: string;
+  enrollBatchStudents?: boolean;
+}) {
+  const uniqueBatchIds = [...new Set(input.batchIds)];
+  if (uniqueBatchIds.length === 0) {
+    throw ApiError.badRequest("At least one batch is required");
+  }
+
+  const batches = await prisma.batch.findMany({
+    where: {
+      id: { in: uniqueBatchIds },
+      organizationId: input.organizationId,
+    },
+    select: { id: true, name: true },
+  });
+
+  if (batches.length !== uniqueBatchIds.length) {
+    throw ApiError.badRequest("One or more classes/batches were not found");
+  }
+
+  const subject = await prisma.subject.findFirst({
+    where: { id: input.subjectId, organizationId: input.organizationId },
+    select: { id: true, name: true, code: true },
+  });
+  if (!subject) {
+    throw ApiError.badRequest("Subject not found");
+  }
+
+  const baseTitle = input.title?.trim() || subject.name;
+  const created = [];
+
+  for (const batch of batches) {
+    const title =
+      uniqueBatchIds.length === 1 ? baseTitle : `${baseTitle} — ${batch.name}`;
+
+    const offering = await createCourseOffering({
+      organizationId: input.organizationId,
+      subjectId: input.subjectId,
+      programId: input.programId,
+      batchId: batch.id,
+      semesterId: input.semesterId,
+      academicYearId: input.academicYearId,
+      title,
+      shortName: input.shortName,
+      component: input.component,
+      credit: input.credit,
+      status: input.status,
+      mode: input.mode,
+      isCertificateEnabled: input.isCertificateEnabled,
+      minWatchPct: input.minWatchPct,
+      certificateTitle: input.certificateTitle,
+      facultyId: input.facultyId,
+      enrollBatchStudents: input.enrollBatchStudents,
+    });
+    if (offering) created.push(offering);
+  }
+
+  return { count: created.length, offerings: created };
+}
+
+export async function getBatch(input: { organizationId: string; batchId: string }) {
+  const batch = await prisma.batch.findFirst({
+    where: { id: input.batchId, organizationId: input.organizationId },
     include: {
-      subject: { select: { id: true, name: true, code: true, type: true } },
       program: { select: { id: true, name: true, code: true } },
-      batch: { select: { id: true, name: true } },
-      semester: { select: { id: true, name: true } },
       academicYear: { select: { id: true, name: true } },
-      teachingAssignments: {
-        include: {
-          faculty: { select: { id: true, name: true, email: true } },
-        },
-      },
-      _count: {
-        select: { enrollments: true, contentSections: true, assessmentComponents: true },
-      },
+      currentSemester: { select: { id: true, name: true } },
+      classTeacher: { select: { id: true, name: true, email: true } },
+      _count: { select: { students: true, batchSubjects: true, courseOfferings: true } },
     },
   });
+  if (!batch) {
+    throw ApiError.notFound("Class not found");
+  }
+  return batch;
+}
+
+export async function listBatchStudents(input: {
+  organizationId: string;
+  batchId: string;
+}) {
+  await getBatch({ organizationId: input.organizationId, batchId: input.batchId });
+
+  return prisma.user.findMany({
+    where: {
+      organizationId: input.organizationId,
+      role: UserRole.STUDENT,
+      batchId: input.batchId,
+      status: AccountStatus.ACTIVE,
+    },
+    orderBy: { name: "asc" },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      enrollmentNo: true,
+      phone: true,
+      batchId: true,
+      status: true,
+      createdAt: true,
+    },
+  });
+}
+
+export async function assignStudentsToBatch(input: {
+  organizationId: string;
+  batchId: string;
+  userIds: string[];
+}) {
+  const batch = await getBatch({
+    organizationId: input.organizationId,
+    batchId: input.batchId,
+  });
+
+  const uniqueIds = [...new Set(input.userIds)];
+  if (uniqueIds.length === 0) {
+    throw ApiError.badRequest("At least one student is required");
+  }
+
+  const students = await prisma.user.findMany({
+    where: {
+      id: { in: uniqueIds },
+      organizationId: input.organizationId,
+      role: UserRole.STUDENT,
+    },
+    select: { id: true },
+  });
+
+  if (students.length !== uniqueIds.length) {
+    throw ApiError.badRequest("One or more users are not students in this organization");
+  }
+
+  const currentCount = await prisma.user.count({
+    where: {
+      organizationId: input.organizationId,
+      role: UserRole.STUDENT,
+      batchId: input.batchId,
+    },
+  });
+
+  const alreadyInBatch = await prisma.user.count({
+    where: {
+      id: { in: uniqueIds },
+      batchId: input.batchId,
+    },
+  });
+  const newAssignments = uniqueIds.length - alreadyInBatch;
+  const capacityWarning =
+    batch.capacity > 0 && currentCount + newAssignments > batch.capacity
+      ? `Class capacity is ${batch.capacity}; roster will be ${currentCount + newAssignments}`
+      : null;
+
+  await prisma.user.updateMany({
+    where: {
+      id: { in: uniqueIds },
+      organizationId: input.organizationId,
+      role: UserRole.STUDENT,
+    },
+    data: { batchId: input.batchId },
+  });
+
+  const roster = await listBatchStudents({
+    organizationId: input.organizationId,
+    batchId: input.batchId,
+  });
+
+  return {
+    assigned: uniqueIds.length,
+    capacityWarning,
+    students: roster,
+  };
+}
+
+export async function removeStudentFromBatch(input: {
+  organizationId: string;
+  batchId: string;
+  userId: string;
+}) {
+  await getBatch({ organizationId: input.organizationId, batchId: input.batchId });
+
+  const student = await prisma.user.findFirst({
+    where: {
+      id: input.userId,
+      organizationId: input.organizationId,
+      role: UserRole.STUDENT,
+      batchId: input.batchId,
+    },
+  });
+
+  if (!student) {
+    throw ApiError.notFound("Student not found in this class");
+  }
+
+  await prisma.user.update({
+    where: { id: input.userId },
+    data: { batchId: null },
+  });
+
+  return { id: input.userId, batchId: null };
+}
+
+export async function createStudentInBatch(input: {
+  organizationId: string;
+  batchId: string;
+  name: string;
+  email: string;
+  password: string;
+  enrollmentNo?: string;
+  phone?: string;
+}) {
+  await getBatch({ organizationId: input.organizationId, batchId: input.batchId });
+
+  const existing = await prisma.user.findUnique({ where: { email: input.email } });
+  if (existing) {
+    throw ApiError.conflict("A user with this email already exists", { field: "email" });
+  }
+
+  const bcrypt = await import("bcryptjs");
+  const password = await bcrypt.hash(input.password, 10);
+
+  const user = await prisma.user.create({
+    data: {
+      name: input.name,
+      email: input.email,
+      password,
+      role: UserRole.STUDENT,
+      organizationId: input.organizationId,
+      batchId: input.batchId,
+      enrollmentNo: input.enrollmentNo,
+      phone: input.phone,
+      status: AccountStatus.ACTIVE,
+    },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      enrollmentNo: true,
+      phone: true,
+      batchId: true,
+      status: true,
+      createdAt: true,
+    },
+  });
+
+  return user;
 }
 
 export function listCourseOfferings(filters: {

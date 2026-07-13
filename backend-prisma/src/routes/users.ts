@@ -73,6 +73,12 @@ const bulkUserSchema = z.object({
 const listUsersQuerySchema = z.object({
   role: z.nativeEnum(UserRole).optional(),
   status: z.nativeEnum(AccountStatus).optional(),
+  batchId: z.string().uuid().optional(),
+  unassigned: z
+    .union([z.literal("true"), z.literal("false"), z.boolean()])
+    .optional()
+    .transform((v) => v === true || v === "true"),
+  search: z.string().optional(),
   page: z.coerce.number().int().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
@@ -84,15 +90,19 @@ router.get(
   validate({ query: listUsersQuerySchema }),
   async (req, res, next) => {
     try {
-      const users = await listUsers({
+      const result = await listUsers({
         organizationId: req.organizationId,
         role: req.query.role as UserRole | undefined,
         status: req.query.status as AccountStatus | undefined,
+        batchId: req.query.batchId as string | undefined,
+        unassigned: req.query.unassigned as boolean | undefined,
+        search: req.query.search as string | undefined,
         page: req.query.page as number | undefined,
         limit: req.query.limit as number | undefined,
       });
 
-      res.json({ status: "success", data: users });
+      // Keep array shape for older clients; FE normalizer also handles { users, pagination }
+      res.json({ status: "success", data: result });
     } catch (error) {
       next(error);
     }

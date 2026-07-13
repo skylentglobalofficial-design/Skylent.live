@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  MultiSelect,
+  MultiSelectContent,
+  MultiSelectGroup,
+  MultiSelectItem,
+  MultiSelectTrigger,
+  MultiSelectValue,
+} from "@/components/ui/multi-select";
 
 type IdName = { id?: string; _id?: string; name: string; code?: string };
 type Offering = {
@@ -62,7 +71,7 @@ export default function CourseOfferings() {
   const [title, setTitle] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [programId, setProgramId] = useState("");
-  const [batchId, setBatchId] = useState("");
+  const [batchIds, setBatchIds] = useState<string[]>([]);
   const [semesterId, setSemesterId] = useState("");
   const [yearId, setYearId] = useState("");
   const [facultyId, setFacultyId] = useState("");
@@ -75,14 +84,28 @@ export default function CourseOfferings() {
   const filteredSemesters = useMemo(() => {
     if (!yearId) return semesters;
     return semesters.filter(
-      (semester) => (semester.academicYearId || semester.academicYear?._id || semester.academicYear?.id) === yearId
+      (semester) =>
+        (semester.academicYearId ||
+          semester.academicYear?._id ||
+          semester.academicYear?.id) === yearId
     );
   }, [semesters, yearId]);
 
-  const selectedBatch = useMemo(
-    () => batches.find((batch) => getId(batch) === batchId),
-    [batches, batchId]
-  );
+  const filteredBatches = useMemo(() => {
+    let list = batches;
+    if (programId) {
+      list = list.filter(
+        (b) => getId(b.program) === programId || b.programId === programId
+      );
+    }
+    if (yearId) {
+      list = list.filter(
+        (b) =>
+          getId(b.academicYear) === yearId || b.academicYearId === yearId
+      );
+    }
+    return list;
+  }, [batches, programId, yearId]);
 
   const load = async () => {
     try {
@@ -125,58 +148,58 @@ export default function CourseOfferings() {
   }, []);
 
   useEffect(() => {
-    if (!selectedBatch) return;
-    if (selectedBatch.program?._id || selectedBatch.program?.id) {
-      setProgramId(getId(selectedBatch.program));
-    }
-    if (selectedBatch.academicYear?._id || selectedBatch.academicYear?.id) {
-      setYearId(getId(selectedBatch.academicYear));
-    }
-    if (selectedBatch.currentSemester?._id || selectedBatch.currentSemester?.id) {
-      setSemesterId(getId(selectedBatch.currentSemester));
-    }
-  }, [selectedBatch]);
-
-  useEffect(() => {
     if (!subjectId || title.trim()) return;
     const subject = subjects.find((item) => getId(item) === subjectId);
-    if (subject) {
-      const batchName = selectedBatch?.name ? ` — ${selectedBatch.name}` : "";
-      setTitle(`${subject.name}${batchName}`);
-    }
-  }, [subjectId, subjects, selectedBatch, title]);
+    if (subject) setTitle(subject.name);
+  }, [subjectId, subjects, title]);
+
+  // Drop selected batches that no longer match filters
+  useEffect(() => {
+    const allowed = new Set(filteredBatches.map((b) => getId(b)));
+    setBatchIds((prev) => prev.filter((id) => allowed.has(id)));
+  }, [filteredBatches]);
 
   const createOffering = async () => {
-    if (!title || !subjectId || !programId || !batchId || !semesterId || !yearId) {
-      toast.error("Fill all required course offering fields");
-      return;
+    if (!subjectId || !programId || batchIds.length === 0 || !semesterId || !yearId) {
+      toast.error(
+        mode === "CERTIFICATE"
+          ? "Select subject, program, year, semester, and at least one class (optional enroll later)"
+          : "Select subject, program, year, semester, and one or more classes"
+      );
+      if (batchIds.length === 0) return;
+      if (!subjectId || !programId || !semesterId || !yearId) return;
     }
 
     try {
       setSaving(true);
-      await api.post("/course-offerings", {
-        title,
+      const payload = {
+        title: title.trim() || undefined,
         subjectId,
         programId,
-        batchId,
+        batchIds,
         semesterId,
         academicYearId: yearId,
         facultyId: facultyId || undefined,
         enrollBatchStudents,
         status: "PUBLISHED",
         mode,
-        isCertificateEnabled:
-          mode === "CERTIFICATE" ? true : isCertificateEnabled,
+        isCertificateEnabled: mode === "CERTIFICATE" ? true : isCertificateEnabled,
         minWatchPct: Number(minWatchPct) || 90,
         certificateTitle: certificateTitle.trim() || undefined,
-      });
+      };
+
+      const { data } = await api.post("/course-offerings/bulk", payload);
+      const count = data?.count ?? batchIds.length;
       toast.success(
-        mode === "CERTIFICATE"
-          ? "Certificate course created"
-          : "Course offering created"
+        count === 1
+          ? mode === "CERTIFICATE"
+            ? "Certificate course created"
+            : "Course offering created"
+          : `Created ${count} offerings (one per selected class)`
       );
       setTitle("");
       setSubjectId("");
+      setBatchIds([]);
       setFacultyId("");
       setCertificateTitle("");
       setMode("ACADEMIC");
@@ -191,30 +214,70 @@ export default function CourseOfferings() {
 
   const enrollFromBatch = async (offeringId: string) => {
     try {
-      const { data } = await api.post(`/course-offerings/${offeringId}/enrollments/from-batch`);
-      toast.success(`Enrolled ${Array.isArray(data) ? data.length : 0} students from batch`);
+      const { data } = await api.post(
+        `/course-offerings/${offeringId}/enrollments/from-batch`
+      );
+      toast.success(
+        `Synced ${Array.isArray(data) ? data.length : 0} students from class`
+      );
       load();
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to enroll batch students");
     }
   };
 
+  const batchOptions = filteredBatches.map((batch) => ({
+    value: getId(batch),
+    label: `${batch.name}${
+      batch.studentCount != null || batch._count?.students != null
+        ? ` (${batch.studentCount ?? batch._count?.students})`
+        : ""
+    }`,
+  }));
+
   return (
     <div className="space-y-6 p-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Course Offerings</h1>
         <p className="text-muted-foreground">
-          One content engine for both class courses and certificate courses. Choose the mode when
-          creating — students see them in separate LMS sections.
+          Subjects are global. An offering is that subject taught to one or more classes this term.
+          Pick multiple classes (e.g. CSE + CS) and skip others (e.g. AIML).
         </p>
       </div>
+
+      <Card className="border-blue-100 bg-blue-50/40 dark:bg-blue-950/20 dark:border-blue-900">
+        <CardContent className="pt-4 text-sm text-muted-foreground space-y-1">
+          <p className="font-medium text-foreground">Recommended order</p>
+          <ol className="list-decimal list-inside space-y-0.5">
+            <li>
+              <Link className="text-primary underline" to="/academics/setup">
+                Academic setup
+              </Link>{" "}
+              (year, program, semester)
+            </li>
+            <li>
+              <Link className="text-primary underline" to="/subjects">
+                Subjects
+              </Link>{" "}
+              catalog
+            </li>
+            <li>
+              <Link className="text-primary underline" to="/classes">
+                Classes
+              </Link>{" "}
+              + student roster
+            </li>
+            <li>Create offerings here (auto-enroll class students)</li>
+          </ol>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
           <CardTitle>Create course offering</CardTitle>
           <CardDescription>
-            Academic = class LMS (assignments, exams, attendance). Certificate = self-paced
-            playlist with progress % and downloadable certificate at 100%.
+            Academic = class LMS. Certificate = self-paced track. One subject can be assigned to
+            many classes in a single action.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -238,25 +301,6 @@ export default function CourseOfferings() {
           </div>
 
           <div className="space-y-2">
-            <Label>Class / Batch *</Label>
-            <Select value={batchId} onValueChange={setBatchId}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select class" />
-              </SelectTrigger>
-              <SelectContent>
-                {batches.map((batch) => (
-                  <SelectItem key={getId(batch)} value={getId(batch)}>
-                    {batch.name}
-                    {batch.studentCount != null || batch._count?.students != null
-                      ? ` (${batch.studentCount ?? batch._count?.students} students)`
-                      : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
             <Label>Subject *</Label>
             <Select value={subjectId} onValueChange={setSubjectId}>
               <SelectTrigger>
@@ -274,24 +318,13 @@ export default function CourseOfferings() {
           </div>
 
           <div className="space-y-2">
-            <Label>Teacher</Label>
-            <Select value={facultyId} onValueChange={setFacultyId}>
-              <SelectTrigger>
-                <SelectValue placeholder="Assign teacher" />
-              </SelectTrigger>
-              <SelectContent>
-                {teachers.map((teacher) => (
-                  <SelectItem key={getId(teacher)} value={getId(teacher)}>
-                    {teacher.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
             <Label>Program / Branch *</Label>
-            <Select value={programId} onValueChange={setProgramId}>
+            <Select
+              value={programId}
+              onValueChange={(v) => {
+                setProgramId(v);
+              }}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Select program" />
               </SelectTrigger>
@@ -338,15 +371,68 @@ export default function CourseOfferings() {
             </Select>
           </div>
 
+          <div className="space-y-2">
+            <Label>Teacher</Label>
+            <Select value={facultyId} onValueChange={setFacultyId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Assign teacher" />
+              </SelectTrigger>
+              <SelectContent>
+                {teachers.map((teacher) => (
+                  <SelectItem key={getId(teacher)} value={getId(teacher)}>
+                    {teacher.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2 md:col-span-2 xl:col-span-3">
+            <Label>Classes / batches * (multi-select)</Label>
+            <MultiSelect values={batchIds} onValuesChange={setBatchIds}>
+              <MultiSelectTrigger className="w-full">
+                <MultiSelectValue
+                  placeholder={
+                    programId
+                      ? "Select one or more classes for this program"
+                      : "Select program first (optional filter), then classes"
+                  }
+                />
+              </MultiSelectTrigger>
+              <MultiSelectContent>
+                <MultiSelectGroup>
+                  {batchOptions.length === 0 ? (
+                    <div className="px-2 py-3 text-sm text-muted-foreground">
+                      No classes match.{" "}
+                      <Link to="/classes" className="text-primary underline">
+                        Create a class
+                      </Link>
+                    </div>
+                  ) : (
+                    batchOptions.map((opt) => (
+                      <MultiSelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </MultiSelectItem>
+                    ))
+                  )}
+                </MultiSelectGroup>
+              </MultiSelectContent>
+            </MultiSelect>
+            <p className="text-xs text-muted-foreground">
+              Same subject can go to CSE and CS, but not AIML — only select the classes you want.
+              We create one offering per class under the hood.
+            </p>
+          </div>
+
           <div className="space-y-2 md:col-span-2 xl:col-span-2">
-            <Label>Offering title *</Label>
+            <Label>Base title (optional)</Label>
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={
                 mode === "CERTIFICATE"
-                  ? "Python Basics — Certificate Track"
-                  : "DBMS — CSE 2024 Section A"
+                  ? "Python Basics"
+                  : "Defaults to subject name; batch name appended when multi"
               }
             />
           </div>
@@ -394,7 +480,7 @@ export default function CourseOfferings() {
               onCheckedChange={(checked) => setEnrollBatchStudents(Boolean(checked))}
             />
             <Label htmlFor="enroll-batch" className="font-normal">
-              Auto-enroll all students in this batch
+              Auto-enroll all students in each selected class
             </Label>
           </div>
 
@@ -402,9 +488,11 @@ export default function CourseOfferings() {
             <Button onClick={createOffering} disabled={saving}>
               {saving
                 ? "Creating…"
-                : mode === "CERTIFICATE"
-                  ? "Create certificate course"
-                  : "Create course offering"}
+                : batchIds.length > 1
+                  ? `Create ${batchIds.length} offerings`
+                  : mode === "CERTIFICATE"
+                    ? "Create certificate course"
+                    : "Create course offering"}
             </Button>
           </div>
         </CardContent>
@@ -414,7 +502,7 @@ export default function CourseOfferings() {
         <CardHeader>
           <CardTitle>Active offerings</CardTitle>
           <CardDescription>
-            Teachers and enrollment counts for each subject-class mapping.
+            One row per class instance. Use “Sync class enroll” if students were added after create.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -438,16 +526,17 @@ export default function CourseOfferings() {
               ) : offerings.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={7} className="text-muted-foreground">
-                    No course offerings yet. Create one above to unlock LMS modules.
+                    No offerings yet. Create subjects and classes first, add students to classes,
+                    then create offerings above.
                   </TableCell>
                 </TableRow>
               ) : (
                 offerings.map((offering) => {
-                  const id = getId(offering);
+                  const oid = getId(offering);
                   const teacher =
                     offering.teachingAssignments?.[0]?.faculty?.name || "Unassigned";
                   return (
-                    <TableRow key={id}>
+                    <TableRow key={oid}>
                       <TableCell>
                         <div className="font-medium">{offering.title}</div>
                         <div className="text-xs text-muted-foreground">
@@ -474,9 +563,9 @@ export default function CourseOfferings() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => enrollFromBatch(id)}
+                          onClick={() => enrollFromBatch(oid)}
                         >
-                          Enroll batch
+                          Sync class enroll
                         </Button>
                       </TableCell>
                     </TableRow>

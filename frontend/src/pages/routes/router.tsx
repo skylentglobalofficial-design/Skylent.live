@@ -6,6 +6,7 @@ import Dashboard from "@/pages/Dashboard";
 import AcademicYear from "@/pages/settings/academic-year";
 import UserManagementPage from "@/pages/users";
 import Classes from "@/pages/academics/Classes";
+import ClassDetail from "@/pages/academics/ClassDetail";
 import { Subjects } from "@/pages/academics/Subjects";
 import Timetable from "@/pages/academics/Timetable";
 import Attendance from "@/pages/academics/Attendance";
@@ -51,7 +52,7 @@ export const router = createBrowserRouter([
               <UserManagementPage
                 role="student"
                 title="Students"
-                description="Manage student directory and class assignments."
+                description="Create student accounts and place them in a class. Tip: you can also open Classes → Manage students for roster-first enrollment."
               />
             ),
           },
@@ -96,6 +97,10 @@ export const router = createBrowserRouter([
           {
             path: "classes",
             element: <Classes />,
+          },
+          {
+            path: "classes/:id",
+            element: <ClassDetail />,
           },
           {
             path: "subjects",

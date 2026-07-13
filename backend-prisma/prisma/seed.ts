@@ -595,6 +595,95 @@ async function main() {
     }
   }
 
+  // ── Other class (batch) student — must NOT see Section D–only allotments ──
+  const otherBatch = await prisma.batch.upsert({
+    where: {
+      name_organizationId_academicYearId: {
+        name: "CSE 2024-2028 Section E",
+        organizationId: organization.id,
+        academicYearId: academicYear.id,
+      },
+    },
+    update: {
+      programId: program.id,
+      currentSemesterId: semester.id,
+      capacity: 60,
+    },
+    create: {
+      name: "CSE 2024-2028 Section E",
+      organizationId: organization.id,
+      academicYearId: academicYear.id,
+      programId: program.id,
+      currentSemesterId: semester.id,
+      capacity: 60,
+    },
+  });
+
+  const otherStudent = await upsertUser({
+    name: "Other Class Student",
+    email: "otherclass@demo.skylent.test",
+    role: UserRole.STUDENT,
+    passwordHash,
+    organizationId: organization.id,
+    batchId: otherBatch.id,
+    enrollmentNo: "DEMO2024E01",
+  });
+
+  // ── Certificate course 1: only Satvik (selective allotment) ──
+  const pythonCert = await seedCertificateCourse({
+    organizationId: organization.id,
+    programId: program.id,
+    batchId: batch.id,
+    semesterId: semester.id,
+    academicYearId: academicYear.id,
+    facultyId: teacher.id,
+    subjectCode: "PY101C",
+    subjectName: "Python for Beginners",
+    offeringTitle: "Python for Beginners (Certificate)",
+    shortName: "Py Cert",
+    certificateTitle: "Python for Beginners",
+    sectionId: "00000000-0000-4000-8000-000000000301",
+    sectionTitle: "Module 1 — Python intro",
+    videos: [
+      {
+        title: "Python in 100 Seconds",
+        streamUrl: "https://www.youtube.com/watch?v=x7X9w_GIm1s",
+        durationSec: 120,
+      },
+    ],
+    enrollStudentIds: [satvik.id], // ONLY Satvik — not whole batch
+  });
+
+  // ── Certificate course 2: Satvik + Demo Student (both in Section D) ──
+  const gitCert = await seedCertificateCourse({
+    organizationId: organization.id,
+    programId: program.id,
+    batchId: batch.id,
+    semesterId: semester.id,
+    academicYearId: academicYear.id,
+    facultyId: teacher.id,
+    subjectCode: "GT101C",
+    subjectName: "Git & Version Control",
+    offeringTitle: "Git & Version Control (Certificate)",
+    shortName: "Git Cert",
+    certificateTitle: "Git & Version Control",
+    sectionId: "00000000-0000-4000-8000-000000000401",
+    sectionTitle: "Module 1 — Git basics",
+    videos: [
+      {
+        title: "Git in 100 Seconds",
+        streamUrl: "https://www.youtube.com/watch?v=hwP7WQkmECE",
+        durationSec: 120,
+      },
+      {
+        title: "GitHub in 100 Seconds",
+        streamUrl: "https://www.youtube.com/watch?v=pBy1zgt0XPc",
+        durationSec: 120,
+      },
+    ],
+    enrollStudentIds: [satvik.id, student.id], // both Section D students
+  });
+
   await prisma.teachingAssignment.upsert({
     where: {
       courseOfferingId_facultyId_role: {
@@ -635,19 +724,231 @@ async function main() {
     { role: "Super Admin", email: superAdmin.email, password },
     { role: "Admin", email: admin.email, password },
     { role: "Teacher", email: teacher.email, password },
-    { role: "Student", email: student.email, password },
+    { role: "Student (Section D)", email: student.email, password, name: student.name },
     {
-      role: "Student (cert test)",
+      role: "Student (Section D)",
       email: satvik.email,
       password,
       name: satvik.name,
     },
+    {
+      role: "Student (Section E — other class)",
+      email: otherStudent.email,
+      password,
+      name: otherStudent.name,
+    },
     { role: "Parent", email: parent.email, password },
   ]);
-  console.log("\nCertificate course for Satvik:");
-  console.log(`  → ${webCertOffering.title}`);
-  console.log("  → 2 mandatory videos (HTML + CSS in 100 seconds)");
-  console.log("  → Complete both → Download certificate (name = Satvik Srivastava from DB)");
+  console.log("\n── Certificate allotment demo ──");
+  console.log(`1) ${pythonCert.title}`);
+  console.log("   Enrolled: Satvik ONLY (not Demo Student, not Section E)");
+  console.log(`2) ${gitCert.title}`);
+  console.log("   Enrolled: Satvik + Demo Student (both Section D)");
+  console.log("   NOT enrolled: Other Class Student (Section E)");
+  console.log(`3) ${webCertOffering.title}`);
+  console.log("   Enrolled: Satvik + Demo Student");
+  console.log("\nHow allotment works: CourseEnrollment is per student.");
+  console.log("  Admin can enroll selected students OR use “Enroll batch” for whole class.");
+  console.log("  Students only see certificate courses they are enrolled in.");
+}
+
+/** Create a certificate offering + section videos + selective enrollments. */
+async function seedCertificateCourse(input: {
+  organizationId: string;
+  programId: string;
+  batchId: string;
+  semesterId: string;
+  academicYearId: string;
+  facultyId: string;
+  subjectCode: string;
+  subjectName: string;
+  offeringTitle: string;
+  shortName: string;
+  certificateTitle: string;
+  sectionId: string;
+  sectionTitle: string;
+  videos: Array<{ title: string; streamUrl: string; durationSec: number }>;
+  /** Explicit student IDs — not the whole batch unless you pass every batch student. */
+  enrollStudentIds: string[];
+}) {
+  const subject = await prisma.subject.upsert({
+    where: {
+      code_organizationId: {
+        code: input.subjectCode,
+        organizationId: input.organizationId,
+      },
+    },
+    update: {
+      name: input.subjectName,
+      isActive: true,
+    },
+    create: {
+      name: input.subjectName,
+      code: input.subjectCode,
+      credits: 2,
+      type: SubjectType.THEORY,
+      organizationId: input.organizationId,
+      isActive: true,
+    },
+  });
+
+  await prisma.facultySubject.upsert({
+    where: {
+      userId_subjectId: {
+        userId: input.facultyId,
+        subjectId: subject.id,
+      },
+    },
+    update: {},
+    create: {
+      userId: input.facultyId,
+      subjectId: subject.id,
+    },
+  });
+
+  await prisma.batchSubject.upsert({
+    where: {
+      batchId_subjectId: {
+        batchId: input.batchId,
+        subjectId: subject.id,
+      },
+    },
+    update: {},
+    create: {
+      batchId: input.batchId,
+      subjectId: subject.id,
+    },
+  });
+
+  const offering = await prisma.courseOffering.upsert({
+    where: {
+      subjectId_batchId_semesterId_academicYearId_component_mode: {
+        subjectId: subject.id,
+        batchId: input.batchId,
+        semesterId: input.semesterId,
+        academicYearId: input.academicYearId,
+        component: CourseComponent.THEORY,
+        mode: CourseMode.CERTIFICATE,
+      },
+    },
+    update: {
+      title: input.offeringTitle,
+      shortName: input.shortName,
+      status: CourseOfferingStatus.PUBLISHED,
+      mode: CourseMode.CERTIFICATE,
+      isCertificateEnabled: true,
+      minWatchPct: 90,
+      certificateTitle: input.certificateTitle,
+      programId: input.programId,
+      organizationId: input.organizationId,
+    },
+    create: {
+      organizationId: input.organizationId,
+      subjectId: subject.id,
+      programId: input.programId,
+      batchId: input.batchId,
+      semesterId: input.semesterId,
+      academicYearId: input.academicYearId,
+      title: input.offeringTitle,
+      shortName: input.shortName,
+      component: CourseComponent.THEORY,
+      credit: 2,
+      status: CourseOfferingStatus.PUBLISHED,
+      mode: CourseMode.CERTIFICATE,
+      isCertificateEnabled: true,
+      minWatchPct: 90,
+      certificateTitle: input.certificateTitle,
+    },
+  });
+
+  await prisma.teachingAssignment.upsert({
+    where: {
+      courseOfferingId_facultyId_role: {
+        courseOfferingId: offering.id,
+        facultyId: input.facultyId,
+        role: TeachingAssignmentRole.PRIMARY,
+      },
+    },
+    update: {},
+    create: {
+      organizationId: input.organizationId,
+      courseOfferingId: offering.id,
+      facultyId: input.facultyId,
+      role: TeachingAssignmentRole.PRIMARY,
+    },
+  });
+
+  // Selective enrollment only — never auto-enrolls other batches
+  for (const studentId of input.enrollStudentIds) {
+    await prisma.courseEnrollment.upsert({
+      where: {
+        studentId_courseOfferingId: {
+          studentId,
+          courseOfferingId: offering.id,
+        },
+      },
+      update: { status: CourseEnrollmentStatus.ACTIVE },
+      create: {
+        organizationId: input.organizationId,
+        studentId,
+        courseOfferingId: offering.id,
+        status: CourseEnrollmentStatus.ACTIVE,
+      },
+    });
+  }
+
+  const section = await prisma.contentSection.upsert({
+    where: { id: input.sectionId },
+    update: {
+      title: input.sectionTitle,
+      description: "Watch all videos to unlock the certificate",
+      isPublished: true,
+      courseOfferingId: offering.id,
+      organizationId: input.organizationId,
+    },
+    create: {
+      id: input.sectionId,
+      organizationId: input.organizationId,
+      courseOfferingId: offering.id,
+      title: input.sectionTitle,
+      description: "Watch all videos to unlock the certificate",
+      position: 0,
+      isPublished: true,
+    },
+  });
+
+  const itemCount = await prisma.item.count({ where: { sectionId: section.id } });
+  if (itemCount === 0) {
+    for (let i = 0; i < input.videos.length; i++) {
+      const v = input.videos[i]!;
+      const video = await prisma.video.create({
+        data: {
+          organizationId: input.organizationId,
+          courseOfferingId: offering.id,
+          streamUrl: v.streamUrl,
+          durationSec: v.durationSec,
+          provider: "youtube",
+        },
+      });
+      await prisma.item.create({
+        data: {
+          organizationId: input.organizationId,
+          sectionId: section.id,
+          courseOfferingId: offering.id,
+          subjectId: subject.id,
+          type: ItemType.VIDEO,
+          title: v.title,
+          videoId: video.id,
+          position: i,
+          durationMin: Math.max(1, Math.ceil(v.durationSec / 60)),
+          isPublished: true,
+          isMandatory: true,
+        },
+      });
+    }
+  }
+
+  return offering;
 }
 
 async function upsertUser(input: {

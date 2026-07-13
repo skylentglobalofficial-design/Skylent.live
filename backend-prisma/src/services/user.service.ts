@@ -205,47 +205,85 @@ export async function createUsersBulk(input: {
   return { count: created.length, users: created };
 }
 
-export function listUsers(filters: {
+export async function listUsers(filters: {
   organizationId?: string;
   role?: UserRole;
   status?: AccountStatus;
+  batchId?: string;
+  /** When true, only students with no class (batchId null) */
+  unassigned?: boolean;
+  search?: string;
   page?: number;
   limit?: number;
 }) {
   const page = Math.max(1, filters.page ?? 1);
   const limit = Math.min(100, Math.max(1, filters.limit ?? 20));
 
-  return prisma.user.findMany({
-    where: {
-      organizationId: filters.organizationId,
-      role: filters.role,
-      status: filters.status ?? AccountStatus.ACTIVE,
-    },
-    skip: (page - 1) * limit,
-    take: limit,
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      status: true,
-      phone: true,
-      organizationId: true,
-      enrollmentNo: true,
-      batchId: true,
-      designation: true,
-      department: true,
-      createdAt: true,
-      updatedAt: true,
-      organization: {
-        select: { id: true, name: true, slug: true },
+  const where = {
+    organizationId: filters.organizationId,
+    role: filters.role,
+    status: filters.status ?? AccountStatus.ACTIVE,
+    ...(filters.unassigned
+      ? { batchId: null }
+      : filters.batchId
+        ? { batchId: filters.batchId }
+        : {}),
+    ...(filters.search?.trim()
+      ? {
+          OR: [
+            { name: { contains: filters.search.trim(), mode: "insensitive" as const } },
+            { email: { contains: filters.search.trim(), mode: "insensitive" as const } },
+            {
+              enrollmentNo: {
+                contains: filters.search.trim(),
+                mode: "insensitive" as const,
+              },
+            },
+          ],
+        }
+      : {}),
+  };
+
+  const [users, total] = await Promise.all([
+    prisma.user.findMany({
+      where,
+      skip: (page - 1) * limit,
+      take: limit,
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        status: true,
+        phone: true,
+        organizationId: true,
+        enrollmentNo: true,
+        batchId: true,
+        designation: true,
+        department: true,
+        createdAt: true,
+        updatedAt: true,
+        organization: {
+          select: { id: true, name: true, slug: true },
+        },
+        batch: {
+          select: { id: true, name: true },
+        },
       },
-      batch: {
-        select: { id: true, name: true },
-      },
+    }),
+    prisma.user.count({ where }),
+  ]);
+
+  return {
+    users,
+    pagination: {
+      total,
+      page,
+      pages: Math.max(1, Math.ceil(total / limit)),
+      limit,
     },
-  });
+  };
 }
 
 export async function getUserProfile(id: string) {

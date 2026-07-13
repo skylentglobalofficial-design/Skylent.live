@@ -18,21 +18,27 @@ import { prisma } from "../lib/prisma.js";
 import {
   assignFacultyToCourseOffering,
   assignFacultyBulkToCourseOffering,
+  assignStudentsToBatch,
   createAcademicYear,
   createBatch,
   createCourseOffering,
+  createCourseOfferingsBulk,
   createProgram,
   createSemester,
+  createStudentInBatch,
   createSubject,
   enrollStudentsBulkInCourseOffering,
   enrollBatchStudentsInCourseOffering,
   enrollStudentInCourseOffering,
+  getBatch,
   listAcademicYears,
   listBatches,
+  listBatchStudents,
   listCourseOfferings,
   listPrograms,
   listSemesters,
   listSubjects,
+  removeStudentFromBatch,
 } from "../services/academic.service.js";
 
 const router = Router();
@@ -118,6 +124,43 @@ const courseOfferingSchema = z.object({
   certificateTitle: z.string().min(1).optional(),
   facultyId: z.string().uuid().optional(),
   enrollBatchStudents: z.boolean().optional(),
+});
+
+/** Multi-batch create: one offering per selected class. */
+const courseOfferingBulkSchema = z.object({
+  subjectId: z.string().uuid(),
+  programId: z.string().uuid(),
+  batchIds: z.array(z.string().uuid()).min(1).max(50),
+  semesterId: z.string().uuid(),
+  academicYearId: z.string().uuid(),
+  title: z.string().min(1).optional(),
+  shortName: z.string().optional(),
+  component: z.nativeEnum(CourseComponent).optional(),
+  credit: z.coerce.number().int().min(0).optional(),
+  status: z.nativeEnum(CourseOfferingStatus).optional(),
+  mode: z.nativeEnum(CourseMode).optional(),
+  isCertificateEnabled: z.boolean().optional(),
+  minWatchPct: z.coerce.number().int().min(1).max(100).optional(),
+  certificateTitle: z.string().min(1).optional(),
+  facultyId: z.string().uuid().optional(),
+  enrollBatchStudents: z.boolean().optional(),
+});
+
+const batchStudentsAssignSchema = z.object({
+  userIds: z.array(z.string().uuid()).min(1).max(500),
+});
+
+const batchStudentCreateSchema = z.object({
+  name: z.string().min(1),
+  email: z.string().email(),
+  password: z.string().min(8),
+  enrollmentNo: z.string().optional(),
+  phone: z.string().optional(),
+});
+
+const batchStudentParamsSchema = z.object({
+  id: z.string().uuid(),
+  userId: z.string().uuid(),
 });
 
 const courseOfferingQuerySchema = z.object({
@@ -374,6 +417,104 @@ router.delete(
   }
 );
 
+router.get(
+  "/batches/:id",
+  authenticate,
+  requireOrganization,
+  validate({ params: courseOfferingParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const id = (req.params as { id: string }).id;
+      const batch = await getBatch({ organizationId: req.organizationId!, batchId: id });
+      res.json({ status: "success", data: batch });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/batches/:id/students",
+  authenticate,
+  requireOrganization,
+  validate({ params: courseOfferingParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const id = (req.params as { id: string }).id;
+      const students = await listBatchStudents({
+        organizationId: req.organizationId!,
+        batchId: id,
+      });
+      res.json({ status: "success", data: students });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/batches/:id/students",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ params: courseOfferingParamsSchema, body: batchStudentsAssignSchema }),
+  async (req, res, next) => {
+    try {
+      const id = (req.params as { id: string }).id;
+      const result = await assignStudentsToBatch({
+        organizationId: req.organizationId!,
+        batchId: id,
+        userIds: req.body.userIds,
+      });
+      res.status(200).json({ status: "success", data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/batches/:id/students/create",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ params: courseOfferingParamsSchema, body: batchStudentCreateSchema }),
+  async (req, res, next) => {
+    try {
+      const id = (req.params as { id: string }).id;
+      const student = await createStudentInBatch({
+        organizationId: req.organizationId!,
+        batchId: id,
+        ...req.body,
+      });
+      res.status(201).json({ status: "success", data: student });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.delete(
+  "/batches/:id/students/:userId",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ params: batchStudentParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const { id, userId } = req.params as { id: string; userId: string };
+      const result = await removeStudentFromBatch({
+        organizationId: req.organizationId!,
+        batchId: id,
+        userId,
+      });
+      res.json({ status: "success", data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 router.get("/subjects", authenticate, requireOrganization, async (req, res, next) => {
   try {
     res.json({ status: "success", data: await listSubjects(req.organizationId!) });
@@ -502,6 +643,25 @@ router.post(
         organizationId: req.organizationId!,
       });
       res.status(201).json({ status: "success", data: courseOffering });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/course-offerings/bulk",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ body: courseOfferingBulkSchema }),
+  async (req, res, next) => {
+    try {
+      const result = await createCourseOfferingsBulk({
+        ...req.body,
+        organizationId: req.organizationId!,
+      });
+      res.status(201).json({ status: "success", data: result });
     } catch (error) {
       next(error);
     }

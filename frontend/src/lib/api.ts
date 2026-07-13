@@ -122,10 +122,15 @@ function rewriteLegacyFrontendRoute(config: InternalAxiosRequestConfig) {
     .replace(/^\/academic-years\/create$/, "/academic-years")
     .replace(/^\/academic-years\/update\/([^/]+)$/, "/academic-years/$1")
     .replace(/^\/academic-years\/delete\/([^/]+)$/, "/academic-years/$1")
-    .replace(/^\/classes$/, "/batches")
     .replace(/^\/classes\/create$/, "/batches")
     .replace(/^\/classes\/update\/([^/]+)$/, "/batches/$1")
     .replace(/^\/classes\/delete\/([^/]+)$/, "/batches/$1")
+    // Class roster & detail → batches API
+    .replace(/^\/classes\/([^/]+)\/students\/create$/, "/batches/$1/students/create")
+    .replace(/^\/classes\/([^/]+)\/students\/([^/]+)$/, "/batches/$1/students/$2")
+    .replace(/^\/classes\/([^/]+)\/students$/, "/batches/$1/students")
+    .replace(/^\/classes\/([^/]+)$/, "/batches/$1")
+    .replace(/^\/classes$/, "/batches")
     .replace(/^\/subjects\/create$/, "/subjects")
     .replace(/^\/subjects\/update\/([^/]+)$/, "/subjects/$1")
     .replace(/^\/subjects\/delete\/([^/]+)$/, "/subjects/$1");
@@ -146,11 +151,20 @@ function normalizeApiPayload(payload: unknown, url: string) {
     return { user: normalizeUser(payload) };
   }
 
-  if (path === "/users" && Array.isArray(payload)) {
-    return {
-      users: payload.map(normalizeUser),
-      pagination: paginationFor(payload.length),
-    };
+  if (path === "/users") {
+    if (Array.isArray(payload)) {
+      return {
+        users: payload.map(normalizeUser),
+        pagination: paginationFor(payload.length),
+      };
+    }
+    if (payload && typeof payload === "object" && Array.isArray((payload as any).users)) {
+      const p = payload as { users: unknown[]; pagination?: Record<string, number> };
+      return {
+        users: p.users.map(normalizeUser),
+        pagination: p.pagination || paginationFor(p.users.length),
+      };
+    }
   }
 
   if (path === "/academic-years" && Array.isArray(payload)) {

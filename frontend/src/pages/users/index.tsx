@@ -1,15 +1,27 @@
 import { Button } from "@/components/ui/button";
-import type { pagination, user, UserRole } from "@/types";
+import type { Class, pagination, user, UserRole } from "@/types";
 import CustomAlert from "@/components/global/CustomAlert";
-// import UserDialog from "@/components/users/user-dialog";
 import Search from "@/components/global/Search";
 
 import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { api } from "@/lib/api";
 import UserTable from "@/components/users/UserTable";
 import UserDialog from "@/components/users/UserDialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Card, CardContent } from "@/components/ui/card";
+
+function getId(item?: { id?: string; _id?: string } | null) {
+  return item?._id || item?.id || "";
+}
 
 interface Props {
   role: UserRole;
@@ -21,12 +33,17 @@ export default function UserManagementPage({
   title,
   description,
 }: Props) {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [users, setUsers] = useState<user[]>([]);
+  const [classes, setClasses] = useState<Class[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  const batchFilter = searchParams.get("batchId") || "";
+  const unassignedFilter = searchParams.get("unassigned") === "true";
 
   // Form States
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -36,26 +53,43 @@ export default function UserManagementPage({
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
-  // Handle Debounce (Wait 500ms after typing stops)
   useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearch(search);
-      setPage(1); // Reset to page 1 when search changes
+      setPage(1);
     }, 500);
 
     return () => clearTimeout(handler);
   }, [search]);
 
+  useEffect(() => {
+    if (role !== "student") return;
+    (async () => {
+      try {
+        const { data } = await api.get("/classes");
+        setClasses(data.classes || data || []);
+      } catch {
+        /* ignore */
+      }
+    })();
+  }, [role]);
+
   const fetchUsers = async () => {
     try {
       setLoading(true);
-      // Construct Query
-      const searchParam = debouncedSearch ? `&search=${debouncedSearch}` : "";
-      const roleParam = `&role=${role}`;
-      const { data } = (await api.get(
-        `/users?page=${page}&limit=10${roleParam}${searchParam}`
-      )) as { data: { users: user[]; pagination: pagination } };
-      // Handle response based on your new controller structure
+      const params = new URLSearchParams();
+      params.set("page", String(page));
+      params.set("limit", "10");
+      params.set("role", role);
+      if (debouncedSearch) params.set("search", debouncedSearch);
+      if (role === "student") {
+        if (unassignedFilter) params.set("unassigned", "true");
+        else if (batchFilter) params.set("batchId", batchFilter);
+      }
+
+      const { data } = (await api.get(`/users?${params.toString()}`)) as {
+        data: { users: user[]; pagination: pagination };
+      };
       if (data.users) {
         setUsers(data.users);
         setTotalPages(data.pagination.pages);
@@ -72,7 +106,7 @@ export default function UserManagementPage({
 
   useEffect(() => {
     fetchUsers();
-  }, [role, page, debouncedSearch]); // Re-fetch if role changes
+  }, [role, page, debouncedSearch, batchFilter, unassignedFilter]);
 
   const handleCreate = () => {
     setEditingUser(null);
@@ -94,6 +128,23 @@ export default function UserManagementPage({
     }
   };
 
+  const setClassFilter = (value: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("batchId");
+    next.delete("unassigned");
+    if (value === "unassigned") next.set("unassigned", "true");
+    else if (value && value !== "all") next.set("batchId", value);
+    setSearchParams(next);
+    setPage(1);
+  };
+
+  const filterValue = unassignedFilter
+    ? "unassigned"
+    : batchFilter || "all";
+
+  const defaultBatchId =
+    batchFilter && !unassignedFilter ? batchFilter : undefined;
+
   return (
     <div className="p-6 space-y-6">
       <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
@@ -103,7 +154,7 @@ export default function UserManagementPage({
           </h1>
           <p className="text-muted-foreground">{description}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           <Search search={search} setSearch={setSearch} title={`${role}s`} />
           <Button onClick={handleCreate}>
             <Plus className="mr-2 h-4 w-4" /> Add{" "}
@@ -112,7 +163,37 @@ export default function UserManagementPage({
         </div>
       </div>
 
-      {/* table */}
+      {role === "student" && (
+        <Card className="border-dashed">
+          <CardContent className="pt-4 flex flex-col md:flex-row md:items-center gap-4 justify-between">
+            <p className="text-sm text-muted-foreground max-w-xl">
+              Students belong to a <strong className="text-foreground">class</strong> first.
+              Prefer roster flow:{" "}
+              <Link to="/classes" className="text-primary underline">
+                Classes → Manage students
+              </Link>
+              . Unassigned students will not auto-enroll into course offerings.
+            </p>
+            <div className="w-full md:w-64 space-y-1">
+              <Select value={filterValue} onValueChange={setClassFilter}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Filter by class" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All classes</SelectItem>
+                  <SelectItem value="unassigned">Unassigned only</SelectItem>
+                  {classes.map((c) => (
+                    <SelectItem key={getId(c)} value={getId(c)}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <UserTable
         role={role}
         loading={loading}
@@ -120,27 +201,27 @@ export default function UserManagementPage({
         setIsDeleteOpen={setIsDeleteOpen}
         setEditingUser={setEditingUser}
         setIsFormOpen={setIsFormOpen}
-        users={users}
-        setPageNum={setPage}
         pageNum={page}
+        setPageNum={setPage}
+        users={users}
         totalPages={totalPages}
       />
-      {/* create/update */}
+
       <UserDialog
-        editingUser={editingUser}
-        role={role}
         open={isFormOpen}
         setOpen={setIsFormOpen}
+        editingUser={editingUser}
+        role={role}
+        defaultBatchId={defaultBatchId}
         onSuccess={fetchUsers}
       />
 
-      {/* alert */}
       <CustomAlert
+        handleDelete={handleDelete}
         isOpen={isDeleteOpen}
         setIsOpen={setIsDeleteOpen}
-        handleDelete={handleDelete}
-        title="Delete User?"
-        description="This will permanently delete this user from the system."
+        title={`Delete ${role}`}
+        description="Are you sure? This cannot be undone."
       />
     </div>
   );

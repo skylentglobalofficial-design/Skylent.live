@@ -25,6 +25,8 @@ interface Props {
   initialData?: user | null;
   onSuccess?: () => void;
   role?: UserRole;
+  /** Pre-fill class when creating a student */
+  defaultBatchId?: string;
 }
 
 const createSchema = (type: FormType) => {
@@ -67,7 +69,13 @@ const createSchema = (type: FormType) => {
 
 type FormValues = z.infer<ReturnType<typeof createSchema>>;
 
-const UniversalUserForm = ({ type, initialData, onSuccess, role }: Props) => {
+const UniversalUserForm = ({
+  type,
+  initialData,
+  onSuccess,
+  role,
+  defaultBatchId,
+}: Props) => {
   const isUpdate = type === "update";
   const isLogin = type === "login";
   // const { setUser } = useAuth();
@@ -84,7 +92,7 @@ const UniversalUserForm = ({ type, initialData, onSuccess, role }: Props) => {
       email: "",
       role: role,
       password: "",
-      classId: undefined,
+      classId: defaultBatchId || undefined,
       subjectIds: [],
     },
   });
@@ -132,7 +140,7 @@ const UniversalUserForm = ({ type, initialData, onSuccess, role }: Props) => {
     fetchSubjects();
   }, []);
 
-  // Populate form for Update mode
+  // Populate form for Update mode or default class on create
   useEffect(() => {
     if (initialData && isUpdate) {
       const existingClassId =
@@ -148,8 +156,10 @@ const UniversalUserForm = ({ type, initialData, onSuccess, role }: Props) => {
         classId: existingClassId || "",
         subjectIds: initialData.teacherSubjects?.map((s) => s._id) || [],
       });
+    } else if (!isLogin && !isUpdate && defaultBatchId) {
+      form.setValue("classId", defaultBatchId);
     }
-  }, [isUpdate, initialData, form, classes]);
+  }, [isUpdate, initialData, form, classes, defaultBatchId, isLogin]);
 
   async function onSubmit(data: FormValues) {
     try {
@@ -235,8 +245,10 @@ const UniversalUserForm = ({ type, initialData, onSuccess, role }: Props) => {
               <CustomSelect
                 control={form.control}
                 name="classId"
-                label="Class"
-                placeholder="Select Class"
+                label="Class (required for auto-enroll)"
+                placeholder={
+                  classes.length ? "Select class / section" : "Create a class first"
+                }
                 options={classOptions}
                 disabled={pending}
                 loading={loading}

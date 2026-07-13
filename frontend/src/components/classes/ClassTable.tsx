@@ -1,4 +1,5 @@
 import { MoreHorizontal, Loader2, Pencil, Trash2, Users } from "lucide-react";
+import { Link } from "react-router";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -62,13 +63,20 @@ const ClassTable = ({
                 colSpan={5}
                 className="h-24 text-center text-muted-foreground"
               >
-                No classes found. Add one to get started.
+                No classes yet. Create a class (section), then open it to add students.
               </TableCell>
             </TableRow>
           ) : (
             data.map((cls) => (
               <TableRow key={cls._id}>
-                <TableCell className="font-medium">{cls.name}</TableCell>
+                <TableCell className="font-medium">
+                  <Link
+                    to={`/classes/${cls._id}`}
+                    className="text-primary hover:underline"
+                  >
+                    {cls.name}
+                  </Link>
+                </TableCell>
                 <TableCell>{cls.academicYear?.name || "N/A"}</TableCell>
                 <TableCell>
                   {cls.classTeacher ? (
@@ -82,11 +90,14 @@ const ClassTable = ({
                   )}
                 </TableCell>
                 <TableCell>
-                  <div className="flex items-center gap-1">
+                  <Link
+                    to={`/classes/${cls._id}`}
+                    className="flex items-center gap-1 hover:text-primary"
+                  >
                     <Users className="h-4 w-4 text-muted-foreground" />
                     {cls.studentCount ?? cls.students?.length ?? 0} /{" "}
                     {cls.capacity}
-                  </div>
+                  </Link>
                 </TableCell>
                 <TableCell className="text-right">
                   <DropdownMenu>
@@ -97,6 +108,11 @@ const ClassTable = ({
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                      <DropdownMenuItem asChild>
+                        <Link to={`/classes/${cls._id}`}>
+                          <Users className="mr-2 h-4 w-4" /> Manage students
+                        </Link>
+                      </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => onEdit(cls)}>
                         <Pencil className="mr-2 h-4 w-4" /> Edit Details
                       </DropdownMenuItem>

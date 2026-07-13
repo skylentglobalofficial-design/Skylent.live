@@ -104,7 +104,8 @@ const Classes = () => {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Classes</h1>
           <p className="text-muted-foreground">
-            Manage grades, sections, and teacher assignments.
+            Sections/batches for a program. Open a class to manage its student roster —
+            then assign subjects via Course Offerings.
           </p>
         </div>
         <div className="flex gap-2">
