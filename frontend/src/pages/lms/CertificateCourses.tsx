@@ -1,19 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
-import { Award, BookOpen, PlayCircle } from "lucide-react";
+import { Award, BookOpen } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/AuthProvider";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
+import { Card, CardContent } from "@/components/ui/card";
+import { CourseCard } from "@/components/lms/CourseCard";
 
 type Offering = {
   id?: string;
   _id?: string;
   title: string;
   mode?: string;
+  imageUrl?: string | null;
   isCertificateEnabled?: boolean;
   subject?: { name?: string; code?: string };
   batch?: { name?: string };
@@ -92,60 +92,40 @@ export default function CertificateCourses() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {offerings.map((offering) => {
             const id = getId(offering);
             const progressPct = offering.enrollments?.[0]?.progressPct ?? 0;
             const teacher = offering.teachingAssignments?.[0]?.faculty?.name;
 
             return (
-              <Card key={id} className="flex flex-col">
-                <CardHeader>
-                  <div className="flex items-start justify-between gap-2">
-                    <CardTitle className="text-lg leading-snug">
-                      {offering.subject?.name || offering.title}
-                    </CardTitle>
-                    <Badge className="shrink-0" variant="secondary">
-                      Certificate
-                    </Badge>
-                  </div>
-                  <CardDescription>
-                    {offering.title}
-                    {teacher ? ` · ${teacher}` : ""}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="mt-auto space-y-4">
-                  {isStudent && (
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Progress</span>
-                        <span className="font-medium">{Math.round(progressPct)}%</span>
-                      </div>
-                      <Progress value={Math.min(100, progressPct)} />
-                      {progressPct >= 100 && (
-                        <p className="text-xs text-emerald-600 dark:text-emerald-400">
-                          Ready for certificate
-                        </p>
-                      )}
-                    </div>
-                  )}
-                  <div className="flex flex-wrap gap-2">
-                    <Button asChild className="flex-1">
-                      <Link to={`/lms/courses/${id}/learn`}>
-                        <PlayCircle className="mr-2 h-4 w-4" />
-                        {isStudent ? "Continue learning" : "Open course"}
+              <CourseCard
+                key={id}
+                title={offering.subject?.name || offering.title}
+                subtitle={
+                  teacher
+                    ? `${offering.title} · ${teacher}`
+                    : offering.title
+                }
+                imageUrl={offering.imageUrl}
+                subjectName={offering.subject?.name}
+                subjectCode={offering.subject?.code}
+                badge="Certificate"
+                badgeVariant="secondary"
+                showProgress={isStudent}
+                progressPct={progressPct}
+                ctaLabel={isStudent ? "Continue learning" : "Open course"}
+                ctaTo={`/lms/courses/${id}/learn`}
+                footer={
+                  isTeacher ? (
+                    <Button asChild variant="outline" size="sm">
+                      <Link to="/lms/materials">
+                        <BookOpen className="mr-1.5 h-4 w-4" /> Materials
                       </Link>
                     </Button>
-                    {isTeacher && (
-                      <Button asChild variant="outline">
-                        <Link to="/lms/materials">
-                          <BookOpen className="mr-2 h-4 w-4" /> Materials
-                        </Link>
-                      </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
+                  ) : undefined
+                }
+              />
             );
           })}
         </div>

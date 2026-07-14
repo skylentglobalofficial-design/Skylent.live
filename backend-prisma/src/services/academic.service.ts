@@ -153,6 +153,7 @@ export async function createCourseOffering(input: {
   isCertificateEnabled?: boolean;
   minWatchPct?: number;
   certificateTitle?: string;
+  imageUrl?: string;
   facultyId?: string;
   enrollBatchStudents?: boolean;
 }) {
@@ -163,6 +164,7 @@ export async function createCourseOffering(input: {
     isCertificateEnabled,
     minWatchPct,
     certificateTitle,
+    imageUrl,
     ...offeringData
   } = input;
 
@@ -176,6 +178,7 @@ export async function createCourseOffering(input: {
       isCertificateEnabled: certificateOn,
       minWatchPct: minWatchPct ?? 90,
       certificateTitle,
+      imageUrl: imageUrl?.trim() || null,
       status: offeringData.status ?? CourseOfferingStatus.PUBLISHED,
     },
   });
@@ -220,6 +223,7 @@ export async function createCourseOfferingsBulk(input: {
   isCertificateEnabled?: boolean;
   minWatchPct?: number;
   certificateTitle?: string;
+  imageUrl?: string;
   facultyId?: string;
   enrollBatchStudents?: boolean;
 }) {
@@ -271,6 +275,7 @@ export async function createCourseOfferingsBulk(input: {
       isCertificateEnabled: input.isCertificateEnabled,
       minWatchPct: input.minWatchPct,
       certificateTitle: input.certificateTitle,
+      imageUrl: input.imageUrl,
       facultyId: input.facultyId,
       enrollBatchStudents: input.enrollBatchStudents,
     });
@@ -278,6 +283,52 @@ export async function createCourseOfferingsBulk(input: {
   }
 
   return { count: created.length, offerings: created };
+}
+
+export async function updateCourseOffering(input: {
+  organizationId: string;
+  courseOfferingId: string;
+  title?: string;
+  shortName?: string | null;
+  status?: CourseOfferingStatus;
+  mode?: CourseMode;
+  isCertificateEnabled?: boolean;
+  minWatchPct?: number;
+  certificateTitle?: string | null;
+  imageUrl?: string | null;
+}) {
+  const existing = await prisma.courseOffering.findFirst({
+    where: { id: input.courseOfferingId, organizationId: input.organizationId },
+  });
+  if (!existing) {
+    throw ApiError.notFound("Course offering not found");
+  }
+
+  const data: Record<string, unknown> = {};
+  if (input.title !== undefined) data.title = input.title;
+  if (input.shortName !== undefined) data.shortName = input.shortName;
+  if (input.status !== undefined) data.status = input.status;
+  if (input.mode !== undefined) data.mode = input.mode;
+  if (input.isCertificateEnabled !== undefined) {
+    data.isCertificateEnabled = input.isCertificateEnabled;
+  }
+  if (input.minWatchPct !== undefined) data.minWatchPct = input.minWatchPct;
+  if (input.certificateTitle !== undefined) {
+    data.certificateTitle = input.certificateTitle;
+  }
+  if (input.imageUrl !== undefined) {
+    data.imageUrl = input.imageUrl?.trim() || null;
+  }
+
+  await prisma.courseOffering.update({
+    where: { id: input.courseOfferingId },
+    data,
+  });
+
+  return prisma.courseOffering.findFirst({
+    where: { id: input.courseOfferingId, organizationId: input.organizationId },
+    include: courseOfferingInclude,
+  });
 }
 
 export async function getBatch(input: { organizationId: string; batchId: string }) {

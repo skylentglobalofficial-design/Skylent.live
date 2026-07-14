@@ -39,6 +39,7 @@ type Offering = {
   title: string;
   status?: string;
   mode?: string;
+  imageUrl?: string | null;
   isCertificateEnabled?: boolean;
   minWatchPct?: number;
   certificateTitle?: string;
@@ -80,6 +81,11 @@ export default function CourseOfferings() {
   const [isCertificateEnabled, setIsCertificateEnabled] = useState(false);
   const [minWatchPct, setMinWatchPct] = useState("90");
   const [certificateTitle, setCertificateTitle] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [editingImageId, setEditingImageId] = useState("");
+  const [editingImageUrl, setEditingImageUrl] = useState("");
+  const [savingImage, setSavingImage] = useState(false);
 
   const filteredSemesters = useMemo(() => {
     if (!yearId) return semesters;
@@ -186,6 +192,7 @@ export default function CourseOfferings() {
         isCertificateEnabled: mode === "CERTIFICATE" ? true : isCertificateEnabled,
         minWatchPct: Number(minWatchPct) || 90,
         certificateTitle: certificateTitle.trim() || undefined,
+        imageUrl: imageUrl.trim() || undefined,
       };
 
       const { data } = await api.post("/course-offerings/bulk", payload);
@@ -202,6 +209,7 @@ export default function CourseOfferings() {
       setBatchIds([]);
       setFacultyId("");
       setCertificateTitle("");
+      setImageUrl("");
       setMode("ACADEMIC");
       setIsCertificateEnabled(false);
       load();
@@ -223,6 +231,42 @@ export default function CourseOfferings() {
       load();
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to enroll batch students");
+    }
+  };
+
+  const uploadCoverImage = async (file: File) => {
+    try {
+      setUploadingImage(true);
+      const form = new FormData();
+      form.append("file", file);
+      const { data } = await api.post("/upload", form, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      const url = data?.url || data?.data?.url;
+      if (!url) throw new Error("No URL returned");
+      setImageUrl(url);
+      toast.success("Cover image uploaded");
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Image upload failed");
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const saveOfferingImage = async (offeringId: string) => {
+    try {
+      setSavingImage(true);
+      await api.patch(`/course-offerings/${offeringId}`, {
+        imageUrl: editingImageUrl.trim() || null,
+      });
+      toast.success("Course image updated");
+      setEditingImageId("");
+      setEditingImageUrl("");
+      load();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to update image");
+    } finally {
+      setSavingImage(false);
     }
   };
 
@@ -437,6 +481,45 @@ export default function CourseOfferings() {
             />
           </div>
 
+          <div className="space-y-2 md:col-span-2 xl:col-span-3">
+            <Label>Cover image (optional)</Label>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+              <Input
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                placeholder="https://… image URL for course cards"
+                className="flex-1"
+              />
+              <div className="flex items-center gap-2">
+                <Input
+                  type="file"
+                  accept="image/*"
+                  className="max-w-[220px] cursor-pointer"
+                  disabled={uploadingImage}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) uploadCoverImage(file);
+                    e.target.value = "";
+                  }}
+                />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Paste a URL or upload. Shown on My Subjects / Certificate Courses cards (PW-style
+              covers). If empty, a subject-matched image is used automatically.
+            </p>
+            {imageUrl.trim() && (
+              <div className="mt-2 overflow-hidden rounded-xl border max-w-xs aspect-video bg-muted">
+                <img
+                  src={imageUrl.trim()}
+                  alt="Cover preview"
+                  className="h-full w-full object-cover"
+                  referrerPolicy="no-referrer"
+                />
+              </div>
+            )}
+          </div>
+
           {mode === "CERTIFICATE" && (
             <>
               <div className="space-y-2">
@@ -509,6 +592,7 @@ export default function CourseOfferings() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>Cover</TableHead>
                 <TableHead>Course</TableHead>
                 <TableHead>Mode</TableHead>
                 <TableHead>Class</TableHead>
@@ -521,11 +605,11 @@ export default function CourseOfferings() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={7}>Loading…</TableCell>
+                  <TableCell colSpan={8}>Loading…</TableCell>
                 </TableRow>
               ) : offerings.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-muted-foreground">
+                  <TableCell colSpan={8} className="text-muted-foreground">
                     No offerings yet. Create subjects and classes first, add students to classes,
                     then create offerings above.
                   </TableCell>
@@ -535,14 +619,60 @@ export default function CourseOfferings() {
                   const oid = getId(offering);
                   const teacher =
                     offering.teachingAssignments?.[0]?.faculty?.name || "Unassigned";
+                  const isEditing = editingImageId === oid;
                   return (
                     <TableRow key={oid}>
+                      <TableCell>
+                        <div className="h-12 w-20 overflow-hidden rounded-md border bg-muted">
+                          {offering.imageUrl ? (
+                            <img
+                              src={offering.imageUrl}
+                              alt=""
+                              className="h-full w-full object-cover"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-[10px] text-muted-foreground">
+                              Auto
+                            </div>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell>
                         <div className="font-medium">{offering.title}</div>
                         <div className="text-xs text-muted-foreground">
                           {offering.subject?.code || offering.subject?.name} ·{" "}
                           {offering.semester?.name || "—"}
                         </div>
+                        {isEditing && (
+                          <div className="mt-2 flex flex-col gap-2 max-w-sm">
+                            <Input
+                              value={editingImageUrl}
+                              onChange={(e) => setEditingImageUrl(e.target.value)}
+                              placeholder="Image URL"
+                              className="h-8 text-xs"
+                            />
+                            <div className="flex gap-2">
+                              <Button
+                                size="sm"
+                                disabled={savingImage}
+                                onClick={() => saveOfferingImage(oid)}
+                              >
+                                {savingImage ? "Saving…" : "Save image"}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  setEditingImageId("");
+                                  setEditingImageUrl("");
+                                }}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          </div>
+                        )}
                       </TableCell>
                       <TableCell>
                         <Badge
@@ -559,7 +689,17 @@ export default function CourseOfferings() {
                       <TableCell>
                         <Badge variant="outline">{offering.status || "—"}</Badge>
                       </TableCell>
-                      <TableCell className="space-x-2">
+                      <TableCell className="space-x-2 whitespace-nowrap">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setEditingImageId(oid);
+                            setEditingImageUrl(offering.imageUrl || "");
+                          }}
+                        >
+                          Edit image
+                        </Button>
                         <Button
                           size="sm"
                           variant="outline"

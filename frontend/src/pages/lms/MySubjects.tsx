@@ -15,11 +15,14 @@ import { useAuth } from "@/hooks/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { CourseCard } from "@/components/lms/CourseCard";
+import { resolveCourseImage } from "@/lib/course-images";
 
 type Offering = {
   id?: string;
   _id?: string;
   title: string;
+  imageUrl?: string | null;
   subject?: { name?: string; code?: string };
   batch?: { name?: string };
   semester?: { name?: string };
@@ -123,37 +126,53 @@ export default function MySubjects() {
 
   if (selected) {
     const teacher = selected.teachingAssignments?.[0]?.faculty?.name || "Faculty";
+    const cover = resolveCourseImage({
+      imageUrl: selected.imageUrl,
+      title: selected.title,
+      subjectName: selected.subject?.name,
+      subjectCode: selected.subject?.code,
+    });
     return (
       <div className="space-y-6 p-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <Button
-              variant="ghost"
-              className="mb-2 -ml-2"
-              onClick={() => setSelectedId("")}
-            >
-              <ArrowLeft className="mr-2 h-4 w-4" /> All subjects
-            </Button>
-            <h1 className="text-3xl font-bold tracking-tight">
-              {selected.subject?.name || selected.title}
-            </h1>
-            <p className="text-muted-foreground">
-              {selected.subject?.code ? `${selected.subject.code} · ` : ""}
-              {selected.batch?.name || "Class"} · {selected.semester?.name || "Term"} ·{" "}
-              {teacher}
-            </p>
+        <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+          <div className="relative aspect-[21/7] max-h-48 w-full bg-muted sm:max-h-56">
+            <img
+              src={cover}
+              alt=""
+              className="h-full w-full object-cover"
+              referrerPolicy="no-referrer"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
+            <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-6 text-white">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mb-2 -ml-2 text-white/90 hover:bg-white/10 hover:text-white"
+                onClick={() => setSelectedId("")}
+              >
+                <ArrowLeft className="mr-2 h-4 w-4" /> All subjects
+              </Button>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight drop-shadow">
+                {selected.subject?.name || selected.title}
+              </h1>
+              <p className="text-sm text-white/85 mt-1">
+                {selected.subject?.code ? `${selected.subject.code} · ` : ""}
+                {selected.batch?.name || "Class"} · {selected.semester?.name || "Term"} ·{" "}
+                {teacher}
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild>
-              <Link to={`/lms/courses/${selectedId}/learn`}>Open player</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link to="/lms/assignments">Assignments</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link to="/lms/exams">Exams</Link>
-            </Button>
-          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild>
+            <Link to={`/lms/courses/${selectedId}/learn`}>Open player</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/lms/assignments">Assignments</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/lms/exams">Exams</Link>
+          </Button>
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
@@ -335,30 +354,22 @@ export default function MySubjects() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {offerings.map((offering) => {
             const id = getId(offering);
             return (
-              <button
+              <CourseCard
                 key={id}
-                type="button"
+                title={offering.subject?.name || offering.title}
+                subtitle={`${offering.subject?.code || "Subject"} · ${offering.batch?.name || "Class"}`}
+                meta={`${offering.teachingAssignments?.[0]?.faculty?.name || "Faculty"} · ${offering.semester?.name || "Term"}`}
+                imageUrl={offering.imageUrl}
+                subjectName={offering.subject?.name}
+                subjectCode={offering.subject?.code}
+                badge="Class"
+                badgeVariant="outline"
                 onClick={() => setSelectedId(id)}
-                className="rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-blue-200 hover:shadow-md"
-              >
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                  <BookOpen className="h-5 w-5" />
-                </div>
-                <h2 className="text-lg font-semibold text-slate-900">
-                  {offering.subject?.name || offering.title}
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {offering.subject?.code || "Subject"} · {offering.batch?.name || "Class"}
-                </p>
-                <p className="mt-3 text-xs text-slate-500">
-                  {offering.teachingAssignments?.[0]?.faculty?.name || "Faculty"} ·{" "}
-                  {offering.semester?.name || "Term"}
-                </p>
-              </button>
+              />
             );
           })}
         </div>

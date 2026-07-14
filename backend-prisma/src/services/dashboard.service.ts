@@ -131,6 +131,7 @@ export async function getStudentDashboard(input: {
             credit: true,
             mode: true,
             isCertificateEnabled: true,
+            imageUrl: true,
             subject: { select: { code: true, name: true } },
             teachingAssignments: {
               include: { faculty: { select: { id: true, name: true } } },

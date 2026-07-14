@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
-import { ArrowLeft, BookOpen, Users } from "lucide-react";
+import { ArrowLeft, Users } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/AuthProvider";
 import { Button } from "@/components/ui/button";
@@ -15,12 +15,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { CourseCard } from "@/components/lms/CourseCard";
 
 type Offering = {
   id?: string;
   _id?: string;
   title: string;
   status?: string;
+  imageUrl?: string | null;
   subject?: { name?: string; code?: string };
   batch?: { name?: string };
   semester?: { name?: string };
@@ -202,32 +204,22 @@ export default function MyCourses() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {offerings.map((offering) => {
             const id = getId(offering);
             return (
-              <button
+              <CourseCard
                 key={id}
-                type="button"
+                title={offering.subject?.name || offering.title}
+                subtitle={`${offering.batch?.name || "Class"} · ${offering.semester?.name || "Term"}`}
+                meta={`${offering._count?.enrollments || 0} students`}
+                imageUrl={offering.imageUrl}
+                subjectName={offering.subject?.name}
+                subjectCode={offering.subject?.code}
+                badge={offering.status || "ACTIVE"}
+                badgeVariant="outline"
                 onClick={() => setSelectedId(id)}
-                className="rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-blue-200 hover:shadow-md"
-              >
-                <div className="mb-3 flex items-center justify-between">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100">
-                    <BookOpen className="h-5 w-5 text-slate-700" />
-                  </div>
-                  <Badge variant="outline">{offering.status || "ACTIVE"}</Badge>
-                </div>
-                <h2 className="text-lg font-semibold">
-                  {offering.subject?.name || offering.title}
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {offering.batch?.name || "Class"} · {offering.semester?.name || "Term"}
-                </p>
-                <p className="mt-4 text-sm font-medium text-slate-700">
-                  {offering._count?.enrollments || 0} students
-                </p>
-              </button>
+              />
             );
           })}
         </div>

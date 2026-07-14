@@ -818,6 +818,8 @@ model CourseOffering {
   minWatchPct    Int                  @default(90)
   /// Optional display title on the certificate (falls back to offering title)
   certificateTitle String?
+  /// Cover image for course cards (URL — upload or external)
+  imageUrl       String?
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
 

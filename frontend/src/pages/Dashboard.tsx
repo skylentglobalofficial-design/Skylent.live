@@ -383,6 +383,8 @@ function normalizeDashboardStats(role: string | undefined, data: any): Dashboard
     id: enrollment.courseOffering?.id || enrollment.courseOfferingId || "",
     title: enrollment.courseOffering?.title || "Course",
     subjectName: enrollment.courseOffering?.subject?.name,
+    subjectCode: enrollment.courseOffering?.subject?.code,
+    imageUrl: enrollment.courseOffering?.imageUrl ?? null,
     progressPct: enrollment.progressPct ?? 0,
     mode: enrollment.courseOffering?.mode || "ACADEMIC",
     lastAccessedAt: enrollment.lastAccessedAt ?? null,

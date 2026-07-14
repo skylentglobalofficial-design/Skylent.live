@@ -23,6 +23,7 @@ import {
   createBatch,
   createCourseOffering,
   createCourseOfferingsBulk,
+  updateCourseOffering,
   createProgram,
   createSemester,
   createStudentInBatch,
@@ -122,6 +123,7 @@ const courseOfferingSchema = z.object({
   isCertificateEnabled: z.boolean().optional(),
   minWatchPct: z.coerce.number().int().min(1).max(100).optional(),
   certificateTitle: z.string().min(1).optional(),
+  imageUrl: z.union([z.string().url(), z.literal("")]).optional(),
   facultyId: z.string().uuid().optional(),
   enrollBatchStudents: z.boolean().optional(),
 });
@@ -142,8 +144,20 @@ const courseOfferingBulkSchema = z.object({
   isCertificateEnabled: z.boolean().optional(),
   minWatchPct: z.coerce.number().int().min(1).max(100).optional(),
   certificateTitle: z.string().min(1).optional(),
+  imageUrl: z.union([z.string().url(), z.literal("")]).optional(),
   facultyId: z.string().uuid().optional(),
   enrollBatchStudents: z.boolean().optional(),
+});
+
+const courseOfferingUpdateSchema = z.object({
+  title: z.string().min(1).optional(),
+  shortName: z.string().nullable().optional(),
+  status: z.nativeEnum(CourseOfferingStatus).optional(),
+  mode: z.nativeEnum(CourseMode).optional(),
+  isCertificateEnabled: z.boolean().optional(),
+  minWatchPct: z.coerce.number().int().min(1).max(100).optional(),
+  certificateTitle: z.string().min(1).nullable().optional(),
+  imageUrl: z.union([z.string().url(), z.literal(""), z.null()]).optional(),
 });
 
 const batchStudentsAssignSchema = z.object({
@@ -638,8 +652,10 @@ router.post(
   validate({ body: courseOfferingSchema }),
   async (req, res, next) => {
     try {
+      const body = { ...req.body };
+      if (body.imageUrl === "") body.imageUrl = undefined;
       const courseOffering = await createCourseOffering({
-        ...req.body,
+        ...body,
         organizationId: req.organizationId!,
       });
       res.status(201).json({ status: "success", data: courseOffering });
@@ -657,11 +673,36 @@ router.post(
   validate({ body: courseOfferingBulkSchema }),
   async (req, res, next) => {
     try {
+      const body = { ...req.body };
+      if (body.imageUrl === "") body.imageUrl = undefined;
       const result = await createCourseOfferingsBulk({
-        ...req.body,
+        ...body,
         organizationId: req.organizationId!,
       });
       res.status(201).json({ status: "success", data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.patch(
+  "/course-offerings/:id",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireOrganization,
+  validate({ params: courseOfferingParamsSchema, body: courseOfferingUpdateSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const body = { ...req.body };
+      if (body.imageUrl === "") body.imageUrl = null;
+      const courseOffering = await updateCourseOffering({
+        organizationId: req.organizationId!,
+        courseOfferingId: id,
+        ...body,
+      });
+      res.json({ status: "success", data: courseOffering });
     } catch (error) {
       next(error);
     }

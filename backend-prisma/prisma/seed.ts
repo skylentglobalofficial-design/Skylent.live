@@ -19,6 +19,18 @@ const prisma = new PrismaClient();
 
 const password = "Test@12345";
 
+/** Subject-relevant cover images (Unsplash) for seeded course cards. */
+const COURSE_IMAGES = {
+  networks:
+    "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800&h=450&fit=crop&auto=format&q=80",
+  web: "https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=800&h=450&fit=crop&auto=format&q=80",
+  python:
+    "https://images.unsplash.com/photo-1526379095098-d400fd0bf935?w=800&h=450&fit=crop&auto=format&q=80",
+  git: "https://images.unsplash.com/photo-1618401471353-b98afee0b2eb?w=800&h=450&fit=crop&auto=format&q=80",
+  learning:
+    "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&h=450&fit=crop&auto=format&q=80",
+} as const;
+
 async function main() {
   const passwordHash = await bcrypt.hash(password, 10);
 
@@ -244,6 +256,7 @@ async function main() {
       organizationId: organization.id,
       mode: CourseMode.ACADEMIC,
       isCertificateEnabled: false,
+      imageUrl: COURSE_IMAGES.networks,
     },
     create: {
       organizationId: organization.id,
@@ -259,6 +272,7 @@ async function main() {
       status: CourseOfferingStatus.PUBLISHED,
       mode: CourseMode.ACADEMIC,
       isCertificateEnabled: false,
+      imageUrl: COURSE_IMAGES.networks,
     },
   });
 
@@ -284,6 +298,7 @@ async function main() {
       certificateTitle: "Computer Networks Fundamentals",
       programId: program.id,
       organizationId: organization.id,
+      imageUrl: COURSE_IMAGES.networks,
     },
     create: {
       organizationId: organization.id,
@@ -301,6 +316,7 @@ async function main() {
       isCertificateEnabled: true,
       minWatchPct: 90,
       certificateTitle: "Computer Networks Fundamentals",
+      imageUrl: COURSE_IMAGES.networks,
     },
   });
 
@@ -475,6 +491,7 @@ async function main() {
       certificateTitle: "Web Development Basics",
       programId: program.id,
       organizationId: organization.id,
+      imageUrl: COURSE_IMAGES.web,
     },
     create: {
       organizationId: organization.id,
@@ -492,6 +509,7 @@ async function main() {
       isCertificateEnabled: true,
       minWatchPct: 90,
       certificateTitle: "Web Development Basics",
+      imageUrl: COURSE_IMAGES.web,
     },
   });
 
@@ -642,6 +660,7 @@ async function main() {
     offeringTitle: "Python for Beginners (Certificate)",
     shortName: "Py Cert",
     certificateTitle: "Python for Beginners",
+    imageUrl: COURSE_IMAGES.python,
     sectionId: "00000000-0000-4000-8000-000000000301",
     sectionTitle: "Module 1 — Python intro",
     videos: [
@@ -667,6 +686,7 @@ async function main() {
     offeringTitle: "Git & Version Control (Certificate)",
     shortName: "Git Cert",
     certificateTitle: "Git & Version Control",
+    imageUrl: COURSE_IMAGES.git,
     sectionId: "00000000-0000-4000-8000-000000000401",
     sectionTitle: "Module 1 — Git basics",
     videos: [
@@ -765,6 +785,7 @@ async function seedCertificateCourse(input: {
   offeringTitle: string;
   shortName: string;
   certificateTitle: string;
+  imageUrl?: string;
   sectionId: string;
   sectionTitle: string;
   videos: Array<{ title: string; streamUrl: string; durationSec: number }>;
@@ -839,6 +860,7 @@ async function seedCertificateCourse(input: {
       isCertificateEnabled: true,
       minWatchPct: 90,
       certificateTitle: input.certificateTitle,
+      imageUrl: input.imageUrl ?? COURSE_IMAGES.learning,
       programId: input.programId,
       organizationId: input.organizationId,
     },
@@ -858,6 +880,7 @@ async function seedCertificateCourse(input: {
       isCertificateEnabled: true,
       minWatchPct: 90,
       certificateTitle: input.certificateTitle,
+      imageUrl: input.imageUrl ?? COURSE_IMAGES.learning,
     },
   });
 

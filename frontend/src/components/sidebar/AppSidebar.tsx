@@ -10,6 +10,21 @@ import {
   BriefcaseBusiness,
   type LucideIcon,
   LogOut,
+  BookOpen,
+  Award,
+  ClipboardList,
+  FileText,
+  Library,
+  CalendarDays,
+  UserCheck,
+  Layers,
+  Building2,
+  ScrollText,
+  Shield,
+  Activity,
+  MessageSquare,
+  Presentation,
+  BadgeCheck,
 } from "lucide-react";
 
 import { NavMain } from "@/components/sidebar/nav-main";
@@ -34,181 +49,221 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ThemeToogle } from "./ThemeToogle";
 
-export interface NavItem {
+export interface NavLeaf {
   title: string;
-  url: string; // Used for linking and active state matching
+  url: string;
   icon?: LucideIcon;
-  isActive?: boolean; // Default open state for collapsibles
-  roles?: UserRole[]; // Who can see this section? (undefined = everyone)
-  items?: {
-    title: string;
-    url: string;
-    roles?: UserRole[]; // Who can see this specific link?
-  }[];
+  roles?: UserRole[];
+  isActive?: boolean;
 }
 
-export const sidebardata = {
-  navMain: [
+export interface NavSection {
+  /** Uppercase section label like Physics Wallah (LEARN ONLINE, STUDY PACKS, …) */
+  label: string;
+  roles?: UserRole[];
+  items: NavLeaf[];
+}
+
+/** Flat, sectioned nav — clean structure inspired by modern edtech sidebars. */
+export const sidebardata: { sections: NavSection[] } = {
+  sections: [
     {
-      // Leaf link — no nested "Dashboard > Dashboard"
-      title: "Dashboard",
-      url: "/dashboard",
-      icon: LayoutDashboard,
-      isActive: true,
-      roles: ["admin", "teacher", "student", "parent"],
-    },
-    {
-      title: "Academics",
-      url: "#", // Parent item, no link
-      icon: School,
-      roles: ["admin", "teacher", "student", "parent"],
+      label: "Overview",
       items: [
         {
-          title: "Academic Setup",
-          url: "/academics/setup",
-          roles: ["admin"],
-        },
-        {
-          title: "Course Offerings",
-          url: "/course-offerings",
-          roles: ["admin"],
-        },
-        {
-          title: "Classes",
-          url: "/classes",
-          roles: ["admin", "teacher"],
-        },
-        {
-          title: "Subjects",
-          url: "/subjects",
-          roles: ["admin", "teacher"],
-        },
-        {
-          title: "Timetable",
-          url: "/timetable",
-          // Everyone needs to see the schedule
-        },
-        {
-          title: "Attendance",
-          url: "/attendance",
-          // Parents want to see if their kid was present
+          title: "Dashboard",
+          url: "/dashboard",
+          icon: LayoutDashboard,
+          roles: ["admin", "teacher", "student", "parent"],
         },
       ],
     },
     {
-      title: "Learning (LMS)",
-      url: "#",
-      icon: GraduationCap,
-      roles: ["teacher", "student", "admin"], // Parents usually don't need deep LMS access
+      label: "Learning",
+      roles: ["teacher", "student", "admin"],
       items: [
-        // Student: class work first, then certificates, then tasks
         {
           title: "My Subjects",
           url: "/lms/my-subjects",
+          icon: BookOpen,
           roles: ["student"],
         },
         {
           title: "My Courses",
           url: "/lms/my-courses",
+          icon: Presentation,
           roles: ["teacher"],
         },
         {
           title: "Certificate Courses",
           url: "/lms/certificate-courses",
+          icon: Award,
           roles: ["student", "teacher", "admin"],
         },
         {
           title: "My Certificates",
           url: "/lms/my-certificates",
+          icon: BadgeCheck,
           roles: ["student"],
         },
         {
           title: "Assignments",
           url: "/lms/assignments",
+          icon: ClipboardList,
           roles: ["student", "teacher", "admin"],
         },
         {
           title: "Exams",
           url: "/lms/exams",
+          icon: FileText,
           roles: ["student", "teacher", "admin"],
         },
         {
           title: "Marks",
           url: "/lms/marks",
+          icon: GraduationCap,
           roles: ["student", "teacher", "admin"],
         },
         {
           title: "Feedback",
           url: "/lms/feedback",
+          icon: MessageSquare,
           roles: ["student", "teacher", "admin"],
         },
         {
           title: "Study Materials",
           url: "/lms/materials",
+          icon: Library,
           roles: ["student", "teacher", "admin"],
         },
       ],
     },
     {
-      title: "People",
-      url: "#",
-      icon: Users,
+      label: "Academics",
+      roles: ["admin", "teacher", "student", "parent"],
+      items: [
+        {
+          title: "Academic Setup",
+          url: "/academics/setup",
+          icon: Layers,
+          roles: ["admin"],
+        },
+        {
+          title: "Course Offerings",
+          url: "/course-offerings",
+          icon: BookOpen,
+          roles: ["admin"],
+        },
+        {
+          title: "Classes",
+          url: "/classes",
+          icon: Building2,
+          roles: ["admin", "teacher"],
+        },
+        {
+          title: "Subjects",
+          url: "/subjects",
+          icon: Library,
+          roles: ["admin", "teacher"],
+        },
+        {
+          title: "Timetable",
+          url: "/timetable",
+          icon: CalendarDays,
+        },
+        {
+          title: "Attendance",
+          url: "/attendance",
+          icon: UserCheck,
+        },
+      ],
+    },
+    {
+      label: "People",
       roles: ["admin", "teacher"],
       items: [
-        { title: "Students", url: "/users/students" },
+        { title: "Students", url: "/users/students", icon: Users },
         {
           title: "Teachers",
           url: "/users/teachers",
-          roles: ["admin"], // Only Admin can see other Admins
+          icon: GraduationCap,
+          roles: ["admin"],
         },
         {
           title: "Parents",
           url: "/users/parents",
-          roles: ["admin"], // Only Admin can see other Admins
+          icon: Users,
+          roles: ["admin"],
         },
         {
           title: "Admins",
           url: "/users/admins",
-          roles: ["admin"], // Only Admin can see other Admins
+          icon: Shield,
+          roles: ["admin"],
         },
       ],
     },
     {
-      title: "Career",
-      url: "#",
-      icon: BriefcaseBusiness,
+      label: "Career",
       roles: ["admin", "student"],
-      items: [{ title: "Placements", url: "/placements" }],
-    },
-    {
-      title: "Finance",
-      url: "#",
-      icon: Banknote,
-      roles: ["admin"],
       items: [
-        { title: "Fee Collection", url: "/finance/fees" },
+        {
+          title: "Placements",
+          url: "/placements",
+          icon: BriefcaseBusiness,
+        },
       ],
     },
     {
-      title: "System",
-      url: "#",
-      icon: Settings2,
+      label: "Finance",
       roles: ["admin"],
       items: [
-        { title: "School Settings", url: "/settings/general" },
-        { title: "Portal Content", url: "/settings/content" },
-        { title: "Academic Years", url: "/settings/academic-years" },
-        { title: "Roles & Permissions", url: "/settings/roles" },
-        { title: "Activities Log", url: "/activity-logs", roles: ["admin"] },
+        {
+          title: "Fee Collection",
+          url: "/finance/fees",
+          icon: Banknote,
+        },
       ],
     },
-  ] as NavItem[],
+    {
+      label: "System",
+      roles: ["admin"],
+      items: [
+        {
+          title: "School Settings",
+          url: "/settings/general",
+          icon: Settings2,
+        },
+        {
+          title: "Portal Content",
+          url: "/settings/content",
+          icon: ScrollText,
+        },
+        {
+          title: "Academic Years",
+          url: "/settings/academic-years",
+          icon: CalendarDays,
+        },
+        {
+          title: "Roles & Permissions",
+          url: "/settings/roles",
+          icon: Shield,
+        },
+        {
+          title: "Activities Log",
+          url: "/activity-logs",
+          icon: Activity,
+          roles: ["admin"],
+        },
+      ],
+    },
+  ],
 };
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { user, year, setUser } = useAuth();
-  const location = useLocation(); // <--- Get current URL
-  const pathname = location.pathname; // e.g., "/dashboard/analytics"
+  const location = useLocation();
+  const pathname = location.pathname;
   const { state } = useSidebar();
   const isCollapsed = state === "collapsed";
   const navigate = useNavigate();
@@ -234,39 +289,21 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const userRole = (user?.role || "student") as UserRole;
 
-  const filteredNav = useMemo(() => {
-    return sidebardata.navMain
-      .filter((item) => !item.roles || item.roles.includes(userRole))
-      .map((item) => {
-        const childItems = item.items
-          ?.filter(
-            (subItem) => !subItem.roles || subItem.roles.includes(userRole),
-          )
-          .map((subItem) => ({
-            ...subItem,
+  const filteredSections = useMemo(() => {
+    return sidebardata.sections
+      .filter((section) => !section.roles || section.roles.includes(userRole))
+      .map((section) => {
+        const items = section.items
+          .filter((item) => !item.roles || item.roles.includes(userRole))
+          .map((item) => ({
+            ...item,
             isActive:
-              subItem.url === pathname ||
-              (subItem.url !== "/" && pathname.startsWith(subItem.url + "/")),
+              item.url === pathname ||
+              (item.url !== "/" && pathname.startsWith(item.url + "/")),
           }));
-
-        const isChildActive = childItems?.some((sub) => sub.isActive) ?? false;
-        const isMainActive =
-          item.url !== "#" &&
-          (item.url === pathname ||
-            (item.url !== "/" && pathname.startsWith(item.url + "/")));
-
-        return {
-          ...item,
-          isActive: isMainActive || isChildActive,
-          // omit empty submenu so parent becomes a leaf link in NavMain
-          items: childItems && childItems.length > 0 ? childItems : undefined,
-        };
+        return { ...section, items };
       })
-      // Drop groups that only had role-filtered children and no real url
-      .filter((item) => {
-        if (item.url && item.url !== "#") return true;
-        return (item.items?.length ?? 0) > 0;
-      });
+      .filter((section) => section.items.length > 0);
   }, [pathname, userRole]);
 
   const logout = async () => {
@@ -280,15 +317,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       toast.error("Logout failed. Please try again.");
     }
   };
+
   return (
     <Sidebar collapsible="icon" {...props}>
-      <SidebarHeader>
+      <SidebarHeader className="border-b border-sidebar-border/60">
         <TeamSwitcher teams={teams} yearName={year?.name || "Academic year"} />
       </SidebarHeader>
-      <SidebarContent>
-        <NavMain items={filteredNav} />
+      <SidebarContent className="gap-0 px-2 py-3">
+        <NavMain sections={filteredSections} />
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="border-t border-sidebar-border/60 gap-2">
         <div
           className={cn(
             "gap-2",

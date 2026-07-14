@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { resolveCourseImage } from "@/lib/course-images";
 
 const ONBOARDING_KEY = "edunexus_student_onboarding_dismissed";
 
@@ -44,6 +45,8 @@ type CourseCard = {
   id: string;
   title: string;
   subjectName?: string;
+  subjectCode?: string;
+  imageUrl?: string | null;
   progressPct: number;
   mode?: string;
   lastAccessedAt?: string | null;
@@ -371,24 +374,41 @@ function JourneyCard({
 
         {courses.length > 0 && (
           <ul className="space-y-1.5">
-            {courses.map((c) => (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-between rounded-md border border-border/70 bg-background px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50"
-                  onClick={() =>
-                    onCourseClick ? onCourseClick(c.id) : onCta()
-                  }
-                >
-                  <span className="truncate font-medium pr-2">
-                    {c.subjectName || c.title}
-                  </span>
-                  <span className="text-xs tabular-nums text-muted-foreground shrink-0">
-                    {Math.round(c.progressPct)}%
-                  </span>
-                </button>
-              </li>
-            ))}
+            {courses.map((c) => {
+              const thumb = resolveCourseImage({
+                imageUrl: c.imageUrl,
+                title: c.title,
+                subjectName: c.subjectName,
+                subjectCode: c.subjectCode,
+              });
+              return (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-2.5 rounded-md border border-border/70 bg-background px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted/50"
+                    onClick={() =>
+                      onCourseClick ? onCourseClick(c.id) : onCta()
+                    }
+                  >
+                    <span className="h-9 w-14 shrink-0 overflow-hidden rounded-md bg-muted">
+                      <img
+                        src={thumb}
+                        alt=""
+                        className="h-full w-full object-cover"
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                      />
+                    </span>
+                    <span className="truncate font-medium pr-2 flex-1">
+                      {c.subjectName || c.title}
+                    </span>
+                    <span className="text-xs tabular-nums text-muted-foreground shrink-0">
+                      {Math.round(c.progressPct)}%
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
 
