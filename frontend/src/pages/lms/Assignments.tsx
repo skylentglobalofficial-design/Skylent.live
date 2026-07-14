@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import {
   CalendarClock,
@@ -111,10 +112,13 @@ function statusBadgeVariant(status: Assignment["status"]) {
 
 export default function Assignments() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const canManage = user?.role === "admin" || user?.role === "teacher";
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [courseOfferings, setCourseOfferings] = useState<CourseOffering[]>([]);
-  const [courseOfferingId, setCourseOfferingId] = useState("");
+  const [courseOfferingId, setCourseOfferingId] = useState(
+    () => searchParams.get("courseOfferingId") || ""
+  );
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState("");
@@ -133,6 +137,14 @@ export default function Assignments() {
     fetchAssignments();
     if (canManage) fetchCourseOfferings();
   }, [canManage]);
+
+  useEffect(() => {
+    const fromUrl = searchParams.get("courseOfferingId");
+    if (fromUrl) {
+      setCourseOfferingId(fromUrl);
+      setShowCreate(true);
+    }
+  }, [searchParams]);
 
   const fetchAssignments = async () => {
     try {

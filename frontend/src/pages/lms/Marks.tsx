@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/AuthProvider";
@@ -68,9 +69,12 @@ const componentTypes = [
 
 export default function Marks() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const canManage = user?.role === "admin" || user?.role === "teacher";
   const [courseOfferings, setCourseOfferings] = useState<CourseOffering[]>([]);
-  const [selectedCourseId, setSelectedCourseId] = useState("");
+  const [selectedCourseId, setSelectedCourseId] = useState(
+    () => searchParams.get("courseOfferingId") || ""
+  );
   const [components, setComponents] = useState<Component[]>([]);
   const [selectedComponentId, setSelectedComponentId] = useState("");
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
@@ -93,6 +97,13 @@ export default function Marks() {
       fetchScoreReport();
     }
   }, [canManage]);
+
+  useEffect(() => {
+    const fromUrl = searchParams.get("courseOfferingId");
+    if (fromUrl && fromUrl !== selectedCourseId) {
+      setSelectedCourseId(fromUrl);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (!selectedCourseId || !canManage) return;

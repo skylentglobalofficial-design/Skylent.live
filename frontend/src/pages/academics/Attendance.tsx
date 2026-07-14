@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/AuthProvider";
@@ -59,9 +60,12 @@ const statuses = ["PRESENT", "ABSENT", "LATE", "EXCUSED"];
 
 export default function Attendance() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const isStudent = user?.role === "student";
   const [courseOfferings, setCourseOfferings] = useState<CourseOffering[]>([]);
-  const [selectedCourseId, setSelectedCourseId] = useState("");
+  const [selectedCourseId, setSelectedCourseId] = useState(
+    () => searchParams.get("courseOfferingId") || ""
+  );
   const [sessions, setSessions] = useState<AttendanceSession[]>([]);
   const [selectedSessionId, setSelectedSessionId] = useState("");
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
@@ -84,6 +88,13 @@ export default function Attendance() {
 
     fetchCourseOfferings();
   }, [isStudent]);
+
+  useEffect(() => {
+    const fromUrl = searchParams.get("courseOfferingId");
+    if (fromUrl && fromUrl !== selectedCourseId) {
+      setSelectedCourseId(fromUrl);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (!selectedCourseId || isStudent) return;

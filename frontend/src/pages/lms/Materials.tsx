@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 import { Download, Play } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -89,9 +90,12 @@ function CustomVideoPlayer({ url, title }: { url: string; title: string }) {
 
 export default function Materials() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const canManage = user?.role === "admin" || user?.role === "teacher";
   const [courseOfferings, setCourseOfferings] = useState<CourseOffering[]>([]);
-  const [selectedCourseId, setSelectedCourseId] = useState("");
+  const [selectedCourseId, setSelectedCourseId] = useState(
+    () => searchParams.get("courseOfferingId") || ""
+  );
   const [content, setContent] = useState<CourseContent | null>(null);
   const [sectionTitle, setSectionTitle] = useState("");
   const [sectionDescription, setSectionDescription] = useState("");
@@ -108,6 +112,13 @@ export default function Materials() {
   useEffect(() => {
     fetchCourseOfferings();
   }, []);
+
+  useEffect(() => {
+    const fromUrl = searchParams.get("courseOfferingId");
+    if (fromUrl && fromUrl !== selectedCourseId) {
+      setSelectedCourseId(fromUrl);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (selectedCourseId) fetchContent(selectedCourseId);

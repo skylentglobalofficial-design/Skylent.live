@@ -1,11 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { ArrowLeft, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  BookOpen,
+  CalendarDays,
+  ClipboardList,
+  ExternalLink,
+  FileText,
+  GraduationCap,
+  Users,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/AuthProvider";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -15,7 +30,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CourseCard } from "@/components/lms/CourseCard";
+import { resolveCourseImage } from "@/lib/course-images";
 
 type Offering = {
   id?: string;
@@ -41,22 +58,112 @@ type Enrollment = {
   };
 };
 
+type ContentSection = {
+  id?: string;
+  _id?: string;
+  title: string;
+  description?: string;
+  items?: Array<{
+    id?: string;
+    _id?: string;
+    title?: string;
+    type?: string;
+    video?: { title?: string };
+    resource?: { fileUrl?: string };
+  }>;
+};
+
+type Assignment = {
+  id?: string;
+  _id?: string;
+  title: string;
+  dueDate?: string;
+  status?: string;
+  maxMarks?: number;
+  courseOfferingId?: string;
+  courseOffering?: { id?: string; _id?: string };
+  _count?: { submissions?: number };
+};
+
+type Exam = {
+  id?: string;
+  _id?: string;
+  title: string;
+  isActive?: boolean;
+  dueDate?: string;
+  courseOfferingId?: string;
+  courseOffering?: { id?: string; _id?: string };
+};
+
+type AttendanceSession = {
+  id?: string;
+  _id?: string;
+  date: string;
+  topic?: string;
+  isLocked?: boolean;
+};
+
+type AssessmentComponent = {
+  id?: string;
+  _id?: string;
+  name: string;
+  type?: string;
+  maxMarks?: number;
+};
+
+const TABS = [
+  "students",
+  "materials",
+  "assignments",
+  "exams",
+  "attendance",
+  "marks",
+] as const;
+type TabId = (typeof TABS)[number];
+
 function getId(item?: { id?: string; _id?: string } | null) {
   return item?._id || item?.id || "";
 }
 
+function isTab(value: string | null): value is TabId {
+  return !!value && (TABS as readonly string[]).includes(value);
+}
+
 export default function MyCourses() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [offerings, setOfferings] = useState<Offering[]>([]);
-  const [selectedId, setSelectedId] = useState("");
   const [students, setStudents] = useState<Enrollment[]>([]);
+  const [sections, setSections] = useState<ContentSection[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [exams, setExams] = useState<Exam[]>([]);
+  const [sessions, setSessions] = useState<AttendanceSession[]>([]);
+  const [components, setComponents] = useState<AssessmentComponent[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadingStudents, setLoadingStudents] = useState(false);
+  const [loadingTab, setLoadingTab] = useState(false);
+
+  const selectedId = searchParams.get("course") || "";
+  const activeTab: TabId = isTab(searchParams.get("tab"))
+    ? (searchParams.get("tab") as TabId)
+    : "students";
 
   const selected = useMemo(
     () => offerings.find((item) => getId(item) === selectedId),
     [offerings, selectedId]
   );
+
+  const openCourse = (id: string, tab: TabId = "students") => {
+    setSearchParams({ course: id, tab });
+  };
+
+  const setTab = (tab: string) => {
+    if (!selectedId || !isTab(tab)) return;
+    setSearchParams({ course: selectedId, tab });
+  };
+
+  const closeCourse = () => {
+    setSearchParams({});
+  };
 
   useEffect(() => {
     const load = async () => {
@@ -64,7 +171,6 @@ export default function MyCourses() {
       if (!facultyId) return;
       try {
         setLoading(true);
-        // Teacher class courses (academic). Certificate courses have their own nav entry.
         const { data } = await api.get(
           `/course-offerings?facultyId=${facultyId}&mode=ACADEMIC`
         );
@@ -79,104 +185,466 @@ export default function MyCourses() {
     load();
   }, [user]);
 
+  // Load data for the active tab without leaving the course page
   useEffect(() => {
-    const loadStudents = async () => {
-      if (!selectedId) {
-        setStudents([]);
-        return;
-      }
+    if (!selectedId) {
+      setStudents([]);
+      setSections([]);
+      setAssignments([]);
+      setExams([]);
+      setSessions([]);
+      setComponents([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadTab = async () => {
       try {
-        setLoadingStudents(true);
-        const { data } = await api.get(`/course-offerings/${selectedId}/enrollments`);
-        setStudents(Array.isArray(data) ? data : []);
+        setLoadingTab(true);
+
+        if (activeTab === "students") {
+          const { data } = await api.get(
+            `/course-offerings/${selectedId}/enrollments`
+          );
+          if (!cancelled) setStudents(Array.isArray(data) ? data : []);
+          return;
+        }
+
+        if (activeTab === "materials") {
+          const { data } = await api.get(
+            `/course-offerings/${selectedId}/content`
+          );
+          if (!cancelled) setSections(data?.contentSections || []);
+          return;
+        }
+
+        if (activeTab === "assignments") {
+          const { data } = await api.get(
+            `/assignments?courseOfferingId=${selectedId}`
+          );
+          if (!cancelled) setAssignments(Array.isArray(data) ? data : []);
+          return;
+        }
+
+        if (activeTab === "exams") {
+          const { data } = await api.get("/exams");
+          const list = Array.isArray(data) ? data : [];
+          if (!cancelled) {
+            setExams(
+              list.filter((exam: Exam) => {
+                const oid =
+                  exam.courseOfferingId ||
+                  getId(exam.courseOffering) ||
+                  "";
+                return oid === selectedId;
+              })
+            );
+          }
+          return;
+        }
+
+        if (activeTab === "attendance") {
+          const { data } = await api.get(
+            `/attendance/sessions?courseOfferingId=${selectedId}`
+          );
+          if (!cancelled) setSessions(Array.isArray(data) ? data : []);
+          return;
+        }
+
+        if (activeTab === "marks") {
+          const { data } = await api.get(
+            `/assessment-components?courseOfferingId=${selectedId}`
+          );
+          if (!cancelled) setComponents(Array.isArray(data) ? data : []);
+        }
       } catch (error) {
         console.error(error);
-        toast.error("Failed to load enrolled students");
+        toast.error("Failed to load course data");
       } finally {
-        setLoadingStudents(false);
+        if (!cancelled) setLoadingTab(false);
       }
     };
-    loadStudents();
-  }, [selectedId]);
+
+    loadTab();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId, activeTab]);
 
   if (selected) {
+    const cover = resolveCourseImage({
+      imageUrl: selected.imageUrl,
+      title: selected.title,
+      subjectName: selected.subject?.name,
+      subjectCode: selected.subject?.code,
+    });
+    const courseName = selected.subject?.name || selected.title;
+    const toolHref = (path: string) =>
+      `${path}?courseOfferingId=${encodeURIComponent(selectedId)}`;
+
     return (
       <div className="space-y-6 p-6">
-        <div>
-          <Button variant="ghost" className="mb-2 -ml-2" onClick={() => setSelectedId("")}>
-            <ArrowLeft className="mr-2 h-4 w-4" /> All courses
-          </Button>
-          <h1 className="text-3xl font-bold tracking-tight">
-            {selected.subject?.name || selected.title}
-          </h1>
-          <p className="text-muted-foreground">
-            {selected.batch?.name || "Class"} · {selected.semester?.name || "Term"} ·{" "}
-            {selected._count?.enrollments || students.length} students
-          </p>
+        {/* Sticky course header — stays while switching tabs */}
+        <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+          <div className="relative h-28 sm:h-36 w-full bg-muted">
+            <img
+              src={cover}
+              alt=""
+              className="h-full w-full object-cover"
+              referrerPolicy="no-referrer"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/25 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 text-white">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-ml-2 mb-1 text-white/90 hover:bg-white/15 hover:text-white"
+                onClick={closeCourse}
+              >
+                <ArrowLeft className="mr-2 h-4 w-4" /> All courses
+              </Button>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight drop-shadow">
+                {courseName}
+              </h1>
+              <p className="text-sm text-white/85 mt-0.5">
+                {selected.batch?.name || "Class"} ·{" "}
+                {selected.semester?.name || "Term"} ·{" "}
+                {selected._count?.enrollments ?? students.length} students
+              </p>
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <Button asChild>
-            <Link to="/lms/materials">Manage materials</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/lms/assignments">Assignments</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/lms/exams">Exams</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/attendance">Attendance</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/lms/marks">Marks</Link>
-          </Button>
-        </div>
+        <Tabs value={activeTab} onValueChange={setTab} className="gap-4">
+          <TabsList className="h-auto w-full flex-wrap justify-start gap-1 bg-muted/80 p-1">
+            <TabsTrigger value="students" className="gap-1.5">
+              <Users className="h-3.5 w-3.5" />
+              Students
+            </TabsTrigger>
+            <TabsTrigger value="materials" className="gap-1.5">
+              <BookOpen className="h-3.5 w-3.5" />
+              Materials
+            </TabsTrigger>
+            <TabsTrigger value="assignments" className="gap-1.5">
+              <ClipboardList className="h-3.5 w-3.5" />
+              Assignments
+            </TabsTrigger>
+            <TabsTrigger value="exams" className="gap-1.5">
+              <FileText className="h-3.5 w-3.5" />
+              Exams
+            </TabsTrigger>
+            <TabsTrigger value="attendance" className="gap-1.5">
+              <CalendarDays className="h-3.5 w-3.5" />
+              Attendance
+            </TabsTrigger>
+            <TabsTrigger value="marks" className="gap-1.5">
+              <GraduationCap className="h-3.5 w-3.5" />
+              Marks
+            </TabsTrigger>
+          </TabsList>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="h-4 w-4" /> Enrolled students
-            </CardTitle>
-            <CardDescription>
-              Students enrolled in this subject for the selected class.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {loadingStudents ? (
-              <p className="text-sm text-muted-foreground">Loading students…</p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Enrollment No</TableHead>
-                    <TableHead>Email</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {students.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={3} className="text-muted-foreground">
-                        No students enrolled yet.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    students.map((enrollment) => (
-                      <TableRow key={getId(enrollment)}>
-                        <TableCell className="font-medium">
-                          {enrollment.student?.name || "—"}
-                        </TableCell>
-                        <TableCell>{enrollment.student?.enrollmentNo || "—"}</TableCell>
-                        <TableCell>{enrollment.student?.email || "—"}</TableCell>
+          <TabsContent value="students" className="mt-0">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Users className="h-4 w-4" /> Enrolled students
+                </CardTitle>
+                <CardDescription>
+                  Students enrolled in this subject for this class. Switch tabs
+                  above to manage materials, assignments, and more — the course
+                  stays open.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {loadingTab ? (
+                  <p className="text-sm text-muted-foreground">Loading students…</p>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Enrollment No</TableHead>
+                        <TableHead>Email</TableHead>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
+                    </TableHeader>
+                    <TableBody>
+                      {students.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={3} className="text-muted-foreground">
+                            No students enrolled yet.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        students.map((enrollment) => (
+                          <TableRow key={getId(enrollment)}>
+                            <TableCell className="font-medium">
+                              {enrollment.student?.name || "—"}
+                            </TableCell>
+                            <TableCell>
+                              {enrollment.student?.enrollmentNo || "—"}
+                            </TableCell>
+                            <TableCell>
+                              {enrollment.student?.email || "—"}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="materials" className="mt-0 space-y-4">
+            <TabToolbar
+              title="Study materials"
+              description="Sections and items for this course only."
+              actionLabel="Open full materials editor"
+              actionTo={toolHref("/lms/materials")}
+            />
+            <Card>
+              <CardContent className="pt-6">
+                {loadingTab ? (
+                  <p className="text-sm text-muted-foreground">Loading materials…</p>
+                ) : sections.length === 0 ? (
+                  <EmptyState
+                    message="No materials yet for this course."
+                    ctaLabel="Add materials"
+                    ctaTo={toolHref("/lms/materials")}
+                  />
+                ) : (
+                  <div className="space-y-4">
+                    {sections.map((section) => (
+                      <div
+                        key={getId(section)}
+                        className="rounded-xl border p-4"
+                      >
+                        <p className="font-medium">{section.title}</p>
+                        {section.description && (
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            {section.description}
+                          </p>
+                        )}
+                        <ul className="mt-3 space-y-1.5">
+                          {(section.items || []).length === 0 ? (
+                            <li className="text-xs text-muted-foreground">
+                              No items in this section
+                            </li>
+                          ) : (
+                            (section.items || []).map((item) => (
+                              <li
+                                key={getId(item)}
+                                className="flex items-center gap-2 text-sm text-muted-foreground"
+                              >
+                                <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                                {item.title || item.video?.title || "Item"}
+                                {item.type && (
+                                  <Badge variant="outline" className="text-[10px]">
+                                    {item.type}
+                                  </Badge>
+                                )}
+                              </li>
+                            ))
+                          )}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="assignments" className="mt-0 space-y-4">
+            <TabToolbar
+              title="Assignments"
+              description="Assignments linked to this course."
+              actionLabel="Manage assignments"
+              actionTo={toolHref("/lms/assignments")}
+            />
+            <Card>
+              <CardContent className="pt-6">
+                {loadingTab ? (
+                  <p className="text-sm text-muted-foreground">
+                    Loading assignments…
+                  </p>
+                ) : assignments.length === 0 ? (
+                  <EmptyState
+                    message="No assignments for this course yet."
+                    ctaLabel="Create assignment"
+                    ctaTo={toolHref("/lms/assignments")}
+                  />
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Title</TableHead>
+                        <TableHead>Due</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Submissions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {assignments.map((a) => (
+                        <TableRow key={getId(a)}>
+                          <TableCell className="font-medium">{a.title}</TableCell>
+                          <TableCell>
+                            {a.dueDate
+                              ? new Date(a.dueDate).toLocaleDateString()
+                              : "—"}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline">{a.status || "—"}</Badge>
+                          </TableCell>
+                          <TableCell>
+                            {a._count?.submissions ?? "—"}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="exams" className="mt-0 space-y-4">
+            <TabToolbar
+              title="Exams & quizzes"
+              description="Assessments for this course."
+              actionLabel="Open exams"
+              actionTo={toolHref("/lms/exams")}
+            />
+            <Card>
+              <CardContent className="pt-6">
+                {loadingTab ? (
+                  <p className="text-sm text-muted-foreground">Loading exams…</p>
+                ) : exams.length === 0 ? (
+                  <EmptyState
+                    message="No exams for this course yet."
+                    ctaLabel="Create exam"
+                    ctaTo={toolHref("/lms/exams")}
+                  />
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {exams.map((exam) => (
+                      <div
+                        key={getId(exam)}
+                        className="flex items-start justify-between rounded-xl border p-4"
+                      >
+                        <div>
+                          <p className="font-medium">{exam.title}</p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {exam.dueDate
+                              ? `Due ${new Date(exam.dueDate).toLocaleDateString()}`
+                              : "Scheduled"}
+                          </p>
+                        </div>
+                        <Badge variant={exam.isActive ? "default" : "secondary"}>
+                          {exam.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="attendance" className="mt-0 space-y-4">
+            <TabToolbar
+              title="Attendance"
+              description="Sessions recorded for this course."
+              actionLabel="Take attendance"
+              actionTo={toolHref("/attendance")}
+            />
+            <Card>
+              <CardContent className="pt-6">
+                {loadingTab ? (
+                  <p className="text-sm text-muted-foreground">
+                    Loading attendance…
+                  </p>
+                ) : sessions.length === 0 ? (
+                  <EmptyState
+                    message="No attendance sessions yet."
+                    ctaLabel="Mark attendance"
+                    ctaTo={toolHref("/attendance")}
+                  />
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Topic</TableHead>
+                        <TableHead>Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {sessions.map((s) => (
+                        <TableRow key={getId(s)}>
+                          <TableCell>
+                            {new Date(s.date).toLocaleDateString()}
+                          </TableCell>
+                          <TableCell>{s.topic || "—"}</TableCell>
+                          <TableCell>
+                            <Badge variant={s.isLocked ? "secondary" : "outline"}>
+                              {s.isLocked ? "Locked" : "Open"}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="marks" className="mt-0 space-y-4">
+            <TabToolbar
+              title="Marks"
+              description="Assessment components for this course."
+              actionLabel="Enter marks"
+              actionTo={toolHref("/lms/marks")}
+            />
+            <Card>
+              <CardContent className="pt-6">
+                {loadingTab ? (
+                  <p className="text-sm text-muted-foreground">Loading marks…</p>
+                ) : components.length === 0 ? (
+                  <EmptyState
+                    message="No assessment components yet."
+                    ctaLabel="Set up marks"
+                    ctaTo={toolHref("/lms/marks")}
+                  />
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Component</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Max marks</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {components.map((c) => (
+                        <TableRow key={getId(c)}>
+                          <TableCell className="font-medium">{c.name}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline">{c.type || "—"}</Badge>
+                          </TableCell>
+                          <TableCell>{c.maxMarks ?? "—"}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
     );
   }
@@ -186,7 +654,8 @@ export default function MyCourses() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">My Courses</h1>
         <p className="text-muted-foreground">
-          Courses assigned to you. Open a course to see students and jump into teaching tools.
+          Open a course to manage students, materials, assignments, and more in
+          one place — without losing your place.
         </p>
       </div>
 
@@ -199,8 +668,8 @@ export default function MyCourses() {
       ) : offerings.length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center text-muted-foreground">
-            No teaching assignments yet. Ask an admin to create a course offering and assign you
-            as faculty.
+            No teaching assignments yet. Ask an admin to create a course offering
+            and assign you as faculty.
           </CardContent>
         </Card>
       ) : (
@@ -218,7 +687,7 @@ export default function MyCourses() {
                 subjectCode={offering.subject?.code}
                 badge={offering.status || "ACTIVE"}
                 badgeVariant="outline"
-                onClick={() => setSelectedId(id)}
+                onClick={() => openCourse(id, "students")}
               />
             );
           })}
@@ -227,3 +696,50 @@ export default function MyCourses() {
     </div>
   );
 }
+
+function TabToolbar({
+  title,
+  description,
+  actionLabel,
+  actionTo,
+}: {
+  title: string;
+  description: string;
+  actionLabel: string;
+  actionTo: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        <p className="text-sm text-muted-foreground">{description}</p>
+      </div>
+      <Button asChild variant="outline" size="sm">
+        <Link to={actionTo}>
+          {actionLabel}
+          <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
+function EmptyState({
+  message,
+  ctaLabel,
+  ctaTo,
+}: {
+  message: string;
+  ctaLabel: string;
+  ctaTo: string;
+}) {
+  return (
+    <div className="rounded-xl border border-dashed px-6 py-10 text-center">
+      <p className="text-sm text-muted-foreground mb-4">{message}</p>
+      <Button asChild size="sm">
+        <Link to={ctaTo}>{ctaLabel}</Link>
+      </Button>
+    </div>
+  );
+}
+
