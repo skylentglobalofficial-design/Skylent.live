@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { useAuth } from "@/hooks/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -59,6 +60,9 @@ function getId(item?: { id?: string; _id?: string } | null) {
 }
 
 export default function CourseOfferings() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
+
   const [offerings, setOfferings] = useState<Offering[]>([]);
   const [years, setYears] = useState<IdName[]>([]);
   const [programs, setPrograms] = useState<IdName[]>([]);
@@ -166,6 +170,10 @@ export default function CourseOfferings() {
   }, [filteredBatches]);
 
   const createOffering = async () => {
+    if (!isAdmin) {
+      toast.error("Only college admins can create course offerings");
+      return;
+    }
     if (!subjectId || !programId || batchIds.length === 0 || !semesterId || !yearId) {
       toast.error(
         mode === "CERTIFICATE"
@@ -316,6 +324,7 @@ export default function CourseOfferings() {
         </CardContent>
       </Card>
 
+      {isAdmin && (
       <Card>
         <CardHeader>
           <CardTitle>Create course offering</CardTitle>
@@ -580,6 +589,19 @@ export default function CourseOfferings() {
           </div>
         </CardContent>
       </Card>
+      )}
+
+      {!isAdmin && (
+        <Card className="border-dashed">
+          <CardContent className="pt-4 text-sm text-muted-foreground">
+            Course offerings are created by the college admin. Teachers use{" "}
+            <Link className="text-primary underline" to="/lms/my-courses">
+              My Courses
+            </Link>{" "}
+            for classes they are assigned to.
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

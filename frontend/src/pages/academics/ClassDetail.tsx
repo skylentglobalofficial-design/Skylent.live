@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Loader2, Plus, UserMinus, UserPlus } from "lucide-react";
 
 import { api } from "@/lib/api";
+import { useAuth } from "@/hooks/AuthProvider";
 import type { Class, user } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,6 +45,8 @@ type RosterStudent = {
 export default function ClassDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
 
   const [batch, setBatch] = useState<Class | null>(null);
   const [students, setStudents] = useState<RosterStudent[]>([]);
@@ -225,25 +228,27 @@ export default function ClassDetail() {
             </span>
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={openAddExisting}>
-            <UserPlus className="mr-2 h-4 w-4" />
-            Add existing
-          </Button>
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            New student in class
-          </Button>
-        </div>
+        {isAdmin && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={openAddExisting}>
+              <UserPlus className="mr-2 h-4 w-4" />
+              Add existing
+            </Button>
+            <Button onClick={() => setCreateOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              New student in class
+            </Button>
+          </div>
+        )}
       </div>
 
       <Card>
         <CardHeader>
           <CardTitle>Students in this class</CardTitle>
           <CardDescription>
-            Students belong to a class first. When you create course offerings with auto-enroll,
-            everyone on this roster is enrolled. Students added later need “Enroll batch” on the
-            offering.
+            {isAdmin
+              ? "Students belong to a class first. When you create course offerings with auto-enroll, everyone on this roster is enrolled. Students added later need “Enroll batch” on the offering."
+              : "Roster is managed by the college admin. Teachers teach courses they are assigned to."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -253,14 +258,19 @@ export default function ClassDetail() {
                 <TableHead>Name</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead>Enrollment no.</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                {isAdmin && <TableHead className="text-right">Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {students.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="h-28 text-center text-muted-foreground">
-                    No students yet. Add existing accounts or create a new student for this class.
+                  <TableCell
+                    colSpan={isAdmin ? 4 : 3}
+                    className="h-28 text-center text-muted-foreground"
+                  >
+                    {isAdmin
+                      ? "No students yet. Add existing accounts or create a new student for this class."
+                      : "No students in this class yet."}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -271,17 +281,19 @@ export default function ClassDetail() {
                       <TableCell className="font-medium">{s.name}</TableCell>
                       <TableCell>{s.email}</TableCell>
                       <TableCell>{s.enrollmentNo || "—"}</TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-red-600"
-                          onClick={() => removeStudent(sid)}
-                        >
-                          <UserMinus className="mr-1 h-4 w-4" />
-                          Remove
-                        </Button>
-                      </TableCell>
+                      {isAdmin && (
+                        <TableCell className="text-right">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-red-600"
+                            onClick={() => removeStudent(sid)}
+                          >
+                            <UserMinus className="mr-1 h-4 w-4" />
+                            Remove
+                          </Button>
+                        </TableCell>
+                      )}
                     </TableRow>
                   );
                 })

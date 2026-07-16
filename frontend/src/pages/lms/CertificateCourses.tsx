@@ -86,9 +86,11 @@ export default function CertificateCourses() {
       ) : offerings.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
-            {isTeacher
+            {user?.role === "admin"
               ? "No certificate courses yet. Create one from Course Offerings with mode “Certificate”."
-              : "You are not enrolled in any certificate courses yet."}
+              : user?.role === "teacher"
+                ? "No certificate courses assigned yet. Ask a college admin to create and assign one."
+                : "You are not enrolled in any certificate courses yet."}
           </CardContent>
         </Card>
       ) : (

@@ -8,6 +8,7 @@ import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { api } from "@/lib/api";
+import { useAuth } from "@/hooks/AuthProvider";
 import UserTable from "@/components/users/UserTable";
 import UserDialog from "@/components/users/UserDialog";
 import {
@@ -33,6 +34,8 @@ export default function UserManagementPage({
   title,
   description,
 }: Props) {
+  const { user: currentUser } = useAuth();
+  const isAdmin = currentUser?.role === "admin";
   const [searchParams, setSearchParams] = useSearchParams();
   const [users, setUsers] = useState<user[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
@@ -156,10 +159,12 @@ export default function UserManagementPage({
         </div>
         <div className="flex gap-2 flex-wrap">
           <Search search={search} setSearch={setSearch} title={`${role}s`} />
-          <Button onClick={handleCreate}>
-            <Plus className="mr-2 h-4 w-4" /> Add{" "}
-            {role.charAt(0).toUpperCase() + role.slice(1)}
-          </Button>
+          {isAdmin && (
+            <Button onClick={handleCreate}>
+              <Plus className="mr-2 h-4 w-4" /> Add{" "}
+              {role.charAt(0).toUpperCase() + role.slice(1)}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -201,20 +206,23 @@ export default function UserManagementPage({
         setIsDeleteOpen={setIsDeleteOpen}
         setEditingUser={setEditingUser}
         setIsFormOpen={setIsFormOpen}
+        canManage={isAdmin}
         pageNum={page}
         setPageNum={setPage}
         users={users}
         totalPages={totalPages}
       />
 
-      <UserDialog
-        open={isFormOpen}
-        setOpen={setIsFormOpen}
-        editingUser={editingUser}
-        role={role}
-        defaultBatchId={defaultBatchId}
-        onSuccess={fetchUsers}
-      />
+      {isAdmin && (
+        <UserDialog
+          open={isFormOpen}
+          setOpen={setIsFormOpen}
+          editingUser={editingUser}
+          role={role}
+          defaultBatchId={defaultBatchId}
+          onSuccess={fetchUsers}
+        />
+      )}
 
       <CustomAlert
         handleDelete={handleDelete}

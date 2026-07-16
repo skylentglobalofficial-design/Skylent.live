@@ -158,13 +158,13 @@ export const sidebardata: { sections: NavSection[] } = {
           title: "Classes",
           url: "/classes",
           icon: Building2,
-          roles: ["admin", "teacher"],
+          roles: ["admin"],
         },
         {
           title: "Subjects",
           url: "/subjects",
           icon: Library,
-          roles: ["admin", "teacher"],
+          roles: ["admin"],
         },
         {
           title: "Timetable",
@@ -180,26 +180,23 @@ export const sidebardata: { sections: NavSection[] } = {
     },
     {
       label: "People",
-      roles: ["admin", "teacher"],
+      roles: ["admin"],
       items: [
         { title: "Students", url: "/users/students", icon: Users },
         {
           title: "Teachers",
           url: "/users/teachers",
           icon: GraduationCap,
-          roles: ["admin"],
         },
         {
           title: "Parents",
           url: "/users/parents",
           icon: Users,
-          roles: ["admin"],
         },
         {
           title: "Admins",
           url: "/users/admins",
           icon: Shield,
-          roles: ["admin"],
         },
       ],
     },

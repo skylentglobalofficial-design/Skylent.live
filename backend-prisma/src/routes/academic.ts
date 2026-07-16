@@ -540,7 +540,7 @@ router.get("/subjects", authenticate, requireOrganization, async (req, res, next
 router.post(
   "/subjects",
   authenticate,
-  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN, UserRole.FACULTY),
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
   requireOrganization,
   validate({ body: subjectSchema }),
   async (req, res, next) => {
@@ -559,7 +559,7 @@ router.post(
 router.patch(
   "/subjects/:id",
   authenticate,
-  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN, UserRole.FACULTY),
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
   requireOrganization,
   validate({ params: courseOfferingParamsSchema, body: subjectUpdateSchema }),
   async (req, res, next) => {

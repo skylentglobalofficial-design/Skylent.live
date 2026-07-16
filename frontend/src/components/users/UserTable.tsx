@@ -33,6 +33,7 @@ interface Props {
   setIsDeleteOpen: (open: boolean) => void;
   setEditingUser: (user: user | null) => void;
   setIsFormOpen: (open: boolean) => void;
+  canManage?: boolean;
   users: user[];
   pageNum: number;
   setPageNum: (page: number) => void;
@@ -46,12 +47,14 @@ const UserTable = ({
   setIsDeleteOpen,
   setEditingUser,
   setIsFormOpen,
+  canManage = true,
   pageNum,
   setPageNum,
   users,
   totalPages,
 }: Props) => {
   const handleEdit = (user: user) => {
+    if (!canManage) return;
     setEditingUser(user);
     setIsFormOpen(true);
   };
@@ -65,7 +68,7 @@ const UserTable = ({
             {role === "teacher" && <TableHead>Subjects</TableHead>}
             {/* Show Class only for students */}
             {role === "student" && <TableHead>Class</TableHead>}
-            <TableHead className="text-right">Actions</TableHead>
+            {canManage && <TableHead className="text-right">Actions</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -122,30 +125,32 @@ const UserTable = ({
                     )}
                   </TableCell>
                 )}
-                <TableCell className="text-right">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" className="h-8 w-8 p-0">
-                        <MoreHorizontal className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                      <DropdownMenuItem onClick={() => handleEdit(user)}>
-                        <Pencil className="mr-2 h-4 w-4" /> Edit
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="text-red-600"
-                        onClick={() => {
-                          setDeleteId(user._id);
-                          setIsDeleteOpen(true);
-                        }}
-                      >
-                        <Trash2 className="mr-2 h-4 w-4" /> Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
+                {canManage && (
+                  <TableCell className="text-right">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" className="h-8 w-8 p-0">
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <DropdownMenuItem onClick={() => handleEdit(user)}>
+                          <Pencil className="mr-2 h-4 w-4" /> Edit
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-red-600"
+                          onClick={() => {
+                            setDeleteId(user._id);
+                            setIsDeleteOpen(true);
+                          }}
+                        >
+                          <Trash2 className="mr-2 h-4 w-4" /> Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                )}
               </TableRow>
             ))
           )}

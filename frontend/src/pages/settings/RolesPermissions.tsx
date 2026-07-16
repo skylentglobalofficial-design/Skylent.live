@@ -10,12 +10,28 @@ const roles = [
   {
     name: "College Admin",
     scope: "Single college",
-    permissions: ["Users", "Academics", "Timetable", "Fees", "Reports"],
+    permissions: [
+      "Users",
+      "Classes",
+      "Subjects",
+      "Course offerings",
+      "Academic setup",
+      "Timetable",
+      "Fees",
+      "Reports",
+    ],
   },
   {
     name: "Faculty",
     scope: "Assigned courses",
-    permissions: ["Content", "Assignments", "Exams", "Attendance", "Marks"],
+    permissions: [
+      "My courses (assigned)",
+      "Content / materials",
+      "Assignments",
+      "Exams",
+      "Attendance",
+      "Marks",
+    ],
   },
   {
     name: "Student",

@@ -25,6 +25,8 @@ interface Props {
   loading: boolean;
   onEdit: (cls: Class) => void;
   onDelete: (id: string) => void;
+  /** When false, hide create/edit/delete-style actions (teachers/viewers). */
+  canManage?: boolean;
   page: number;
   setPage: (page: number) => void;
   totalPages: number;
@@ -34,6 +36,7 @@ const ClassTable = ({
   loading,
   onEdit,
   onDelete,
+  canManage = true,
   page,
   setPage,
   totalPages,
@@ -110,19 +113,24 @@ const ClassTable = ({
                       <DropdownMenuLabel>Actions</DropdownMenuLabel>
                       <DropdownMenuItem asChild>
                         <Link to={`/classes/${cls._id}`}>
-                          <Users className="mr-2 h-4 w-4" /> Manage students
+                          <Users className="mr-2 h-4 w-4" />{" "}
+                          {canManage ? "Manage students" : "View roster"}
                         </Link>
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => onEdit(cls)}>
-                        <Pencil className="mr-2 h-4 w-4" /> Edit Details
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="text-red-400 dark:hover:text-red-600 hover:text-red-600"
-                        onClick={() => onDelete(cls._id)}
-                      >
-                        <Trash2 className="mr-2 size-4 text-red-400 dark:hover:text-red-600 hover:text-red-600" />{" "}
-                        Delete Class
-                      </DropdownMenuItem>
+                      {canManage && (
+                        <>
+                          <DropdownMenuItem onClick={() => onEdit(cls)}>
+                            <Pencil className="mr-2 h-4 w-4" /> Edit Details
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="text-red-400 dark:hover:text-red-600 hover:text-red-600"
+                            onClick={() => onDelete(cls._id)}
+                          >
+                            <Trash2 className="mr-2 size-4 text-red-400 dark:hover:text-red-600 hover:text-red-600" />{" "}
+                            Delete Class
+                          </DropdownMenuItem>
+                        </>
+                      )}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </TableCell>

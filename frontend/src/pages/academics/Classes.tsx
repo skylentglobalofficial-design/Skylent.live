@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Plus } from "lucide-react";
 
 import { api } from "@/lib/api";
+import { useAuth } from "@/hooks/AuthProvider";
 
 import { Button } from "@/components/ui/button";
 import type { Class, pagination } from "@/types";
@@ -12,6 +13,9 @@ import ClassTable from "@/components/classes/ClassTable";
 import ClassForm from "@/components/classes/ClassForm";
 
 const Classes = () => {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
+
   // it's the same as users/academics-year components
   const [classes, setClasses] = useState<Class[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,28 +74,40 @@ const Classes = () => {
   }, [pageNum, debouncedSearch]);
 
   const handleCreate = () => {
+    if (!isAdmin) {
+      toast.error("Only college admins can create classes");
+      return;
+    }
     setEditingClass(null);
     setIsFormOpen(true);
   };
 
   const handleEdit = (cls: Class) => {
+    if (!isAdmin) {
+      toast.error("Only college admins can edit classes");
+      return;
+    }
     setEditingClass(cls);
     setIsFormOpen(true);
   };
 
   const handleDeleteClick = (id: string) => {
+    if (!isAdmin) {
+      toast.error("Only college admins can delete classes");
+      return;
+    }
     setDeleteId(id);
     setIsDeleteOpen(true);
   };
 
   const confirmDelete = async () => {
-    if (!deleteId) return;
+    if (!deleteId || !isAdmin) return;
     try {
       await api.delete(`/classes/delete/${deleteId}`);
       toast.success("Class deleted successfully");
       fetchClasses(); // to refresh the list
     } catch (error: any) {
-      toast.error("Failed to delete class");
+      toast.error(error.response?.data?.message || "Failed to delete class");
     } finally {
       setIsDeleteOpen(false);
       setDeleteId(null);
@@ -106,13 +122,16 @@ const Classes = () => {
           <p className="text-muted-foreground">
             Sections/batches for a program. Open a class to manage its student roster —
             then assign subjects via Course Offerings.
+            {!isAdmin && " (View only — college admin manages structure.)"}
           </p>
         </div>
         <div className="flex gap-2">
           <Search search={search} setSearch={setSearch} title="Classes" />
-          <Button onClick={handleCreate}>
-            <Plus className="mr-2 h-4 w-4" /> Create Class
-          </Button>
+          {isAdmin && (
+            <Button onClick={handleCreate}>
+              <Plus className="mr-2 h-4 w-4" /> Create Class
+            </Button>
+          )}
         </div>
       </div>
       {/* table */}
@@ -121,25 +140,30 @@ const Classes = () => {
         loading={loading}
         onEdit={handleEdit}
         onDelete={handleDeleteClick}
+        canManage={isAdmin}
         page={pageNum}
         setPage={setPageNum}
         totalPages={totalPages}
       />
       {/* form */}
-      <ClassForm
-        open={isFormOpen}
-        onOpenChange={setIsFormOpen}
-        initialData={editingClass}
-        onSuccess={fetchClasses}
-      />
+      {isAdmin && (
+        <ClassForm
+          open={isFormOpen}
+          onOpenChange={setIsFormOpen}
+          initialData={editingClass}
+          onSuccess={fetchClasses}
+        />
+      )}
       {/* alert */}
-      <CustomAlert
-        handleDelete={confirmDelete}
-        isOpen={isDeleteOpen}
-        setIsOpen={setIsDeleteOpen}
-        title="Delete Class"
-        description="Are you sure you want to delete this class? This action cannot be undone."
-      />
+      {isAdmin && (
+        <CustomAlert
+          handleDelete={confirmDelete}
+          isOpen={isDeleteOpen}
+          setIsOpen={setIsDeleteOpen}
+          title="Delete Class"
+          description="Are you sure you want to delete this class? This action cannot be undone."
+        />
+      )}
     </div>
   );
 };
