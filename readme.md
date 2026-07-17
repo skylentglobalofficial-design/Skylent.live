@@ -104,3 +104,25 @@ npm run prisma:prod -- migrate deploy
 ```
 
 Do not run `migrate dev`, `db push`, `migrate reset`, or seed commands on production.
+
+## Sync to Neon
+
+After local work is tested:
+
+```bash
+git status
+git add .
+git commit -m "your message"
+git push origin main
+```
+
+Apply migrations to Neon:
+
+```bash
+cd backend-prisma
+npm run build
+npm run prisma:prod -- migrate status
+npm run prisma:prod -- migrate deploy
+```
+
+Do not seed Neon unless you intentionally want demo data there.
