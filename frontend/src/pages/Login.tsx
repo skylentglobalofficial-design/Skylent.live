@@ -61,7 +61,7 @@ const Login = () => {
       </div>
 
       {/* Form panel */}
-      <div className="flex items-center justify-center bg-white px-6 py-12 force-light">
+      <div className="flex items-center justify-center bg-white text-slate-900 px-6 py-12 force-light">
         <div className="w-full max-w-[400px]">
           <Link to="/" className="mb-10 flex items-center gap-2.5 lg:hidden">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600">

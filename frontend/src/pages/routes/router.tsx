@@ -30,6 +30,7 @@ import MyCourses from "@/pages/lms/MyCourses";
 import CertificateCourses from "@/pages/lms/CertificateCourses";
 import CourseLearn from "@/pages/lms/CourseLearn";
 import MyCertificates from "@/pages/lms/MyCertificates";
+import CollegesPage from "@/pages/platform/CollegesPage";
 
 export const router = createBrowserRouter([
   {
@@ -43,6 +44,7 @@ export const router = createBrowserRouter([
         element: <PrivateRoutes />, // Assuming PrivateRoutes is imported
         children: [
           { path: "dashboard", element: <Dashboard /> },
+          { path: "platform/colleges", element: <CollegesPage /> },
           { path: "activity-logs", element: <ActivityLogs /> },
           { path: "settings/academic-years", element: <AcademicYear /> },
           { path: "settings/general", element: <GeneralSettings /> },
