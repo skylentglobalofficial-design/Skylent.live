@@ -47,6 +47,7 @@ export function clearAuthSession() {
 export function toUiRole(role?: string) {
   switch (role) {
     case "SUPER_ADMIN":
+      return "super_admin";
     case "ORG_ADMIN":
       return "admin";
     case "FACULTY":
@@ -64,6 +65,8 @@ export function toUiRole(role?: string) {
 
 export function toApiRole(role?: string) {
   switch (role) {
+    case "super_admin":
+      return "SUPER_ADMIN";
     case "admin":
       return "ORG_ADMIN";
     case "teacher":

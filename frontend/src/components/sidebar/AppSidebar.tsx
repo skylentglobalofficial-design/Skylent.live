@@ -73,7 +73,18 @@ export const sidebardata: { sections: NavSection[] } = {
           title: "Dashboard",
           url: "/dashboard",
           icon: LayoutDashboard,
-          roles: ["admin", "teacher", "student", "open_student", "parent"],
+          roles: ["super_admin", "admin", "teacher", "student", "open_student", "parent"],
+        },
+      ],
+    },
+    {
+      label: "Platform Admin",
+      roles: ["super_admin"],
+      items: [
+        {
+          title: "Colleges",
+          url: "/platform/colleges",
+          icon: Building2,
         },
       ],
     },

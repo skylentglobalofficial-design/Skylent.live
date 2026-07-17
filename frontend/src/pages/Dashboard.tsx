@@ -19,6 +19,8 @@ import {
   StudentHome,
   type StudentHomeData,
 } from "@/components/dashboard/StudentHome";
+// Import SuperAdminHome
+import { SuperAdminHome, type SuperAdminDashboardData } from "@/components/dashboard/SuperAdminHome";
 
 type DashboardViewData = {
   totalStudents?: number;
@@ -103,11 +105,17 @@ export default function Dashboard() {
   }
 
   const role = user?.role || "student";
-  const isAdmin = role === "admin";
-  const isParent = role === "parent";
+  const isSuperAdmin = role === "SUPER_ADMIN" || role === "super_admin";
+  const isAdmin = role === "admin" || role === "ORG_ADMIN";
+  const isParent = role === "parent" || role === "PARENT";
+  const isFaculty = role === "teacher" || role === "FACULTY";
+
+  if (isSuperAdmin) {
+    return <SuperAdminHome data={statsData as unknown as SuperAdminDashboardData} />;
+  }
 
   // Independent certification learner — cert courses only
-  if (role === "open_student") {
+  if (role === "open_student" || role === "OPEN_STUDENT") {
     const continueId =
       (statsData as any).continueCourseId ||
       (statsData as any).continueCourse?.courseOffering?.id ||
@@ -179,7 +187,7 @@ export default function Dashboard() {
   }
 
   // Dedicated student home — clearer journeys for new users
-  if (role === "student") {
+  if (role === "student" || role === "STUDENT") {
     return (
       <StudentHome
         userName={user?.name}
@@ -210,7 +218,7 @@ export default function Dashboard() {
           {isAdmin && (
             <Button onClick={() => navigate("/users/students")}>Manage Students</Button>
           )}
-          {role === "teacher" && (
+          {isFaculty && (
             <Button onClick={() => navigate("/lms/exams")}>Create Quiz</Button>
           )}
         </div>
@@ -307,7 +315,7 @@ export default function Dashboard() {
           </div>
         )}
 
-        {role === "teacher" &&
+        {isFaculty &&
           (statsData.todaySchedule || []).length > 0 && (
             <div className="col-span-4 space-y-4">
               <Card>
@@ -383,10 +391,11 @@ export default function Dashboard() {
 }
 
 function dashboardPath(role?: string) {
-  if (role === "admin") return "/dashboard/admin";
-  if (role === "teacher") return "/dashboard/faculty";
-  if (role === "parent") return "/dashboard/parent";
-  if (role === "open_student") return "/dashboard/open-student";
+  if (role === "SUPER_ADMIN" || role === "super_admin") return "/dashboard/superadmin";
+  if (role === "ORG_ADMIN" || role === "admin") return "/dashboard/admin";
+  if (role === "FACULTY" || role === "teacher") return "/dashboard/faculty";
+  if (role === "PARENT" || role === "parent") return "/dashboard/parent";
+  if (role === "OPEN_STUDENT" || role === "open_student") return "/dashboard/open-student";
   return "/dashboard/student";
 }
 
@@ -402,7 +411,11 @@ function formatDate(value?: string | Date | null) {
 }
 
 function normalizeDashboardStats(role: string | undefined, data: any): DashboardViewData {
-  if (role === "admin") {
+  if (role === "super_admin" || role === "SUPER_ADMIN") {
+    return data;
+  }
+
+  if (role === "admin" || role === "ORG_ADMIN") {
     return {
       totalStudents: data.students ?? 0,
       totalTeachers: data.faculty ?? 0,
