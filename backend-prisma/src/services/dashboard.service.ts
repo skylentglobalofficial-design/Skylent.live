@@ -4,6 +4,7 @@ import {
   DayOfWeek,
   ExamStatus,
   UserRole,
+  PaymentStatus,
 } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 
@@ -473,5 +474,72 @@ export async function getOrgAdminDashboard(organizationId: string) {
     courseOfferings,
     activeTimetables,
     publishedResults,
+  };
+}
+
+export async function getSuperAdminDashboard() {
+  const organizations = await prisma.organization.findMany({
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      subscriptionStatus: true,
+      isActive: true,
+      createdAt: true,
+    },
+  });
+
+  const studentCounts = await prisma.user.groupBy({
+    by: ["organizationId"],
+    where: { role: UserRole.STUDENT, organizationId: { not: null } },
+    _count: { _all: true },
+  });
+  const facultyCounts = await prisma.user.groupBy({
+    by: ["organizationId"],
+    where: { role: UserRole.FACULTY, organizationId: { not: null } },
+    _count: { _all: true },
+  });
+
+  const pendingInvoices = await prisma.invoice.groupBy({
+    by: ["organizationId"],
+    where: { status: { in: [PaymentStatus.PENDING, PaymentStatus.OVERDUE] } },
+    _sum: { amount: true },
+  });
+
+  const studentCountMap = new Map(studentCounts.map((s) => [s.organizationId, s._count._all]));
+  const facultyCountMap = new Map(facultyCounts.map((s) => [s.organizationId, s._count._all]));
+  const pendingMap = new Map(pendingInvoices.map((i) => [i.organizationId, Number(i._sum.amount || 0)]));
+
+  const totalColleges = organizations.length;
+  const activeColleges = organizations.filter((o) => o.isActive).length;
+  let totalPendingRevenue = 0;
+
+  const tableData = organizations.map((org) => {
+    const students = studentCountMap.get(org.id) || 0;
+    const faculty = facultyCountMap.get(org.id) || 0;
+    const pendingPayment = pendingMap.get(org.id) || 0;
+
+    totalPendingRevenue += pendingPayment;
+
+    return {
+      id: org.id,
+      name: org.name,
+      slug: org.slug,
+      subscriptionStatus: org.subscriptionStatus,
+      isActive: org.isActive,
+      students,
+      faculty,
+      pendingPayment,
+    };
+  });
+
+  return {
+    stats: {
+      totalColleges,
+      activeColleges,
+      totalPendingRevenue,
+    },
+    colleges: tableData,
   };
 }

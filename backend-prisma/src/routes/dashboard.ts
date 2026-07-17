@@ -7,6 +7,7 @@ import {
   getOrgAdminDashboard,
   getParentDashboard,
   getStudentDashboard,
+  getSuperAdminDashboard,
 } from "../services/dashboard.service.js";
 
 const router = Router();
@@ -84,11 +85,25 @@ router.get(
 router.get(
   "/dashboard/admin",
   authenticate,
-  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
+  requireRole(UserRole.ORG_ADMIN),
   requireOrganization,
   async (req, res, next) => {
     try {
       const dashboard = await getOrgAdminDashboard(req.organizationId!);
+      res.json({ status: "success", data: dashboard });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/dashboard/superadmin",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  async (req, res, next) => {
+    try {
+      const dashboard = await getSuperAdminDashboard();
       res.json({ status: "success", data: dashboard });
     } catch (error) {
       next(error);
