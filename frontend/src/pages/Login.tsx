@@ -83,15 +83,18 @@ const Login = () => {
 
           <UniversalUserForm type="login" />
 
-          <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5">
+          <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 space-y-2">
             <p className="text-center text-xs leading-relaxed text-slate-500">
-              Need an account? Contact your college admin or{" "}
-              <a
-                href="mailto:support@skylent.education"
+              College account? Contact your institute admin.
+            </p>
+            <p className="text-center text-xs leading-relaxed text-slate-500">
+              Bought a certificate course only?{" "}
+              <Link
+                to="/register-open"
                 className="font-medium text-blue-600 hover:text-blue-700"
               >
-                request access
-              </a>
+                Create an open learner account
+              </Link>
               .
             </p>
           </div>

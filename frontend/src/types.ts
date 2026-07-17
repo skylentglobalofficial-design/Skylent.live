@@ -1,4 +1,9 @@
-export type UserRole = "admin" | "teacher" | "student" | "parent";
+export type UserRole =
+  | "admin"
+  | "teacher"
+  | "student"
+  | "open_student"
+  | "parent";
 
 export interface pagination {
   total: number;

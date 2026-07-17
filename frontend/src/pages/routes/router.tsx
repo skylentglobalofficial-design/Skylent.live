@@ -1,6 +1,7 @@
 import { createBrowserRouter } from "react-router"; // Keeping your requested import
 import Home from "@/pages/Home";
 import Login from "@/pages/Login";
+import RegisterOpen from "@/pages/RegisterOpen";
 import PrivateRoutes from "@/pages/routes/PrivateRoutes";
 import Dashboard from "@/pages/Dashboard";
 import AcademicYear from "@/pages/settings/academic-year";
@@ -36,6 +37,7 @@ export const router = createBrowserRouter([
       // public routes
       { index: true, element: <Home /> },
       { path: "login", element: <Login /> },
+      { path: "register-open", element: <RegisterOpen /> },
       // protected routes would go here
       {
         element: <PrivateRoutes />, // Assuming PrivateRoutes is imported

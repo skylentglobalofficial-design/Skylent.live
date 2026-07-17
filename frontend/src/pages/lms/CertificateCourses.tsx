@@ -31,15 +31,16 @@ export default function CertificateCourses() {
   const { user } = useAuth();
   const [offerings, setOfferings] = useState<Offering[]>([]);
   const [loading, setLoading] = useState(true);
-  const isStudent = user?.role === "student";
+  const isLearner = user?.role === "student" || user?.role === "open_student";
   const isTeacher = user?.role === "teacher" || user?.role === "admin";
+  const isOpenStudent = user?.role === "open_student";
 
   useEffect(() => {
     const load = async () => {
       try {
         setLoading(true);
         const params = new URLSearchParams({ mode: "CERTIFICATE" });
-        if (isStudent) {
+        if (isLearner) {
           const studentId = user?._id || (user as any)?.id;
           if (studentId) params.set("studentId", studentId);
         }
@@ -57,7 +58,7 @@ export default function CertificateCourses() {
       }
     };
     load();
-  }, [user, isStudent]);
+  }, [user, isLearner]);
 
   return (
     <div className="space-y-6 p-6">
@@ -65,10 +66,12 @@ export default function CertificateCourses() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Certificate Courses</h1>
           <p className="text-muted-foreground">
-            Self-paced video playlists. Complete every required item to unlock your certificate.
+            {isOpenStudent
+              ? "Courses you purchased as an independent learner. Complete every required item to unlock your certificate."
+              : "Self-paced video playlists. Complete every required item to unlock your certificate."}
           </p>
         </div>
-        {isStudent && (
+        {isLearner && (
           <Button asChild variant="outline">
             <Link to="/lms/my-certificates">
               <Award className="mr-2 h-4 w-4" /> My certificates
@@ -90,7 +93,9 @@ export default function CertificateCourses() {
               ? "No certificate courses yet. Create one from Course Offerings with mode “Certificate”."
               : user?.role === "teacher"
                 ? "No certificate courses assigned yet. Ask a college admin to create and assign one."
-                : "You are not enrolled in any certificate courses yet."}
+                : isOpenStudent
+                  ? "No purchased courses yet. After purchase you will see them here."
+                  : "You are not enrolled in any certificate courses yet."}
           </CardContent>
         </Card>
       ) : (
@@ -114,9 +119,9 @@ export default function CertificateCourses() {
                 subjectCode={offering.subject?.code}
                 badge="Certificate"
                 badgeVariant="secondary"
-                showProgress={isStudent}
+                showProgress={isLearner}
                 progressPct={progressPct}
-                ctaLabel={isStudent ? "Continue learning" : "Open course"}
+                ctaLabel={isLearner ? "Continue learning" : "Open course"}
                 ctaTo={`/lms/courses/${id}/learn`}
                 footer={
                   isTeacher ? (

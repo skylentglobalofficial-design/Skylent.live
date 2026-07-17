@@ -20,7 +20,10 @@ const PrivateRoutes = () => {
     return <Navigate to="/login" replace />;
   }
 
-  if (!year) {
+  // Independent certification learners are not tied to college academic years
+  const isOpenStudent = user.role === "open_student";
+
+  if (!year && !isOpenStudent) {
     // Scenario A: Admin needs to create a year
     if (user.role === "admin") {
       // CRITICAL: Only redirect if they are NOT ALREADY on the settings page.

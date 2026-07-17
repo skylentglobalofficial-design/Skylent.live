@@ -3,6 +3,11 @@ import { ContentType, ItemProgressStatus, ItemType, UserRole } from "@prisma/cli
 import { z } from "zod";
 import { authenticate, requireOrganization, requireRole, validate } from "../middleware/index.js";
 import {
+  resolveOrgForCourseOffering,
+  resolveOrgForItem,
+  resolveOrgForVideo,
+} from "../lib/learner-org.js";
+import {
   createContentSection,
   createResourceItem,
   createTextItem,
@@ -83,13 +88,13 @@ const videoWatchSchema = z.object({
 router.get(
   "/course-offerings/:id/content",
   authenticate,
-  requireOrganization,
   validate({ params: courseParamsSchema }),
   async (req, res, next) => {
     try {
       const { id } = req.params as { id: string };
+      const organizationId = await resolveOrgForCourseOffering(req.user!, id);
       const content = await getCourseContent({
-        organizationId: req.organizationId!,
+        organizationId,
         courseOfferingId: id,
         actor: req.user!,
       });
@@ -104,13 +109,13 @@ router.get(
 router.get(
   "/course-offerings/:id/progress",
   authenticate,
-  requireOrganization,
   validate({ params: courseParamsSchema }),
   async (req, res, next) => {
     try {
       const { id } = req.params as { id: string };
+      const organizationId = await resolveOrgForCourseOffering(req.user!, id);
       const progress = await getCourseProgress({
-        organizationId: req.organizationId!,
+        organizationId,
         courseOfferingId: id,
         actor: req.user!,
       });
@@ -217,14 +222,14 @@ router.post(
 router.patch(
   "/items/:id/progress",
   authenticate,
-  requireRole(UserRole.STUDENT),
-  requireOrganization,
+  requireRole(UserRole.STUDENT, UserRole.OPEN_STUDENT),
   validate({ params: itemParamsSchema, body: progressSchema }),
   async (req, res, next) => {
     try {
       const { id } = req.params as { id: string };
+      const organizationId = await resolveOrgForItem(req.user!, id);
       const progress = await updateItemProgress({
-        organizationId: req.organizationId!,
+        organizationId,
         itemId: id,
         studentId: req.user!.id,
         status: req.body.status,
@@ -241,14 +246,14 @@ router.patch(
 router.patch(
   "/videos/:id/watch",
   authenticate,
-  requireRole(UserRole.STUDENT),
-  requireOrganization,
+  requireRole(UserRole.STUDENT, UserRole.OPEN_STUDENT),
   validate({ params: videoParamsSchema, body: videoWatchSchema }),
   async (req, res, next) => {
     try {
       const { id } = req.params as { id: string };
+      const organizationId = await resolveOrgForVideo(req.user!, id);
       const watch = await updateVideoWatch({
-        organizationId: req.organizationId!,
+        organizationId,
         videoId: id,
         studentId: req.user!.id,
         lastPositionSec: req.body.lastPositionSec,

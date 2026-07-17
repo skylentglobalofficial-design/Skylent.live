@@ -607,7 +607,6 @@ router.delete(
 router.get(
   "/course-offerings",
   authenticate,
-  requireOrganization,
   validate({ query: courseOfferingQuerySchema }),
   async (req, res, next) => {
     try {
@@ -618,7 +617,7 @@ router.get(
       if (req.user!.role === UserRole.FACULTY) {
         facultyId = req.user!.id;
       }
-      if (req.user!.role === UserRole.STUDENT) {
+      if (req.user!.role === UserRole.STUDENT || req.user!.role === UserRole.OPEN_STUDENT) {
         studentId = req.user!.id;
       }
       if (req.user!.role === UserRole.PARENT) {
@@ -626,10 +625,26 @@ router.get(
         studentId = studentId || undefined;
       }
 
+      // Open students have no org JWT — list only by enrollment (studentId forced above)
+      if (req.user!.role === UserRole.OPEN_STUDENT) {
+        res.json({
+          status: "success",
+          data: await listCourseOfferings({
+            studentId: req.user!.id,
+            mode: (req.query.mode as CourseMode | undefined) ?? CourseMode.CERTIFICATE,
+          }),
+        });
+        return;
+      }
+
+      if (!req.organizationId) {
+        return next(ApiError.forbidden("User is not associated with an organization"));
+      }
+
       res.json({
         status: "success",
         data: await listCourseOfferings({
-          organizationId: req.organizationId!,
+          organizationId: req.organizationId,
           batchId: req.query.batchId as string | undefined,
           semesterId: req.query.semesterId as string | undefined,
           academicYearId: req.query.academicYearId as string | undefined,

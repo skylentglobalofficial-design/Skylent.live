@@ -106,6 +106,78 @@ export default function Dashboard() {
   const isAdmin = role === "admin";
   const isParent = role === "parent";
 
+  // Independent certification learner — cert courses only
+  if (role === "open_student") {
+    const continueId =
+      (statsData as any).continueCourseId ||
+      (statsData as any).continueCourse?.courseOffering?.id ||
+      (statsData as any).continueCourse?.courseOfferingId;
+    return (
+      <div className="flex-1 space-y-6 p-8 pt-6 bg-slate-50/50 min-h-screen">
+        <div className="p-6 bg-white rounded-2xl border border-blue-100 shadow-sm">
+          <h2 className="text-3xl font-bold tracking-tight text-gray-900">
+            My learning
+          </h2>
+          <p className="text-blue-600/80 font-medium mt-1">
+            Welcome, {user?.name}! These are the certificate courses you purchased.
+          </p>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Certificate courses</CardDescription>
+              <CardTitle className="text-3xl">
+                {statsData.registeredCourses ?? 0}
+              </CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Average progress</CardDescription>
+              <CardTitle className="text-3xl">
+                {statsData.averageProgress ?? 0}%
+              </CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Completed</CardDescription>
+              <CardTitle className="text-3xl">
+                {(statsData as any).completedCourses ?? 0}
+              </CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Certificates earned</CardDescription>
+              <CardTitle className="text-3xl">
+                {(statsData as any).certificatesEarned ?? 0}
+              </CardTitle>
+            </CardHeader>
+          </Card>
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <Button onClick={() => navigate("/lms/certificate-courses")}>
+            Browse my courses
+          </Button>
+          <Button variant="outline" onClick={() => navigate("/lms/my-certificates")}>
+            My certificates
+          </Button>
+          {continueId && (
+            <Button
+              variant="secondary"
+              onClick={() => navigate(`/lms/courses/${continueId}/learn`)}
+            >
+              Continue learning
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   // Dedicated student home — clearer journeys for new users
   if (role === "student") {
     return (
@@ -314,6 +386,7 @@ function dashboardPath(role?: string) {
   if (role === "admin") return "/dashboard/admin";
   if (role === "teacher") return "/dashboard/faculty";
   if (role === "parent") return "/dashboard/parent";
+  if (role === "open_student") return "/dashboard/open-student";
   return "/dashboard/student";
 }
 
@@ -375,6 +448,21 @@ function normalizeDashboardStats(role: string | undefined, data: any): Dashboard
         nextExamTitle: child.nextExam?.title,
       })),
     };
+  }
+
+  if (role === "open_student") {
+    const continueCourse = data.continueCourse;
+    return {
+      registeredCourses: data.stats?.certificateCourses ?? 0,
+      averageProgress: data.stats?.averageProgress ?? 0,
+      completedCourses: data.stats?.completedCourses ?? 0,
+      certificatesEarned: data.stats?.certificatesEarned ?? 0,
+      continueCourseId:
+        continueCourse?.courseOffering?.id ||
+        continueCourse?.courseOfferingId ||
+        undefined,
+      continueCourse,
+    } as DashboardViewData;
   }
 
   // Student — map real fields only + structured home data

@@ -519,7 +519,8 @@ export async function createStudentInBatch(input: {
 }
 
 export function listCourseOfferings(filters: {
-  organizationId: string;
+  /** Optional for OPEN_STUDENT — filter only by enrollment when omitted */
+  organizationId?: string;
   batchId?: string;
   semesterId?: string;
   academicYearId?: string;
@@ -529,7 +530,7 @@ export function listCourseOfferings(filters: {
 }) {
   return prisma.courseOffering.findMany({
     where: {
-      organizationId: filters.organizationId,
+      ...(filters.organizationId ? { organizationId: filters.organizationId } : {}),
       batchId: filters.batchId,
       semesterId: filters.semesterId,
       academicYearId: filters.academicYearId,
@@ -676,16 +677,27 @@ export async function enrollStudentsBulkInCourseOffering(input: {
   await assertCourseOffering(input.organizationId, input.courseOfferingId);
   const uniqueStudentIds = [...new Set(input.studentIds)];
 
+  // College students in this org, or open (unaffiliated) learners
   const studentCount = await prisma.user.count({
     where: {
       id: { in: uniqueStudentIds },
-      organizationId: input.organizationId,
-      role: UserRole.STUDENT,
+      OR: [
+        {
+          organizationId: input.organizationId,
+          role: UserRole.STUDENT,
+        },
+        {
+          role: UserRole.OPEN_STUDENT,
+          organizationId: null,
+        },
+      ],
     },
   });
 
   if (studentCount !== uniqueStudentIds.length) {
-    throw ApiError.badRequest("One or more student IDs are invalid for this organization");
+    throw ApiError.badRequest(
+      "One or more student IDs are invalid (must be college students in this org or open learners)"
+    );
   }
 
   await prisma.courseEnrollment.createMany({

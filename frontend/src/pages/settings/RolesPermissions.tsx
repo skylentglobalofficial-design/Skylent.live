@@ -35,8 +35,17 @@ const roles = [
   },
   {
     name: "Student",
-    scope: "Own enrollment",
+    scope: "College enrollment",
     permissions: ["Courses", "Assignments", "Exams", "Attendance", "Fees"],
+  },
+  {
+    name: "Open Student",
+    scope: "No college — purchased certs only",
+    permissions: [
+      "Certificate courses (enrolled)",
+      "Course player / progress",
+      "My certificates",
+    ],
   },
   {
     name: "Parent",

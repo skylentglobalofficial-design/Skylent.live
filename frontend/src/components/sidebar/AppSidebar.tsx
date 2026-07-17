@@ -74,13 +74,13 @@ export const sidebardata: { sections: NavSection[] } = {
           title: "Dashboard",
           url: "/dashboard",
           icon: LayoutDashboard,
-          roles: ["admin", "teacher", "student", "parent"],
+          roles: ["admin", "teacher", "student", "open_student", "parent"],
         },
       ],
     },
     {
       label: "Learning",
-      roles: ["teacher", "student", "admin"],
+      roles: ["teacher", "student", "open_student", "admin"],
       items: [
         {
           title: "My Subjects",
@@ -98,13 +98,13 @@ export const sidebardata: { sections: NavSection[] } = {
           title: "Certificate Courses",
           url: "/lms/certificate-courses",
           icon: Award,
-          roles: ["student", "teacher", "admin"],
+          roles: ["student", "open_student", "teacher", "admin"],
         },
         {
           title: "My Certificates",
           url: "/lms/my-certificates",
           icon: BadgeCheck,
-          roles: ["student"],
+          roles: ["student", "open_student"],
         },
         {
           title: "Assignments",
@@ -272,7 +272,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   };
 
   const organizationName =
-    user?.organization?.name?.trim() || "Your Institute";
+    user?.role === "open_student"
+      ? "Open learner"
+      : user?.organization?.name?.trim() || "Your Institute";
 
   const teams = useMemo(
     () => [
@@ -318,7 +320,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader className="border-b border-sidebar-border/60">
-        <TeamSwitcher teams={teams} yearName={year?.name || "Academic year"} />
+        <TeamSwitcher
+          teams={teams}
+          yearName={
+            user?.role === "open_student"
+              ? "Certificate courses"
+              : year?.name || "Academic year"
+          }
+        />
       </SidebarHeader>
       <SidebarContent className="gap-0 px-2 py-3">
         <NavMain sections={filteredSections} />

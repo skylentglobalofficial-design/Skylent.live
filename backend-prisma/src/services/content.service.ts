@@ -66,7 +66,10 @@ async function assertCourseAccess(params: {
     throw ApiError.forbidden();
   }
 
-  if (params.actor.role === UserRole.STUDENT && courseOffering.enrollments.length > 0) {
+  if (
+    (params.actor.role === UserRole.STUDENT || params.actor.role === UserRole.OPEN_STUDENT) &&
+    courseOffering.enrollments.length > 0
+  ) {
     return courseOffering;
   }
 

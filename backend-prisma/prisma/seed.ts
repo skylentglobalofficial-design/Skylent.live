@@ -739,6 +739,75 @@ async function main() {
     },
   });
 
+  // ── Independent open learner (no college affiliation) ──
+  const openStudent = await upsertUser({
+    name: "Open Learner Demo",
+    email: "open@demo.skylent.test",
+    role: UserRole.OPEN_STUDENT,
+    passwordHash,
+    organizationId: null,
+  });
+
+  // Dedicated certificate course for marketplace / open learners
+  const openCert = await seedCertificateCourse({
+    organizationId: organization.id,
+    programId: program.id,
+    batchId: batch.id,
+    semesterId: semester.id,
+    academicYearId: academicYear.id,
+    facultyId: teacher.id,
+    subjectCode: "DS101C",
+    subjectName: "Digital Skills Essentials",
+    offeringTitle: "Digital Skills Essentials (Certificate)",
+    shortName: "Digital Skills",
+    certificateTitle: "Digital Skills Essentials",
+    imageUrl: COURSE_IMAGES.learning,
+    sectionId: "00000000-0000-4000-8000-000000000501",
+    sectionTitle: "Module 1 — Start here",
+    videos: [
+      {
+        title: "What is the Internet? (crash course)",
+        streamUrl: "https://www.youtube.com/watch?v=Dxcc6ycZ73M",
+        durationSec: 300,
+      },
+      {
+        title: "How computers work — binary",
+        streamUrl: "https://www.youtube.com/watch?v=Xpk67YzOn5w",
+        durationSec: 240,
+      },
+    ],
+    // Open learner only — not college students
+    enrollStudentIds: [openStudent.id],
+  });
+
+  // Text item so open learner can complete without only videos
+  const openSectionItems = await prisma.item.count({
+    where: { sectionId: "00000000-0000-4000-8000-000000000501", type: ItemType.TEXT },
+  });
+  if (openSectionItems === 0) {
+    await prisma.item.create({
+      data: {
+        organizationId: organization.id,
+        sectionId: "00000000-0000-4000-8000-000000000501",
+        courseOfferingId: openCert.id,
+        subjectId: (
+          await prisma.subject.findFirst({
+            where: { code: "DS101C", organizationId: organization.id },
+            select: { id: true },
+          })
+        )!.id,
+        type: ItemType.TEXT,
+        title: "Welcome — how this course works",
+        bodyText:
+          "You bought this certificate course as an independent learner (no college enrollment). " +
+          "Watch every video to 90%+, mark this note complete, then download your certificate.",
+        position: 99,
+        isPublished: true,
+        isMandatory: true,
+      },
+    });
+  }
+
   console.log("Demo seed complete.");
   console.table([
     { role: "Super Admin", email: superAdmin.email, password },
@@ -757,6 +826,12 @@ async function main() {
       password,
       name: otherStudent.name,
     },
+    {
+      role: "Open Student (no college)",
+      email: openStudent.email,
+      password,
+      name: openStudent.name,
+    },
     { role: "Parent", email: parent.email, password },
   ]);
   console.log("\n── Certificate allotment demo ──");
@@ -767,9 +842,12 @@ async function main() {
   console.log("   NOT enrolled: Other Class Student (Section E)");
   console.log(`3) ${webCertOffering.title}`);
   console.log("   Enrolled: Satvik + Demo Student");
+  console.log(`4) ${openCert.title}`);
+  console.log("   Enrolled: Open Learner ONLY (open@demo.skylent.test)");
   console.log("\nHow allotment works: CourseEnrollment is per student.");
   console.log("  Admin can enroll selected students OR use “Enroll batch” for whole class.");
   console.log("  Students only see certificate courses they are enrolled in.");
+  console.log("  Open students see only enrolled CERTIFICATE courses (no academics).");
 }
 
 /** Create a certificate offering + section videos + selective enrollments. */
@@ -979,7 +1057,7 @@ async function upsertUser(input: {
   email: string;
   role: UserRole;
   passwordHash: string;
-  organizationId: string;
+  organizationId: string | null;
   phone?: string;
   enrollmentNo?: string;
   batchId?: string;

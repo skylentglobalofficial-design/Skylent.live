@@ -53,6 +53,8 @@ export function toUiRole(role?: string) {
       return "teacher";
     case "STUDENT":
       return "student";
+    case "OPEN_STUDENT":
+      return "open_student";
     case "PARENT":
       return "parent";
     default:
@@ -68,6 +70,8 @@ export function toApiRole(role?: string) {
       return "FACULTY";
     case "student":
       return "STUDENT";
+    case "open_student":
+      return "OPEN_STUDENT";
     case "parent":
       return "PARENT";
     default:
@@ -142,7 +146,7 @@ function rewriteLegacyFrontendRoute(config: InternalAxiosRequestConfig) {
 function normalizeApiPayload(payload: unknown, url: string) {
   const path = url.split("?")[0];
 
-  if (path === "/auth/login") {
+  if (path === "/auth/login" || path === "/auth/register-open") {
     const authPayload = payload as { token: string; user: unknown };
     return { ...authPayload, user: normalizeUser(authPayload.user) };
   }

@@ -23,6 +23,8 @@ enum UserRole {
   ORG_ADMIN
   FACULTY
   STUDENT
+  /// Independent learner — not affiliated with a college; certificate courses only
+  OPEN_STUDENT
   PARENT
 }
 

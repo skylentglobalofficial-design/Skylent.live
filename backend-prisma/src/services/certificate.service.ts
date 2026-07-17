@@ -78,9 +78,16 @@ export async function issueCourseCertificate(input: {
     );
   }
 
+  // College students match org; open students have null organizationId
   const student = await prisma.user.findFirst({
-    where: { id: input.studentId, organizationId: input.organizationId },
-    select: { name: true },
+    where: {
+      id: input.studentId,
+      OR: [
+        { organizationId: input.organizationId },
+        { role: UserRole.OPEN_STUDENT, organizationId: null },
+      ],
+    },
+    select: { name: true, role: true },
   });
 
   if (!student) {
@@ -108,13 +115,13 @@ export async function issueCourseCertificate(input: {
 }
 
 export async function listMyCertificates(input: {
-  organizationId: string;
+  organizationId?: string | null;
   studentId: string;
 }) {
   return prisma.courseCertificate.findMany({
     where: {
-      organizationId: input.organizationId,
       studentId: input.studentId,
+      ...(input.organizationId ? { organizationId: input.organizationId } : {}),
     },
     orderBy: { issuedAt: "desc" },
     include: {
@@ -131,14 +138,18 @@ export async function listMyCertificates(input: {
 }
 
 export async function getCertificateById(input: {
-  organizationId: string;
+  organizationId?: string | null;
   certificateId: string;
   actor: Actor;
 }) {
   const certificate = await prisma.courseCertificate.findFirst({
     where: {
       id: input.certificateId,
-      organizationId: input.organizationId,
+      ...(input.organizationId ? { organizationId: input.organizationId } : {}),
+      // Open students can only load their own certs when org is not on the JWT
+      ...(input.actor.role === UserRole.OPEN_STUDENT
+        ? { studentId: input.actor.id }
+        : {}),
     },
     include: {
       courseOffering: {

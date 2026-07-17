@@ -233,6 +233,69 @@ export async function getStudentDashboard(input: {
   };
 }
 
+/** Dashboard for independent certification learners (no college / org). */
+export async function getOpenStudentDashboard(input: { studentId: string }) {
+  const user = await prisma.user.findFirst({
+    where: { id: input.studentId, role: UserRole.OPEN_STUDENT },
+    select: { id: true, name: true, email: true },
+  });
+
+  const enrollments = await prisma.courseEnrollment.findMany({
+    where: {
+      studentId: input.studentId,
+      courseOffering: { mode: "CERTIFICATE" },
+    },
+    include: {
+      courseOffering: {
+        select: {
+          id: true,
+          title: true,
+          component: true,
+          credit: true,
+          mode: true,
+          isCertificateEnabled: true,
+          imageUrl: true,
+          subject: { select: { code: true, name: true } },
+          teachingAssignments: {
+            include: { faculty: { select: { id: true, name: true } } },
+          },
+          _count: { select: { contentSections: true } },
+        },
+      },
+    },
+    orderBy: [{ lastAccessedAt: "desc" }, { updatedAt: "desc" }],
+  });
+
+  const certificates = await prisma.courseCertificate.count({
+    where: { studentId: input.studentId },
+  });
+
+  const averageProgress =
+    enrollments.length > 0
+      ? Math.round(
+          (enrollments.reduce((total, e) => total + e.progressPct, 0) / enrollments.length) *
+            100
+        ) / 100
+      : 0;
+
+  const continueCourse =
+    enrollments.find((e) => e.progressPct < 100) || enrollments[0] || null;
+
+  const completedCourses = enrollments.filter((e) => e.progressPct >= 100).length;
+
+  return {
+    user,
+    stats: {
+      certificateCourses: enrollments.length,
+      completedCourses,
+      averageProgress,
+      certificatesEarned: certificates,
+    },
+    certificateCourses: enrollments,
+    continueCourse,
+  };
+}
+
 export async function getParentDashboard(input: {
   organizationId: string;
   parentId: string;

@@ -3,6 +3,7 @@ import { UserRole } from "@prisma/client";
 import { authenticate, requireOrganization, requireRole } from "../middleware/index.js";
 import {
   getFacultyDashboard,
+  getOpenStudentDashboard,
   getOrgAdminDashboard,
   getParentDashboard,
   getStudentDashboard,
@@ -19,6 +20,22 @@ router.get(
     try {
       const dashboard = await getStudentDashboard({
         organizationId: req.organizationId!,
+        studentId: req.user!.id,
+      });
+      res.json({ status: "success", data: dashboard });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/dashboard/open-student",
+  authenticate,
+  requireRole(UserRole.OPEN_STUDENT),
+  async (req, res, next) => {
+    try {
+      const dashboard = await getOpenStudentDashboard({
         studentId: req.user!.id,
       });
       res.json({ status: "success", data: dashboard });
