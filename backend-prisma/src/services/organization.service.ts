@@ -1,4 +1,5 @@
 import { prisma } from "../lib/prisma.js";
+import { SubscriptionStatus } from "@prisma/client";
 import { ApiError } from "../lib/api-error.js";
 import { getCachedJson, setCachedJson } from "../lib/redis.js";
 
@@ -140,5 +141,24 @@ export function updateOrganizationBranding(input: {
     where: { organizationId },
     create: { organizationId, ...branding },
     update: branding,
+  });
+}
+
+export function updateOrganizationStatus(
+  id: string,
+  input: { isActive?: boolean; subscriptionStatus?: SubscriptionStatus }
+) {
+  return prisma.organization.update({
+    where: { id },
+    data: {
+      ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+      ...(input.subscriptionStatus ? { subscriptionStatus: input.subscriptionStatus } : {}),
+    },
+  });
+}
+
+export function deleteOrganization(id: string) {
+  return prisma.organization.delete({
+    where: { id },
   });
 }

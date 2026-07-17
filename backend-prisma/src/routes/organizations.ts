@@ -10,6 +10,8 @@ import {
   listOrganizations,
   resolveTenant,
   updateOrganizationBranding,
+  updateOrganizationStatus,
+  deleteOrganization,
 } from "../services/organization.service.js";
 
 const router = Router();
@@ -44,6 +46,11 @@ const brandingSchema = z.object({
   secondaryColor: z.string().optional(),
   supportEmail: z.string().email().optional(),
   supportPhone: z.string().optional(),
+});
+
+const statusSchema = z.object({
+  isActive: z.boolean().optional(),
+  subscriptionStatus: z.enum(["TRIAL", "ACTIVE", "EXPIRED", "CANCELLED"]).optional(),
 });
 
 function assertOrganizationAccess(req: Express.Request, organizationId: string) {
@@ -145,6 +152,38 @@ router.put(
         ...req.body,
       });
       res.json({ status: "success", data: branding });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.put(
+  "/:id/status",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  validate({ params: organizationParamsSchema, body: statusSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const organization = await updateOrganizationStatus(id, req.body);
+      res.json({ status: "success", data: organization });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.delete(
+  "/:id",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  validate({ params: organizationParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      await deleteOrganization(id);
+      res.json({ status: "success", message: "Organization deleted" });
     } catch (error) {
       next(error);
     }
