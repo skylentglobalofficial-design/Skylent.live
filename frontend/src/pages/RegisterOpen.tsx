@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, Navigate } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -28,7 +28,6 @@ type FormValues = z.infer<typeof schema>;
 
 export default function RegisterOpen() {
   const { user, loading, setUser } = useAuth();
-  const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
 
   const form = useForm<FormValues>({
