@@ -113,9 +113,9 @@ export default function Dashboard() {
       (statsData as any).continueCourse?.courseOffering?.id ||
       (statsData as any).continueCourse?.courseOfferingId;
     return (
-      <div className="flex-1 space-y-6 p-8 pt-6 bg-slate-50/50 min-h-screen">
-        <div className="p-6 bg-white rounded-2xl border border-blue-100 shadow-sm">
-          <h2 className="text-3xl font-bold tracking-tight text-gray-900">
+      <div className="flex-1 space-y-6 p-8 pt-6 bg-background min-h-screen">
+        <div className="p-6 bg-card rounded-2xl border border-border shadow-sm">
+          <h2 className="text-3xl font-bold tracking-tight text-foreground">
             My learning
           </h2>
           <p className="text-blue-600/80 font-medium mt-1">
@@ -195,10 +195,10 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="flex-1 space-y-6 p-8 pt-6 bg-slate-50/50 min-h-screen">
-      <div className="flex flex-col md:flex-row md:items-center justify-between space-y-4 md:space-y-0 p-6 bg-white rounded-2xl border border-blue-100 shadow-sm">
+    <div className="flex-1 space-y-6 p-8 pt-6 bg-background min-h-screen">
+      <div className="flex flex-col md:flex-row md:items-center justify-between space-y-4 md:space-y-0 p-6 bg-card rounded-2xl border border-border shadow-sm">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight text-gray-900">Dashboard</h2>
+          <h2 className="text-3xl font-bold tracking-tight text-foreground">Dashboard</h2>
           <p className="text-blue-600/80 font-medium mt-1">
             Welcome back, {user?.name}!{" "}
             {isParent
@@ -265,21 +265,21 @@ export default function Dashboard() {
                     {statsData.children?.map((child) => (
                       <div
                         key={child.id}
-                        className="rounded-xl border border-slate-200 bg-slate-50/60 p-4"
+                        className="rounded-xl border border-border bg-muted/40 p-4"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <p className="font-medium text-slate-900">{child.name}</p>
+                            <p className="font-medium text-foreground">{child.name}</p>
                             <p className="text-xs text-muted-foreground">
                               {child.batchName || "No batch assigned"}
                             </p>
                           </div>
-                          <Users className="h-4 w-4 text-slate-400" />
+                          <Users className="h-4 w-4 text-muted-foreground" />
                         </div>
                         <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
                           <div>
                             <p className="text-muted-foreground">Attendance</p>
-                            <p className="font-semibold text-slate-800">
+                            <p className="font-semibold text-foreground">
                               {child.attendanceRate != null
                                 ? `${child.attendanceRate}%`
                                 : "—"}
@@ -287,13 +287,13 @@ export default function Dashboard() {
                           </div>
                           <div>
                             <p className="text-muted-foreground">Pending</p>
-                            <p className="font-semibold text-slate-800">
+                            <p className="font-semibold text-foreground">
                               {child.pendingAssignments ?? 0}
                             </p>
                           </div>
                           <div>
                             <p className="text-muted-foreground">Next exam</p>
-                            <p className="font-semibold text-slate-800 truncate">
+                            <p className="font-semibold text-foreground truncate">
                               {child.nextExamTitle || "None"}
                             </p>
                           </div>
@@ -319,7 +319,7 @@ export default function Dashboard() {
                   {statsData.todaySchedule?.map((period, index) => (
                     <div
                       key={`${period.title}-${index}`}
-                      className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2"
+                      className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
                     >
                       <p className="text-sm font-medium">{period.title}</p>
                       <p className="text-xs text-muted-foreground">{period.time}</p>

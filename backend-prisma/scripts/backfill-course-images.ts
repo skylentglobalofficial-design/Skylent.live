@@ -2,6 +2,7 @@
  * One-off: assign Unsplash cover images to course offerings missing imageUrl.
  * Run: npx tsx scripts/backfill-course-images.ts
  */
+import "../src/load-env.js";
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();

@@ -1,5 +1,3 @@
-version: '3.8'
-
 # Host ports chosen to avoid agency-skill / other stacks:
 #   agency: postgres 5432, redis 6379
 #   post-ao: postgres 5433, redis 6380

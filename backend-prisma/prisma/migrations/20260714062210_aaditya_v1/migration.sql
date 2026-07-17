@@ -1,0 +1,2 @@
+-- RenameIndex
+ALTER INDEX "course_offerings_subjectId_batchId_semesterId_academicYearId_co" RENAME TO "course_offerings_subjectId_batchId_semesterId_academicYearI_key";

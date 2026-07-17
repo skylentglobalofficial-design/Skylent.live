@@ -9,7 +9,6 @@ import {
   Banknote,
   BriefcaseBusiness,
   type LucideIcon,
-  LogOut,
   BookOpen,
   Award,
   ClipboardList,
@@ -340,8 +339,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           )}
         >
           <SidebarMenuItem title="Logout">
-            <Button onClick={logout} variant={"ghost"} size="icon-sm">
-              <LogOut />
+            <Button onClick={logout} variant="ghost" size="sm" className="px-3">
+              {isCollapsed ? "Out" : "Logout"}
             </Button>
           </SidebarMenuItem>
           <ThemeToogle />

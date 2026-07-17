@@ -2,15 +2,54 @@
 
 Separate Express + Prisma backend for the PostgreSQL schema in `prisma/schema.prisma`.
 
-## Setup
+## Local + Production Database Workflow
+
+Use `.env` for production/Neon values and `.env.local` for fast Docker-local development.
+The backend runtime loads `.env` first and then overrides with `.env.local` outside Vercel/production.
+
+1. Keep Neon in `.env`.
+
+```env
+DATABASE_URL="postgresql://USER:PASSWORD@HOST-pooler.REGION.aws.neon.tech/DB_NAME?sslmode=require"
+DIRECT_URL="postgresql://USER:PASSWORD@HOST.REGION.aws.neon.tech/DB_NAME?sslmode=require"
+```
+
+2. Create local Docker env.
 
 ```bash
-bun install
-cp .env.example .env
-bun run prisma:generate
-bun run prisma:migrate
-bun run prisma:seed
-bun run dev
+cp .env.local.example .env.local
+```
+
+3. Start local services from the repository root.
+
+```bash
+docker compose up -d postgres redis
+```
+
+4. During development, create migrations against Docker Postgres only.
+
+```bash
+npm install
+npm run prisma:local -- generate
+npm run prisma:local -- migrate dev --name your_change_name
+npm run prisma:seed
+npm run dev
+```
+
+5. When the local work is tested and committed, apply the checked-in migrations to Neon.
+
+```bash
+npm run prisma:prod -- migrate deploy
+```
+
+Do not run `migrate dev`, `db push`, `migrate reset`, or seed commands against Neon. The `prisma:prod` wrapper blocks those commands.
+
+Useful commands:
+
+```bash
+npm run prisma:local -- studio
+npm run prisma:local -- migrate status
+npm run prisma:prod -- migrate status
 ```
 
 The existing Mongo backend in `../backend` is untouched.
@@ -20,7 +59,7 @@ The existing Mongo backend in `../backend` is untouched.
 After migrations are applied to a real database, run:
 
 ```bash
-bun run prisma:seed
+npm run prisma:seed
 ```
 
 It creates a demo tenant, academic setup, one course offering, and these users:
