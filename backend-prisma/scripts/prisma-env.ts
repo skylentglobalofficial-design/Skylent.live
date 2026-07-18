@@ -35,17 +35,15 @@ const prismaBin = path.join(
   process.platform === "win32" ? "prisma.cmd" : "prisma"
 );
 
-const command = process.platform === "win32" ? "cmd.exe" : prismaBin;
-const commandArgs =
-  process.platform === "win32"
-    ? ["/d", "/s", "/c", prismaBin, ...prismaArgs]
-    : prismaArgs;
-
-const child = spawn(command, commandArgs, {
-  cwd: root,
-  stdio: "inherit",
-  env: cleanEnv(process.env),
-});
+const child = spawn(
+  `"${prismaBin}" ${prismaArgs.join(" ")}`,
+  {
+    cwd: root,
+    stdio: "inherit",
+    env: cleanEnv(process.env),
+    shell: true,
+  }
+);
 
 child.on("exit", (code) => {
   process.exit(code ?? 1);
