@@ -31,6 +31,7 @@ import CertificateCourses from "@/pages/lms/CertificateCourses";
 import CourseLearn from "@/pages/lms/CourseLearn";
 import MyCertificates from "@/pages/lms/MyCertificates";
 import CollegesPage from "@/pages/platform/CollegesPage";
+import CollegeDetailPage from "@/pages/platform/CollegeDetailPage";
 
 export const router = createBrowserRouter([
   {
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
         children: [
           { path: "dashboard", element: <Dashboard /> },
           { path: "platform/colleges", element: <CollegesPage /> },
+          { path: "platform/colleges/:slug", element: <CollegeDetailPage /> },
           { path: "activity-logs", element: <ActivityLogs /> },
           { path: "settings/academic-years", element: <AcademicYear /> },
           { path: "settings/general", element: <GeneralSettings /> },
