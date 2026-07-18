@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import type { UserRole } from "@prisma/client";
+import { jwtSecret } from "../config/env.js";
 import { ApiError } from "../lib/api-error.js";
 
 type AccessTokenPayload = {
@@ -18,7 +19,7 @@ export function authenticate(req: Request, _res: Response, next: NextFunction) {
 
   try {
     const token = authHeader.slice(7);
-    const payload = jwt.verify(token, process.env.JWT_SECRET || "") as AccessTokenPayload;
+    const payload = jwt.verify(token, jwtSecret) as AccessTokenPayload;
 
     req.user = {
       id: payload.sub,

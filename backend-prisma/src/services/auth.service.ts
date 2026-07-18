@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { AccountStatus, UserRole } from "@prisma/client";
+import { jwtSecret } from "../config/env.js";
 import { ApiError } from "../lib/api-error.js";
 import { prisma } from "../lib/prisma.js";
 
@@ -38,7 +39,7 @@ export async function login(rawEmail: string, password: string) {
       role: user.role,
       organizationId: user.organizationId,
     },
-    process.env.JWT_SECRET || "",
+    jwtSecret,
     { expiresIn: "7d" }
   );
 
@@ -94,7 +95,7 @@ export async function registerOpenStudent(input: {
       role: user.role,
       organizationId: null,
     },
-    process.env.JWT_SECRET || "",
+    jwtSecret,
     { expiresIn: "7d" }
   );
 
