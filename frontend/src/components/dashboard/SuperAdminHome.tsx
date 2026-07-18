@@ -1,4 +1,5 @@
-import { Building, IndianRupee, Activity } from "lucide-react";
+import { Link } from "react-router";
+import { Building, IndianRupee, Activity, Users, GraduationCap, UsersRound, BookOpen } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -21,6 +22,10 @@ export type SuperAdminDashboardData = {
     totalColleges: number;
     activeColleges: number;
     totalPendingRevenue: number;
+    totalStudents: number;
+    totalFaculty: number;
+    totalAdmins: number;
+    totalCourses: number;
   };
   colleges: Array<{
     id: string;
@@ -103,6 +108,60 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
         </Card>
       </div>
 
+      <div className="grid gap-4 md:grid-cols-4 mt-6">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Total Students
+            </CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats.totalStudents}</div>
+            <p className="text-xs text-muted-foreground">Across all colleges</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Total Faculty
+            </CardTitle>
+            <GraduationCap className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats.totalFaculty}</div>
+            <p className="text-xs text-muted-foreground">Across all colleges</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Org Admins
+            </CardTitle>
+            <UsersRound className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats.totalAdmins}</div>
+            <p className="text-xs text-muted-foreground">College administrators</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Total Courses
+            </CardTitle>
+            <BookOpen className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats.totalCourses}</div>
+            <p className="text-xs text-muted-foreground">Active course offerings</p>
+          </CardContent>
+        </Card>
+      </div>
+
       <div className="grid gap-4 mt-6">
         <Card className="col-span-1">
           <CardHeader>
@@ -135,7 +194,9 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
                     colleges.map((college) => (
                       <TableRow key={college.id}>
                         <TableCell className="font-medium">
-                          {college.name}
+                          <Link to={`/platform/colleges/${college.slug}`} className="text-primary hover:underline font-semibold">
+                            {college.name}
+                          </Link>
                         </TableCell>
                         <TableCell className="text-muted-foreground">
                           {college.slug}
