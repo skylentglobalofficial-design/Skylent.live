@@ -1,5 +1,5 @@
 import { prisma } from "../lib/prisma.js";
-import { SubscriptionStatus } from "@prisma/client";
+import { SubscriptionStatus, UserRole, PaymentStatus } from "@prisma/client";
 import { ApiError } from "../lib/api-error.js";
 import { getCachedJson, setCachedJson } from "../lib/redis.js";
 
@@ -161,4 +161,37 @@ export function deleteOrganization(id: string) {
   return prisma.organization.delete({
     where: { id },
   });
+}
+
+export async function getOrganizationBySlug(slug: string) {
+  const organization = await prisma.organization.findUnique({
+    where: { slug },
+  });
+
+  if (!organization) return null;
+
+  const [students, faculty, programs, batches, courseOfferings] = await Promise.all([
+    prisma.user.count({ where: { organizationId: organization.id, role: UserRole.STUDENT } }),
+    prisma.user.count({ where: { organizationId: organization.id, role: UserRole.FACULTY } }),
+    prisma.program.count({ where: { organizationId: organization.id } }),
+    prisma.batch.count({ where: { organizationId: organization.id } }),
+    prisma.courseOffering.count({ where: { organizationId: organization.id } }),
+  ]);
+
+  const pendingInvoices = await prisma.invoice.aggregate({
+    where: { organizationId: organization.id, status: { in: [PaymentStatus.PENDING, PaymentStatus.OVERDUE] } },
+    _sum: { amount: true },
+  });
+
+  return {
+    ...organization,
+    stats: {
+      students,
+      faculty,
+      programs,
+      batches,
+      courseOfferings,
+      pendingPayment: pendingInvoices._sum.amount || 0,
+    }
+  };
 }

@@ -478,6 +478,13 @@ export async function getOrgAdminDashboard(organizationId: string) {
 }
 
 export async function getSuperAdminDashboard() {
+  const [totalStudents, totalFaculty, totalAdmins, totalCourses] = await Promise.all([
+    prisma.user.count({ where: { role: UserRole.STUDENT } }),
+    prisma.user.count({ where: { role: UserRole.FACULTY } }),
+    prisma.user.count({ where: { role: UserRole.ORG_ADMIN } }),
+    prisma.courseOffering.count(),
+  ]);
+
   const organizations = await prisma.organization.findMany({
     orderBy: { createdAt: "desc" },
     select: {
@@ -539,6 +546,10 @@ export async function getSuperAdminDashboard() {
       totalColleges,
       activeColleges,
       totalPendingRevenue,
+      totalStudents,
+      totalFaculty,
+      totalAdmins,
+      totalCourses,
     },
     colleges: tableData,
   };

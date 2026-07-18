@@ -12,6 +12,7 @@ import {
   updateOrganizationBranding,
   updateOrganizationStatus,
   deleteOrganization,
+  getOrganizationBySlug,
 } from "../services/organization.service.js";
 
 const router = Router();
@@ -24,6 +25,24 @@ const createOrganizationSchema = z.object({
   website: z.string().url().optional(),
   logoUrl: z.string().url().optional(),
 });
+
+router.get(
+  "/slug/:slug",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  async (req, res, next) => {
+    try {
+      const slug = req.params.slug as string;
+      const org = await getOrganizationBySlug(slug);
+      if (!org) {
+        throw ApiError.notFound("Organization not found");
+      }
+      res.json({ status: "success", data: org });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 
 const organizationParamsSchema = z.object({
   id: z.string().uuid(),
