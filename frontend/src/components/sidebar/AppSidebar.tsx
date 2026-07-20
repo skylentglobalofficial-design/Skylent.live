@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Banknote,
   BriefcaseBusiness,
+  LogOut,
   type LucideIcon,
   BookOpen,
   Award,
@@ -34,7 +35,6 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
-  SidebarMenuItem,
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
@@ -44,7 +44,6 @@ import { useAuth } from "@/hooks/AuthProvider";
 import { useMemo } from "react";
 import { toast } from "sonner";
 import { clearAuthSession } from "@/lib/api";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ThemeToogle } from "./ThemeToogle";
 
@@ -344,16 +343,26 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border/60 gap-2">
         <div
-          className={cn(
-            "gap-2",
-            isCollapsed ? "flex-row space-y-2" : "flex justify-between",
-          )}
+          className={
+            isCollapsed
+              ? "flex flex-col items-center gap-2"
+              : "flex items-center gap-2 rounded-2xl border border-sidebar-border/70 bg-sidebar-accent/30 p-1.5"
+          }
         >
-          <SidebarMenuItem title="Logout">
-            <Button onClick={logout} variant="ghost" size="sm" className="px-3">
-              {isCollapsed ? "Out" : "Logout"}
-            </Button>
-          </SidebarMenuItem>
+          <Button
+            onClick={logout}
+            variant="ghost"
+            size={isCollapsed ? "icon" : "sm"}
+            title="Logout"
+            className={
+              isCollapsed
+                ? "size-9 rounded-xl text-sidebar-foreground/80 hover:bg-red-500/10 hover:text-red-200"
+                : "h-9 flex-1 justify-start gap-2 rounded-xl px-3 font-medium text-sidebar-foreground hover:bg-red-500/10 hover:text-red-200"
+            }
+          >
+            <LogOut className="h-4 w-4" />
+            {!isCollapsed && <span>Logout</span>}
+          </Button>
           <ThemeToogle />
         </div>
         <NavUser user={userData} />
