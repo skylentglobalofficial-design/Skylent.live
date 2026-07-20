@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { api } from "@/lib/api";
 import {
   Table,
@@ -203,10 +204,10 @@ export default function CollegesPage() {
               colleges.map(college => (
                 <TableRow key={college.id}>
                   <TableCell className="font-medium">
-                    <div className="flex items-center gap-2">
+                    <Link to={`/platform/colleges/${college.slug}`} className="flex items-center gap-2 hover:underline text-primary">
                       <Building2 className="h-4 w-4 text-muted-foreground" />
                       {college.name}
-                    </div>
+                    </Link>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{college.slug}</TableCell>
                   <TableCell>
