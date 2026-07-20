@@ -1,6 +1,3 @@
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { SidebarMenu, SidebarMenuItem } from "@/components/ui/sidebar";
-
 export function NavUser({
   user,
 }: {
@@ -11,17 +8,18 @@ export function NavUser({
   };
 }) {
   return (
-    <SidebarMenu>
-      <SidebarMenuItem className="flex gap-3" title="Profile">
-        <Avatar className="h-8 w-8 rounded-lg">
-          <AvatarImage src={user.avatar} alt={user.name} />
-          <AvatarFallback className="rounded-lg">CN</AvatarFallback>
-        </Avatar>
-        <div className="grid flex-1 text-left text-sm leading-tight">
-          <span className="truncate font-medium">{user.name}</span>
-          <span className="truncate text-xs">{user.email}</span>
-        </div>
-      </SidebarMenuItem>
-    </SidebarMenu>
+    <div
+      className="rounded-2xl border border-sidebar-border/60 bg-sidebar-accent/25 px-3 py-2.5 group-data-[collapsible=icon]:hidden"
+      title="Profile"
+    >
+      <div className="grid text-left text-sm leading-tight">
+        <span className="truncate font-semibold text-sidebar-foreground">
+          {user.name}
+        </span>
+        <span className="truncate text-xs text-sidebar-foreground/70">
+          {user.email}
+        </span>
+      </div>
+    </div>
   );
 }
