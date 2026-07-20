@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma.js";
 import { SubscriptionStatus, UserRole, PaymentStatus } from "@prisma/client";
+import { tenantCacheTtlSeconds } from "../config/env.js";
 import { ApiError } from "../lib/api-error.js";
 import { getCachedJson, setCachedJson } from "../lib/redis.js";
 
@@ -107,7 +108,7 @@ export async function resolveTenant(hostOrDomain: string) {
     throw ApiError.notFound("Tenant not found");
   }
 
-  await setCachedJson(cacheKey, organization, Number(process.env.TENANT_CACHE_TTL_SECONDS || 300));
+  await setCachedJson(cacheKey, organization, tenantCacheTtlSeconds);
   return organization;
 }
 

@@ -5,13 +5,34 @@ import { createPresignedUploadUrl } from "../lib/storage.js";
 
 const router = Router();
 
+const allowedUploadContentTypes = [
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "text/csv",
+  "video/mp4",
+] as const;
+
 const presignedUploadSchema = z.object({
   key: z
     .string()
     .min(1)
     .max(500)
-    .regex(/^[a-zA-Z0-9/_.,=-]+$/),
-  contentType: z.string().min(1).max(120),
+    .regex(/^[a-zA-Z0-9/_.,=-]+$/)
+    .refine((value) => !value.startsWith("/") && !value.endsWith("/"), {
+      message: "Upload key cannot start or end with a slash",
+    })
+    .refine((value) => !value.includes("//"), {
+      message: "Upload key cannot contain empty path segments",
+    })
+    .refine((value) => !value.split("/").includes(".."), {
+      message: "Upload key cannot contain parent directory segments",
+    }),
+  contentType: z.enum(allowedUploadContentTypes),
 });
 
 router.post(

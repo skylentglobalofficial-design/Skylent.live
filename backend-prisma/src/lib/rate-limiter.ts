@@ -1,5 +1,6 @@
 import rateLimit, { type Options } from "express-rate-limit";
 import { RedisStore, type RedisReply } from "rate-limit-redis";
+import { apiRateLimitMax, authRateLimitMax, importRateLimitMax } from "../config/env.js";
 import { getRedis } from "./redis.js";
 
 type RateLimiterConfig = Partial<Options> & {
@@ -35,18 +36,18 @@ function createLimiter(config: RateLimiterConfig) {
 export const apiRateLimiter = createLimiter({
   prefix: "rate-limit:api:",
   windowMs: 15 * 60 * 1000,
-  limit: Number(process.env.API_RATE_LIMIT_MAX || 300),
+  limit: apiRateLimitMax,
 });
 
 export const authRateLimiter = createLimiter({
   prefix: "rate-limit:auth:",
   windowMs: 15 * 60 * 1000,
-  limit: Number(process.env.AUTH_RATE_LIMIT_MAX || 20),
+  limit: authRateLimitMax,
   skipSuccessfulRequests: true,
 });
 
 export const importRateLimiter = createLimiter({
   prefix: "rate-limit:import:",
   windowMs: 60 * 60 * 1000,
-  limit: Number(process.env.IMPORT_RATE_LIMIT_MAX || 20),
+  limit: importRateLimitMax,
 });

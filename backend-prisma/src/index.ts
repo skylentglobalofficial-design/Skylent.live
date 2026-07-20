@@ -8,10 +8,9 @@ import path from "path";
 import routes from "./routes/index.js";
 import { errorHandler, notFoundHandler } from "./middleware/index.js";
 import { apiRateLimiter } from "./lib/rate-limiter.js";
-import { clientOrigins } from "./config/env.js";
+import { clientOrigins, port } from "./config/env.js";
 
 const app = express();
-const port = Number(process.env.PORT || 5001);
 
 app.set("trust proxy", 1);
 app.use(helmet());
