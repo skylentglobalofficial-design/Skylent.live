@@ -282,7 +282,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   };
 
   const organizationName =
-    user?.role === "open_student"
+    user?.role === "super_admin" || user?.role === "SUPER_ADMIN"
+      ? "Skylent Platform"
+      : user?.role === "open_student"
       ? "Open learner"
       : user?.organization?.name?.trim() || "Your Institute";
 
@@ -333,7 +335,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <TeamSwitcher
           teams={teams}
           yearName={
-            user?.role === "open_student"
+            user?.role === "super_admin" || user?.role === "SUPER_ADMIN"
+              ? "Super Admin"
+              : user?.role === "open_student"
               ? "Certificate courses"
               : year?.name || "Academic year"
           }
