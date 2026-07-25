@@ -1,5 +1,10 @@
 import { createBrowserRouter } from "react-router"; // Keeping your requested import
-import Home from "@/pages/Home";
+import Index from "@/pages/Index";
+import About from "@/pages/About";
+import Programs from "@/pages/Programs";
+import Workshops from "@/pages/Workshops";
+import Contact from "@/pages/Contact";
+import CourseDetail from "@/pages/CourseDetail";
 import Login from "@/pages/Login";
 import RegisterOpen from "@/pages/RegisterOpen";
 import PrivateRoutes from "@/pages/routes/PrivateRoutes";
@@ -37,9 +42,16 @@ export const router = createBrowserRouter([
   {
     children: [
       // public routes
-      { index: true, element: <Home /> },
+      { index: true, element: <Index /> },
+      { path: "about", element: <About /> },
+      { path: "programs", element: <Programs /> },
+      { path: "workshops", element: <Workshops /> },
+      { path: "contact", element: <Contact /> },
+      { path: "courses/:slug", element: <CourseDetail /> },
       { path: "login", element: <Login /> },
       { path: "register-open", element: <RegisterOpen /> },
+      { path: "signup", element: <RegisterOpen /> },
+      { path: "register", element: <RegisterOpen /> },
       // protected routes would go here
       {
         element: <PrivateRoutes />, // Assuming PrivateRoutes is imported
