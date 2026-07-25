@@ -1,0 +1,79 @@
+import { Link } from "react-router";
+import { Mail, Phone, MapPin } from "lucide-react";
+import { siteContent } from "@/data/siteContent";
+import DynamicLogo from "@/components/DynamicLogo";
+
+const { brand, footer } = siteContent;
+const contact = {
+  email: import.meta.env.VITE_PUBLIC_CONTACT_EMAIL?.trim() || brand.email,
+  phone: import.meta.env.VITE_PUBLIC_CONTACT_PHONE?.trim() || brand.phone,
+  address: import.meta.env.VITE_PUBLIC_CONTACT_ADDRESS?.trim() ?? "",
+};
+
+const Footer = () => (
+  <footer className="bg-[#050609] border-t border-white/10 py-14">
+    <div className="container mx-auto px-6 max-w-7xl">
+      <div className="grid md:grid-cols-4 gap-10">
+        <div className="md:col-span-1">
+          <Link to="/" className="inline-block mb-4">
+            <DynamicLogo />
+          </Link>
+          <p className="text-sm text-white/55 mb-2 leading-relaxed">{brand.tagline}</p>
+          <p className="text-xs text-white/35">{brand.companyName}</p>
+        </div>
+
+        <div>
+          <h4 className="text-sm font-semibold text-white mb-4">Explore</h4>
+          <div className="flex flex-col gap-2.5">
+            <Link to="/programs" className="text-sm text-white/60 hover:text-[#ff8068] transition-colors">Programs</Link>
+            <Link to="/workshops" className="text-sm text-white/60 hover:text-[#ff8068] transition-colors">Workshops & Webinars</Link>
+            <Link to="/about" className="text-sm text-white/60 hover:text-[#ff8068] transition-colors">About Skylent</Link>
+          </div>
+        </div>
+
+        <div>
+          <h4 className="text-sm font-semibold text-white mb-4">Portals & Account</h4>
+          <div className="flex flex-col gap-2.5">
+            <Link to="/login" className="text-sm text-white/60 hover:text-[#ff8068] transition-colors">Sign In</Link>
+            <Link to="/register-open" className="text-sm text-white/60 hover:text-[#ff8068] transition-colors">Open Learner Signup</Link>
+            <Link to="/contact" className="text-sm text-white/60 hover:text-[#ff8068] transition-colors">Contact Support</Link>
+          </div>
+        </div>
+
+        <div>
+          <h4 className="text-sm font-semibold text-white mb-4">Contact</h4>
+          <div className="flex flex-col gap-3">
+            {contact.email && (
+              <a href={`mailto:${contact.email}`} className="flex items-center gap-2 text-sm text-white/60 hover:text-[#ff8068] transition-colors">
+                <Mail className="w-4 h-4 shrink-0 text-[#ff8068]" /> {contact.email}
+              </a>
+            )}
+            {contact.phone && (
+              <a href={`tel:${contact.phone}`} className="flex items-center gap-2 text-sm text-white/60 hover:text-[#ff8068] transition-colors">
+                <Phone className="w-4 h-4 shrink-0 text-[#ff8068]" /> {contact.phone}
+              </a>
+            )}
+            {contact.address && (
+              <div className="flex items-start gap-2 text-sm text-white/60">
+                <MapPin className="w-4 h-4 shrink-0 mt-0.5 text-[#ff8068]" /> {contact.address}
+              </div>
+            )}
+            {!contact.email && !contact.phone && !contact.address && (
+              <Link to="/contact" className="text-sm text-white/60 hover:text-[#ff8068] transition-colors">
+                Use the contact form
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="border-t border-white/10 mt-12 pt-6">
+        <p className="text-xs text-white/40 text-center">
+          © {new Date().getFullYear()} {footer.copyright}
+        </p>
+      </div>
+    </div>
+  </footer>
+);
+
+export default Footer;
