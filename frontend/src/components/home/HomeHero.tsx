@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import {
   ArrowRight,
@@ -29,9 +30,109 @@ const learningPath = [
 ];
 
 export default function HomeHero() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const glowRef = useRef<HTMLDivElement>(null);
+  const targetRef = useRef({ x: 22, y: 42 });
+  const currentRef = useRef({ x: 22, y: 42 });
+  const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    const glow = glowRef.current;
+    if (!section || !glow) return;
+
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    const setGlow = (x: number, y: number) => {
+      glow.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+    };
+
+    // Initial position: left-center of the hero (where the headline sits)
+    const placeDefault = () => {
+      const rect = section.getBoundingClientRect();
+      const x = rect.width * 0.28;
+      const y = rect.height * 0.42;
+      targetRef.current = { x, y };
+      currentRef.current = { x, y };
+      setGlow(x, y);
+    };
+    placeDefault();
+
+    if (reducedMotion) return;
+
+    const onMove = (event: MouseEvent) => {
+      const rect = section.getBoundingClientRect();
+      // Follow cursor across the full hero (edge to edge)
+      const rawX = event.clientX - rect.left;
+      const rawY = event.clientY - rect.top;
+      targetRef.current = {
+        x: Math.min(Math.max(rawX, 0), rect.width),
+        y: Math.min(Math.max(rawY, 0), rect.height),
+      };
+    };
+
+    const onLeave = () => {
+      const rect = section.getBoundingClientRect();
+      targetRef.current = {
+        x: rect.width * 0.28,
+        y: rect.height * 0.42,
+      };
+    };
+
+    const tick = () => {
+      const ease = 0.1;
+      currentRef.current.x +=
+        (targetRef.current.x - currentRef.current.x) * ease;
+      currentRef.current.y +=
+        (targetRef.current.y - currentRef.current.y) * ease;
+      setGlow(currentRef.current.x, currentRef.current.y);
+      rafRef.current = requestAnimationFrame(tick);
+    };
+
+    section.addEventListener("mousemove", onMove, { passive: true });
+    section.addEventListener("mouseleave", onLeave);
+    window.addEventListener("resize", placeDefault);
+    rafRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      section.removeEventListener("mousemove", onMove);
+      section.removeEventListener("mouseleave", onLeave);
+      window.removeEventListener("resize", placeDefault);
+      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
   return (
-    <section className="relative overflow-hidden border-b border-white/[0.08] bg-[#050609]">
+    <section
+      ref={sectionRef}
+      className="relative overflow-hidden border-b border-white/[0.08] bg-[#050609]"
+    >
       <AuroraBackdrop />
+
+      {/* Cursor-following orange light (left-side biased) */}
+      <div
+        ref={glowRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute left-0 top-0 z-[1] h-[min(42rem,70vw)] w-[min(42rem,70vw)] will-change-transform"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(255,117,88,0.42) 0%, rgba(255,101,69,0.22) 28%, rgba(255,84,50,0.08) 48%, transparent 68%)",
+          filter: "blur(28px)",
+          opacity: 0.95,
+        }}
+      />
+      {/* Soft secondary wash for depth */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-[-8%] top-[18%] z-[1] h-[28rem] w-[28rem] rounded-full opacity-70"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(255,101,69,0.16) 0%, transparent 70%)",
+          filter: "blur(60px)",
+        }}
+      />
 
       <div className="relative z-10 mx-auto grid min-h-[660px] max-w-[1180px] items-center gap-10 px-5 pb-28 pt-16 sm:px-8 sm:pt-20 lg:grid-cols-[1.02fr_0.98fr] lg:pb-32 lg:pt-22">
         <div className="text-center lg:text-left">
