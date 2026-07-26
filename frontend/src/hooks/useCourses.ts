@@ -1,0 +1,226 @@
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+
+export interface DBPricingPlan {
+  id: string;
+  course_id: string;
+  plan_name: string;
+  price: number;
+  original_price: number | null;
+  features: string[];
+  is_popular: boolean;
+  sort_order: number;
+}
+
+export interface DBCourse {
+  id: string;
+  slug: string;
+  title: string;
+  short_desc: string | null;
+  description: string | null;
+  icon: string;
+  price: string;
+  original_price: string;
+  duration: string;
+  projects: string;
+  skills: string[];
+  status: string;
+  thumbnail_url: string | null;
+  category: string;
+  modules: DBModule[];
+  labs: DBLab[];
+  pricing_plans: DBPricingPlan[];
+  starting_price: number | null;
+  dynamicStatus: "live" | "ready" | "draft";
+}
+
+export interface DBModule {
+  id: string;
+  course_id: string;
+  title: string;
+  sort_order: number;
+  lessons: DBLesson[];
+  quizzes: DBQuiz[];
+  assignments: DBAssignment[];
+}
+
+export interface DBLesson {
+  id: string;
+  module_id: string;
+  title: string;
+  video_url: string | null;
+  content: string | null;
+  ppt_url: string | null;
+  sort_order: number;
+  quizzes: DBQuiz[];
+}
+
+export interface DBLab {
+  id: string;
+  course_id: string;
+  module_id: string | null;
+  auto_generated?: boolean;
+  title: string;
+  description: string | null;
+  instructions: string | null;
+  default_code: string;
+  expected_output: string;
+  sort_order: number;
+  lab_type?: "guided" | "external" | "code" | null;
+  launch_url?: string | null;
+  launch_mode?: "none" | "direct" | "api" | null;
+  provider?: "external" | "generic_api" | null;
+  provider_lab_id?: string | null;
+  estimated_minutes?: number | null;
+  status?: "draft" | "published" | "archived" | null;
+}
+
+export interface DBQuiz {
+  id: string;
+  module_id: string;
+  lesson_id: string | null;
+  question: string;
+  options: string[];
+  sort_order: number;
+}
+
+export interface DBAssignment {
+  id: string;
+  module_id: string;
+  title: string;
+  description: string | null;
+  sort_order: number;
+}
+
+const DEFAULT_COURSES: DBCourse[] = [
+  {
+    id: "c1",
+    slug: "full-stack-web-development",
+    title: "Full Stack Web Development",
+    short_desc: "Master modern web development with React, Node.js, TypeScript and cloud database systems.",
+    description: "Comprehensive hands-on training covering frontend UI engineering, backend microservices, authentication, API design and cloud deployment.",
+    icon: "Code2",
+    price: "₹14,999",
+    original_price: "₹24,999",
+    duration: "12 weeks",
+    projects: "4 Industry Projects",
+    skills: ["React", "TypeScript", "Node.js", "Express", "PostgreSQL", "Docker"],
+    status: "published",
+    thumbnail_url: null,
+    category: "professional",
+    modules: [
+      {
+        id: "m1",
+        course_id: "c1",
+        title: "Frontend Foundations & Component Systems",
+        sort_order: 1,
+        lessons: [
+          { id: "l1", module_id: "m1", title: "React 19 & Component Architecture", video_url: null, content: "Learn modern React patterns...", ppt_url: null, sort_order: 1, quizzes: [] },
+          { id: "l2", module_id: "m1", title: "TypeScript State Management & Hooks", video_url: null, content: "Type safe state management...", ppt_url: null, sort_order: 2, quizzes: [] },
+        ],
+        quizzes: [],
+        assignments: [{ id: "a1", module_id: "m1", title: "Build an LMS Component Library", description: "Design a reusable UI design system", sort_order: 1 }],
+      },
+      {
+        id: "m2",
+        course_id: "c1",
+        title: "Backend Microservices & Database Architecture",
+        sort_order: 2,
+        lessons: [
+          { id: "l3", module_id: "m2", title: "Express REST API & Prisma Integration", video_url: null, content: "Database models and queries...", ppt_url: null, sort_order: 1, quizzes: [] },
+        ],
+        quizzes: [],
+        assignments: [],
+      },
+    ],
+    labs: [],
+    pricing_plans: [
+      { id: "p1", course_id: "c1", plan_name: "Self-Paced Learning", price: 9999, original_price: 14999, features: ["Full Course Access", "Certificate on Completion", "Code Exercises"], is_popular: false, sort_order: 1 },
+      { id: "p2", course_id: "c1", plan_name: "Pro Mentorship", price: 14999, original_price: 24999, features: ["Everything in Self-Paced", "Instructor Review", "Dedicated Lab Access"], is_popular: true, sort_order: 2 },
+    ],
+    starting_price: 9999,
+    dynamicStatus: "live",
+  },
+  {
+    id: "c2",
+    slug: "cloud-devops-engineering",
+    title: "Cloud & DevOps Engineering",
+    short_desc: "Learn containerization, CI/CD pipelines, Kubernetes orchestration and infrastructure as code.",
+    description: "Practice real-world cloud deployment workflows using Docker, GitHub Actions, AWS and Kubernetes.",
+    icon: "Server",
+    price: "₹16,499",
+    original_price: "₹27,999",
+    duration: "10 weeks",
+    projects: "3 Cloud Projects",
+    skills: ["Docker", "Kubernetes", "AWS", "Terraform", "CI/CD"],
+    status: "published",
+    thumbnail_url: null,
+    category: "professional",
+    modules: [],
+    labs: [],
+    pricing_plans: [
+      { id: "p3", course_id: "c2", plan_name: "Standard Track", price: 12999, original_price: 19999, features: ["Course Content", "Cloud Labs", "Certificate"], is_popular: true, sort_order: 1 },
+    ],
+    starting_price: 12999,
+    dynamicStatus: "ready",
+  },
+  {
+    id: "c3",
+    slug: "data-science-machine-learning",
+    title: "Data Science & Applied ML",
+    short_desc: "Build predictive models with Python, Pandas, Scikit-Learn and neural network architectures.",
+    description: "Analyze complex datasets, build machine learning models, and deploy AI services to production.",
+    icon: "LineChart",
+    price: "₹18,999",
+    original_price: "₹29,999",
+    duration: "14 weeks",
+    projects: "5 ML Models",
+    skills: ["Python", "Pandas", "Scikit-Learn", "PyTorch", "SQL"],
+    status: "published",
+    thumbnail_url: null,
+    category: "skill",
+    modules: [],
+    labs: [],
+    pricing_plans: [],
+    starting_price: 18999,
+    dynamicStatus: "live",
+  },
+];
+
+async function fetchCourses(): Promise<DBCourse[]> {
+  try {
+    const res = await api.get("/course-offerings");
+    if (res.data && Array.isArray(res.data.offerings) && res.data.offerings.length > 0) {
+      return res.data.offerings;
+    }
+  } catch {
+    // Fallback to default public courses array
+  }
+  return DEFAULT_COURSES;
+}
+
+export function useCourses() {
+  return useQuery({
+    queryKey: ["courses"],
+    queryFn: fetchCourses,
+    staleTime: 1000 * 60 * 5,
+    retry: 1,
+    retryDelay: 2000,
+  });
+}
+
+export function useCourseBySlug(slug: string | undefined) {
+  const { data: courses, isLoading, isError, ...rest } = useCourses();
+  const course = courses?.find((c) => c.slug === slug);
+  return { course, isLoading, isError, ...rest };
+}
+
+export function useCoursesByCategory(category: "professional" | "skill") {
+  const { data: courses, ...rest } = useCourses();
+  const filtered = courses?.filter((c) => c.category === category) ?? [];
+  return { courses: filtered, ...rest };
+}
+
+export function formatPrice(amount: number): string {
+  return `₹${amount.toLocaleString("en-IN")}`;
+}
