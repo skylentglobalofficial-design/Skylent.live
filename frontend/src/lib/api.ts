@@ -39,6 +39,11 @@ export function saveAuthSession(token: string, user?: unknown) {
   }
 }
 
+/** Normalize API user (e.g. OPEN_STUDENT → open_student) for AuthContext. */
+export function normalizeAuthUser<T = unknown>(user: T): T {
+  return normalizeUser(user) as T;
+}
+
 export function clearAuthSession() {
   localStorage.removeItem(AUTH_TOKEN_KEY);
   localStorage.removeItem(AUTH_USER_KEY);
@@ -149,9 +154,27 @@ function rewriteLegacyFrontendRoute(config: InternalAxiosRequestConfig) {
 function normalizeApiPayload(payload: unknown, url: string) {
   const path = url.split("?")[0];
 
-  if (path === "/auth/login" || path === "/auth/register-open") {
+  if (
+    path === "/auth/login" ||
+    path === "/auth/register-open" ||
+    path === "/auth/google"
+  ) {
     const authPayload = payload as { token: string; user: unknown };
     return { ...authPayload, user: normalizeUser(authPayload.user) };
+  }
+
+  // Webinar payment responses include a session user — normalize role for AuthContext
+  if (
+    typeof path === "string" &&
+    (path.includes("/webinars/payments/confirm-mock") ||
+      path.includes("/webinars/payments/verify") ||
+      path.includes("/webinars/payments/instamojo-verify")) &&
+    payload &&
+    typeof payload === "object" &&
+    "user" in (payload as object)
+  ) {
+    const p = normalizeIds(payload) as Record<string, unknown>;
+    return { ...p, user: normalizeUser(p.user) };
   }
 
   if (path === "/users/profile") {

@@ -33,18 +33,30 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       try {
         setLoading(true);
-        const [profileRes, yearsRes] = await Promise.all([
-          api.get("/users/profile"),
-          api.get("/academic-years").catch(() => ({ data: { years: [] } })),
-        ]);
-
+        const profileRes = await api.get("/users/profile");
         if (!mounted) return;
 
-        const years = yearsRes.data.years || [];
-        setUser(profileRes.data.user);
-        setYear(
-          years.find((item: academicYear) => item.isCurrent) || years[0] || null
-        );
+        const profileUser = profileRes.data?.user ?? profileRes.data;
+        setUser(profileUser);
+
+        // Open learners have no organization — skip academic-years (would 403)
+        const role = String(profileUser?.role || "").toLowerCase();
+        const skipYears =
+          role === "open_student" || role === "super_admin";
+
+        if (skipYears) {
+          setYear(null);
+        } else {
+          const yearsRes = await api
+            .get("/academic-years")
+            .catch(() => ({ data: { years: [] } }));
+          if (!mounted) return;
+          const years = yearsRes.data?.years || yearsRes.data || [];
+          const list = Array.isArray(years) ? years : [];
+          setYear(
+            list.find((item: academicYear) => item.isCurrent) || list[0] || null
+          );
+        }
       } catch (error) {
         console.log(error);
         clearAuthSession();

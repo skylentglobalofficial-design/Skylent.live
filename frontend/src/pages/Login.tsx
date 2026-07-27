@@ -7,11 +7,12 @@ import { toast } from "sonner";
 import { ArrowRight } from "lucide-react";
 
 import { useAuth } from "@/hooks/AuthProvider";
-import { api, saveAuthSession } from "@/lib/api";
+import { api, normalizeAuthUser, saveAuthSession } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import DynamicLogo from "@/components/DynamicLogo";
+import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
 
 const schema = z.object({
   email: z.string().email("Invalid email address"),
@@ -36,6 +37,17 @@ export default function Login() {
     return <Navigate to="/dashboard" replace />;
   }
 
+  const finishLogin = (auth: { token: string; user: unknown }) => {
+    if (!auth?.token || !auth?.user) {
+      throw new Error("Invalid sign-in response");
+    }
+    const user = normalizeAuthUser(auth.user);
+    saveAuthSession(auth.token, user);
+    setUser(user as any);
+    toast.success("Signed in successfully!");
+    window.location.assign("/dashboard");
+  };
+
   const onSubmit = async (values: FormValues) => {
     try {
       setSubmitting(true);
@@ -43,16 +55,24 @@ export default function Login() {
         email: values.email,
         password: values.password,
       });
-      if (!auth?.token || !auth?.user) {
-        throw new Error("Invalid sign-in response");
-      }
-      saveAuthSession(auth.token, auth.user);
-      setUser(auth.user as any);
-      toast.success("Signed in successfully!");
-      window.location.href = "/dashboard";
+      finishLogin(auth);
     } catch (error: any) {
       toast.error(
         error.response?.data?.message || error.message || "Sign in failed"
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const onGoogle = async (idToken: string) => {
+    try {
+      setSubmitting(true);
+      const { data: auth } = await api.post("/auth/google", { idToken });
+      finishLogin(auth);
+    } catch (error: any) {
+      toast.error(
+        error.response?.data?.message || error.message || "Google sign-in failed"
       );
     } finally {
       setSubmitting(false);
@@ -74,8 +94,17 @@ export default function Login() {
               Sign in to Skylent
             </h1>
             <p className="mt-2 text-sm text-white/55">
-              Enter your account credentials to access your workspace.
+              Email/password or Google (open learners & webinar accounts).
             </p>
+          </div>
+
+          <div className="mb-5 space-y-3">
+            <GoogleSignInButton onCredential={onGoogle} text="signin_with" />
+            <div className="flex items-center gap-3 text-[11px] text-white/35">
+              <span className="h-px flex-1 bg-white/10" />
+              or email
+              <span className="h-px flex-1 bg-white/10" />
+            </div>
           </div>
 
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -126,11 +155,14 @@ export default function Login() {
 
         <div className="animate-reveal-up mt-5 rounded-2xl border border-white/10 bg-white/[0.035] px-4 py-3.5 text-center [animation-delay:120ms]">
           <p className="text-xs leading-relaxed text-white/50">
-            Bought a certificate course?{" "}
-            <Link to="/register-open" className="font-medium text-[#ff8068] hover:text-white">
-              Create open learner account
+            Joining a webinar?{" "}
+            <Link to="/webinars" className="font-medium text-[#ff8068] hover:text-white">
+              Register on the webinar page
             </Link>
-            .
+            {" · "}
+            <Link to="/register-open" className="font-medium text-white/60 hover:text-white">
+              Open learner signup
+            </Link>
           </p>
         </div>
       </div>

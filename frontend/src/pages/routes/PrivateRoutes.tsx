@@ -21,11 +21,16 @@ const PrivateRoutes = () => {
   }
 
   // Independent certification learners are not tied to college academic years
-  const isOpenStudent = user.role === "open_student";
+  // Accept both API enum and UI role strings (payment session may set either briefly)
+  const role = String(user.role || "").toLowerCase();
+  const isOpenStudent = role === "open_student";
+  const isSuperAdmin = role === "super_admin";
+  const isAdmin = role === "admin" || role === "org_admin";
 
-  if (!year && !isOpenStudent) {
+  // Open learners / platform super admins never require an org academic year
+  if (!year && !isOpenStudent && !isSuperAdmin) {
     // Scenario A: Admin needs to create a year
-    if (user.role === "admin") {
+    if (isAdmin) {
       // CRITICAL: Only redirect if they are NOT ALREADY on the settings page.
       // If we don't check this, it causes an infinite loop (Blank Page).
       if (location.pathname !== "/settings/academic-years") {
