@@ -17,13 +17,52 @@ import {
   ArrowRight,
   Zap,
   Laptop,
+  Trash2,
+  Loader2,
 } from "lucide-react";
+import { toast } from "sonner";
+import { api, clearAuthSession } from "@/lib/api";
 
+const WEBINAR_SLUG = "ai-cloud-architecture-masterclass-2026";
 const WEBINAR_TITLE = "AI & Next-Gen Cloud Architecture Masterclass 2026";
 const WEBINAR_DATE = "Saturday, August 15, 2026 • 6:00 PM IST";
+const WEBINAR_PRICE = 99;
+
+/** Prefill for local continuous testing (dev-only panel). */
+const DEV_TEST_EMAIL = "satvik764@gmail.com";
+const DEV_TEST_MOBILE = "8840077422";
 
 export default function Webinar() {
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
+  const [devClearing, setDevClearing] = useState(false);
+
+  const isDev =
+    import.meta.env.DEV ||
+    import.meta.env.MODE === "development" ||
+    import.meta.env.VITE_ENABLE_WEBINAR_DEV_TOOLS === "true";
+
+  const clearDevRegistration = async () => {
+    if (!isDev) return;
+    setDevClearing(true);
+    try {
+      const { data } = await api.post("/webinars/dev/reset-registration", {
+        email: DEV_TEST_EMAIL,
+        mobile: DEV_TEST_MOBILE,
+        webinarSlug: WEBINAR_SLUG,
+        deleteUser: true,
+      });
+      clearAuthSession();
+      toast.success("Dev: registration cleared", {
+        description: `Regs ${data.deletedRegistrations ?? 0} · users ${data.deletedUsers ?? 0} · OTPs ${data.deletedOtps ?? 0}. You can register again.`,
+      });
+    } catch (error: any) {
+      toast.error(
+        error?.response?.data?.message || error?.message || "Dev clear failed"
+      );
+    } finally {
+      setDevClearing(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#050609] text-white selection:bg-[#ff6545]/30">
@@ -301,6 +340,36 @@ export default function Webinar() {
         </section>
       </main>
 
+      {/* Dev-only: clear registration so funnel can be retested */}
+      {isDev && (
+        <div className="fixed bottom-20 right-4 z-50 max-w-xs rounded-2xl border border-amber-500/40 bg-amber-950/90 p-3 shadow-xl backdrop-blur-md">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">
+            Dev only
+          </p>
+          <p className="text-[11px] text-amber-100/80 mb-2 leading-snug">
+            Clear webinar registration for{" "}
+            <span className="font-mono text-amber-50">{DEV_TEST_MOBILE}</span> /{" "}
+            <span className="font-mono text-amber-50">{DEV_TEST_EMAIL}</span> so
+            you can register again.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={devClearing}
+            onClick={clearDevRegistration}
+            className="w-full h-9 border-amber-500/50 bg-amber-500/10 text-amber-100 hover:bg-amber-500/20 hover:text-white gap-2"
+          >
+            {devClearing ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Trash2 className="h-3.5 w-3.5" />
+            )}
+            Clear my test registration
+          </Button>
+        </div>
+      )}
+
       {/* 6. STICKY REGISTER BUTTON */}
       <div className="fixed bottom-0 inset-x-0 z-40 border-t border-white/10 bg-[#050609]/90 backdrop-blur-xl py-3 px-4 shadow-2xl">
         <div className="mx-auto max-w-7xl flex items-center justify-between gap-4">
@@ -323,8 +392,10 @@ export default function Webinar() {
       <WebinarRegistrationModal
         open={registerModalOpen}
         onOpenChange={setRegisterModalOpen}
+        webinarSlug={WEBINAR_SLUG}
         webinarTitle={WEBINAR_TITLE}
         webinarDate={WEBINAR_DATE}
+        priceInr={WEBINAR_PRICE}
       />
 
       <Footer />

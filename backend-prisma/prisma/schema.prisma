@@ -473,6 +473,8 @@ model User {
   name           String
   email          String        @unique
   password       String
+  /// Google OAuth subject id (open learners / webinar)
+  googleId       String?       @unique
   role           UserRole      @default(STUDENT)
   status         AccountStatus @default(ACTIVE)
   profilePicUrl  String?
@@ -537,6 +539,12 @@ model User {
   studentFees           StudentFee[]            @relation("StudentFees")
   feePayments           StudentFeePayment[]     @relation("StudentFeePayments")
   feePaymentsRecorded   StudentFeePayment[]     @relation("FeePaymentRecorder")
+
+  // Webinar acquisition funnel
+  wallet                Wallet?
+  webinarRegistrations  WebinarRegistration[]
+  webinarsCreated       Webinar[]               @relation("WebinarCreator")
+  attendanceMarked      WebinarAttendance[]     @relation("AttendanceMarker")
 
   @@index([organizationId])
   @@index([batchId])
@@ -2054,4 +2062,220 @@ model PlatformSetting {
   updatedAt DateTime @updatedAt
 
   @@map("platform_settings")
+}
+
+// ============================================================
+// WEBINAR ACQUISITION FUNNEL
+// ============================================================
+
+enum WebinarStatus {
+  DRAFT
+  PUBLISHED
+  LIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum WebinarRegistrationStatus {
+  PENDING_OTP
+  OTP_VERIFIED
+  PENDING_PAYMENT
+  PAID
+  ATTENDED
+  CREDITS_UNLOCKED
+  CANCELLED
+  EXPIRED
+}
+
+enum OtpPurpose {
+  WEBINAR_REGISTER
+}
+
+enum WalletTxnType {
+  CREDIT_LOCK
+  UNLOCK
+  REDEEM
+  REFUND
+  ADJUSTMENT
+}
+
+enum AttendanceSource {
+  MANUAL
+  ZOOM_SYNC
+  CSV
+  SELF_REPORT
+}
+
+enum WebinarPaymentStatus {
+  INITIATED
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+model Webinar {
+  id                    String        @id @default(uuid())
+  slug                  String        @unique
+  title                 String
+  subtitle              String?
+  description           String?
+  startsAt              DateTime
+  durationMinutes       Int           @default(90)
+  priceInr              Int           @default(99)
+  currency              String        @default("INR")
+  capacity              Int?
+  status                WebinarStatus @default(DRAFT)
+  zoomJoinUrl           String?
+  zoomMeetingId         String?
+  zoomPasscode          String?
+  minAttendanceMinutes  Int           @default(30)
+  speakerName           String?
+  speakerTitle          String?
+  speakerBio            String?
+  speakerImageUrl       String?
+  heroImageUrl          String?
+  whatYoullLearn        Json?
+  whyAttend             Json?
+  agenda                Json?
+  faqs                  Json?
+  createdById           String?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  createdBy     User?                  @relation("WebinarCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  registrations WebinarRegistration[]
+
+  @@index([status, startsAt])
+  @@map("webinars")
+}
+
+model WebinarRegistration {
+  id               String                     @id @default(uuid())
+  webinarId        String
+  userId           String?
+  registrationCode String                     @unique
+  fullName         String
+  email            String
+  mobile           String
+  collegeName      String
+  graduationYear   String
+  currentStatus    String
+  status           WebinarRegistrationStatus  @default(PENDING_OTP)
+  otpVerifiedAt    DateTime?
+  paidAt           DateTime?
+  attendedAt       DateTime?
+  creditsUnlockedAt DateTime?
+  razorpayOrderId  String?
+  amountInr        Int                        @default(99)
+  utmSource        String?
+  utmMedium        String?
+  utmCampaign      String?
+  createdAt        DateTime                   @default(now())
+  updatedAt        DateTime                   @updatedAt
+
+  webinar     Webinar              @relation(fields: [webinarId], references: [id], onDelete: Cascade)
+  user        User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  payments    WebinarPayment[]
+  attendance  WebinarAttendance?
+
+  @@unique([webinarId, email])
+  @@unique([webinarId, mobile])
+  @@index([webinarId, status])
+  @@index([email])
+  @@index([mobile])
+  @@map("webinar_registrations")
+}
+
+model WebinarPayment {
+  id                String               @id @default(uuid())
+  registrationId    String
+  amountInr         Int
+  currency          String               @default("INR")
+  status            WebinarPaymentStatus @default(INITIATED)
+  provider          String               @default("razorpay")
+  razorpayOrderId   String?              @unique
+  razorpayPaymentId String?
+  razorpaySignature String?
+  rawPayload        Json?
+  paidAt            DateTime?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  registration WebinarRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  @@index([registrationId, status])
+  @@map("webinar_payments")
+}
+
+model OtpChallenge {
+  id          String     @id @default(uuid())
+  mobile      String
+  email       String?
+  purpose     OtpPurpose
+  codeHash    String
+  attempts    Int        @default(0)
+  maxAttempts Int        @default(5)
+  expiresAt   DateTime
+  verifiedAt  DateTime?
+  metadata    Json?
+  createdAt   DateTime   @default(now())
+
+  @@index([mobile, purpose, createdAt])
+  @@map("otp_challenges")
+}
+
+model Wallet {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  balanceCredits  Int      @default(0)
+  lockedCredits   Int      @default(0)
+  unlockedCredits Int      @default(0)
+  currency        String   @default("INR_CREDITS")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ledger  WalletLedger[]
+
+  @@map("wallets")
+}
+
+model WalletLedger {
+  id             String        @id @default(uuid())
+  walletId       String
+  type           WalletTxnType
+  amount         Int
+  balanceAfter   Int
+  lockedAfter    Int
+  unlockedAfter  Int
+  referenceType  String?
+  referenceId    String?
+  note           String?
+  createdAt      DateTime      @default(now())
+
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  @@index([walletId, createdAt])
+  @@map("wallet_ledger")
+}
+
+model WebinarAttendance {
+  id               String           @id @default(uuid())
+  registrationId   String           @unique
+  durationSeconds  Int              @default(0)
+  qualifies        Boolean          @default(false)
+  source           AttendanceSource @default(MANUAL)
+  zoomUserName     String?
+  zoomEmail        String?
+  joinedAt         DateTime?
+  leftAt           DateTime?
+  markedById       String?
+  notes            String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  registration WebinarRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  markedBy     User?               @relation("AttendanceMarker", fields: [markedById], references: [id], onDelete: SetNull)
+
+  @@map("webinar_attendance")
 }

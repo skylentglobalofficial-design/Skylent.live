@@ -1,9 +1,38 @@
+import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { AccountStatus, UserRole } from "@prisma/client";
 import { jwtSecret } from "../config/env.js";
 import { ApiError } from "../lib/api-error.js";
 import { prisma } from "../lib/prisma.js";
+
+function signSession(user: {
+  id: string;
+  role: UserRole;
+  organizationId: string | null;
+}) {
+  return jwt.sign(
+    {
+      sub: user.id,
+      role: user.role,
+      organizationId: user.organizationId,
+    },
+    jwtSecret,
+    { expiresIn: "7d" }
+  );
+}
+
+async function toAuthResponse(user: {
+  id: string;
+  role: UserRole;
+  organizationId: string | null;
+  password: string;
+  [key: string]: unknown;
+}) {
+  const token = signSession(user);
+  const { password: _password, ...safeUser } = user;
+  return { token, user: safeUser };
+}
 
 export async function login(rawEmail: string, password: string) {
   const email = rawEmail.trim().toLowerCase();
@@ -30,25 +59,145 @@ export async function login(rawEmail: string, password: string) {
 
   const isPasswordValid = await bcrypt.compare(password, user.password);
   if (!isPasswordValid) {
+    // Google-only accounts should use Continue with Google
+    if (user.googleId) {
+      throw ApiError.unauthorized(
+        "This account uses Google Sign-In. Please continue with Google."
+      );
+    }
     throw ApiError.unauthorized("Invalid credentials");
   }
 
-  const token = jwt.sign(
-    {
-      sub: user.id,
-      role: user.role,
-      organizationId: user.organizationId,
-    },
-    jwtSecret,
-    { expiresIn: "7d" }
+  return toAuthResponse(user);
+}
+
+type GoogleTokenInfo = {
+  sub: string;
+  email?: string;
+  email_verified?: string | boolean;
+  name?: string;
+  picture?: string;
+  aud?: string;
+  iss?: string;
+};
+
+async function verifyGoogleIdToken(idToken: string): Promise<GoogleTokenInfo> {
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  if (!clientId) {
+    throw ApiError.badRequest(
+      "Google Sign-In is not configured (GOOGLE_CLIENT_ID missing)"
+    );
+  }
+
+  // Verify via Google tokeninfo (simple + no extra SDK dependency)
+  const res = await fetch(
+    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
   );
+  const data = (await res.json()) as GoogleTokenInfo & { error?: string };
+  if (!res.ok || data.error) {
+    throw ApiError.unauthorized("Invalid Google credential");
+  }
+  if (data.aud !== clientId) {
+    throw ApiError.unauthorized("Google credential audience mismatch");
+  }
+  if (data.iss && !["accounts.google.com", "https://accounts.google.com"].includes(data.iss)) {
+    throw ApiError.unauthorized("Invalid Google token issuer");
+  }
+  const verified =
+    data.email_verified === true || data.email_verified === "true";
+  if (!data.email || !verified) {
+    throw ApiError.unauthorized("Google email is not verified");
+  }
+  if (!data.sub) {
+    throw ApiError.unauthorized("Invalid Google subject");
+  }
+  return data;
+}
 
-  const { password: _password, ...safeUser } = user;
+/**
+ * Sign in / sign up open learner (or existing user by email) via Google ID token.
+ * College LMS roles cannot be hijacked — only OPEN_STUDENT created; existing non-open users blocked.
+ */
+export async function loginWithGoogle(idToken: string) {
+  const profile = await verifyGoogleIdToken(idToken);
+  const email = profile.email!.trim().toLowerCase();
+  const googleId = profile.sub;
+  const name = (profile.name || email.split("@")[0] || "Learner").trim();
+  const picture = profile.picture || null;
 
+  let user = await prisma.user.findFirst({
+    where: {
+      OR: [{ googleId }, { email }],
+    },
+    include: {
+      organization: {
+        select: { id: true, name: true, slug: true },
+      },
+    },
+  });
+
+  let isNewUser = false;
+
+  if (user) {
+    if (user.role !== UserRole.OPEN_STUDENT && user.role !== UserRole.SUPER_ADMIN) {
+      throw ApiError.conflict(
+        "This email is linked to a college LMS account. Use email/password sign-in for that account.",
+        { field: "email", role: user.role }
+      );
+    }
+
+    if (user.status !== AccountStatus.ACTIVE) {
+      throw ApiError.unauthorized("Account is not active");
+    }
+
+    // Link googleId / refresh profile photo
+    user = await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        googleId: user.googleId || googleId,
+        profilePicUrl: user.profilePicUrl || picture,
+        name: user.name || name,
+      },
+      include: {
+        organization: {
+          select: { id: true, name: true, slug: true },
+        },
+      },
+    });
+  } else {
+    isNewUser = true;
+    const randomPassword = crypto.randomBytes(32).toString("hex");
+    const passwordHash = await bcrypt.hash(randomPassword, 10);
+    user = await prisma.user.create({
+      data: {
+        name,
+        email,
+        password: passwordHash,
+        googleId,
+        profilePicUrl: picture,
+        role: UserRole.OPEN_STUDENT,
+        status: AccountStatus.ACTIVE,
+        organizationId: null,
+        batchId: null,
+      },
+      include: {
+        organization: {
+          select: { id: true, name: true, slug: true },
+        },
+      },
+    });
+  }
+
+  const session = await toAuthResponse(user);
   return {
-    token,
-    user: safeUser,
+    ...session,
+    isNewUser,
+    needsPhone: !user.phone,
   };
+}
+
+export function getGoogleClientIdPublic() {
+  return process.env.GOOGLE_CLIENT_ID?.trim() || null;
 }
 
 /**
@@ -101,4 +250,33 @@ export async function registerOpenStudent(input: {
 
   const { password: _password, ...safeUser } = user;
   return { token, user: safeUser };
+}
+
+/** Let an authenticated user set/update their password (e.g. after webinar funnel auto-login). */
+export async function setPassword(userId: string, password: string) {
+  if (password.length < 8) {
+    throw ApiError.badRequest("Password must be at least 8 characters");
+  }
+
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) {
+    throw ApiError.notFound("User not found");
+  }
+  if (user.status !== AccountStatus.ACTIVE) {
+    throw ApiError.forbidden("Account is not active");
+  }
+
+  const passwordHash = await bcrypt.hash(password, 10);
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: { password: passwordHash },
+    include: {
+      organization: {
+        select: { id: true, name: true, slug: true },
+      },
+    },
+  });
+
+  const { password: _password, ...safeUser } = updated;
+  return { user: safeUser };
 }

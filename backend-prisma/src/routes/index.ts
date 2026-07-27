@@ -24,6 +24,7 @@ import placementRoutes from "./placements.js";
 import studentFinanceRoutes from "./student-finance.js";
 import uploadRoutes from "./upload.js";
 import certificateRoutes from "./certificates.js";
+import webinarRoutes from "./webinars.js";
 
 const router = Router();
 
@@ -52,5 +53,6 @@ router.use("/api", cmsRoutes);
 router.use("/api", placementRoutes);
 router.use("/api", studentFinanceRoutes);
 router.use("/api", academicRoutes);
+router.use("/api", webinarRoutes);
 
 export default router;
