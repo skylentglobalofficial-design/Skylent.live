@@ -82,7 +82,7 @@ export default function WebinarRegistrationModal({
 
   const onSubmit = (values: RegistrationFormValues) => {
     const existing = getExistingRegistrations();
-    
+
     // Duplicate registration check
     const duplicate = existing.find(
       (item) => item.email.toLowerCase() === values.email.toLowerCase()
@@ -100,7 +100,7 @@ export default function WebinarRegistrationModal({
     // Generate unique ticket ID
     const ticketId = `SKY-WEB-${Math.floor(100000 + Math.random() * 900000)}`;
     const newRecord = { ...values, ticketId };
-    
+
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify([...existing, newRecord]));
     } catch (e) {

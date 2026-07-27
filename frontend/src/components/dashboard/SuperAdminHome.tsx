@@ -71,33 +71,33 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
 
   return (
     <div className="flex-1 space-y-6 p-4 sm:p-6 md:p-8 pt-4 sm:pt-6 bg-background min-h-screen">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 sm:p-6 bg-card rounded-2xl border shadow-sm">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 sm:p-6 bg-card rounded-2xl border shadow-sm border-blue-500/20">
         <div>
           <h2 className="text-3xl font-bold tracking-tight text-foreground">
             Platform overview
           </h2>
-          <p className="text-primary/80 font-medium mt-1">
+          <p className="text-blue-600 dark:text-blue-400 font-medium mt-1">
             Cross-tenant stats, billing health, and recent activity.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline" size="sm">
+          <Button asChild className="bg-blue-600 hover:bg-blue-700 text-white shadow-sm" size="sm">
             <Link to="/platform/colleges">Manage tenants</Link>
           </Button>
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm" className="border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10">
             <Link to="/platform/billing">Billing</Link>
           </Button>
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm" className="border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10">
             <Link to="/platform/activity-logs">Activity logs</Link>
           </Button>
         </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <Card>
+        <Card className="border-blue-500/10">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total tenants</CardTitle>
-            <Building className="h-4 w-4 text-muted-foreground" />
+            <Building className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{stats.totalColleges}</div>
@@ -107,10 +107,10 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-blue-500/10">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Pending revenue</CardTitle>
-            <IndianRupee className="h-4 w-4 text-muted-foreground" />
+            <IndianRupee className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
@@ -120,10 +120,10 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-blue-500/10">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Fee structure coverage</CardTitle>
-            <Activity className="h-4 w-4 text-muted-foreground" />
+            <Activity className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
@@ -135,7 +135,7 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
             </div>
             <p className="text-xs text-muted-foreground">
               {(stats.tenantsMissingFeeStructure ?? 0) > 0 ? (
-                <span className="text-orange-600">
+                <span className="text-orange-600 font-medium">
                   {stats.tenantsMissingFeeStructure} tenants missing fee setup
                 </span>
               ) : (
@@ -154,7 +154,7 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-5">
-        <Card className="lg:col-span-3">
+        <Card className="lg:col-span-3 border-blue-500/10">
           <CardHeader>
             <CardTitle>Tenants</CardTitle>
             <CardDescription>
@@ -187,7 +187,7 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
                         <TableCell className="font-medium">
                           <Link
                             to={`/platform/colleges/${college.slug}`}
-                            className="text-primary hover:underline font-semibold"
+                            className="text-blue-600 dark:text-blue-400 hover:underline font-semibold"
                           >
                             {college.name}
                           </Link>
@@ -207,11 +207,11 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
                         <TableCell className="text-center">{college.faculty}</TableCell>
                         <TableCell>
                           {college.feeStructureMaintained ? (
-                            <span className="inline-flex items-center gap-1 text-xs text-emerald-600">
+                            <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
                               <CheckCircle2 className="h-3.5 w-3.5" /> Maintained
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-xs text-orange-600">
+                            <span className="inline-flex items-center gap-1 text-xs text-orange-600 dark:text-orange-400">
                               <AlertTriangle className="h-3.5 w-3.5" /> Missing
                             </span>
                           )}
@@ -234,7 +234,7 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-2">
+        <Card className="lg:col-span-2 border-blue-500/10">
           <CardHeader>
             <CardTitle>Recent activity</CardTitle>
             <CardDescription>Latest platform-wide events</CardDescription>
@@ -246,7 +246,7 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
               recentActivity.map((log) => (
                 <div key={log.id} className="border-b pb-3 last:border-0">
                   <div className="flex items-center justify-between gap-2">
-                    <Badge variant="outline" className="text-[10px]">
+                    <Badge variant="outline" className="text-[10px] border-blue-500/30 text-blue-600 dark:text-blue-400">
                       {log.action}
                     </Badge>
                     <span className="text-[11px] text-muted-foreground">
@@ -261,7 +261,7 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
                 </div>
               ))
             )}
-            <Button asChild variant="link" className="px-0">
+            <Button asChild variant="link" className="px-0 text-blue-600 dark:text-blue-400">
               <Link to="/platform/activity-logs">View all activity</Link>
             </Button>
           </CardContent>
@@ -281,10 +281,10 @@ function MiniStat({
   icon: React.ComponentType<{ className?: string }>;
 }) {
   return (
-    <Card>
+    <Card className="border-blue-500/10">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <Icon className="h-4 w-4 text-muted-foreground" />
+        <Icon className="h-4 w-4 text-blue-500" />
       </CardHeader>
       <CardContent>
         <div className="text-2xl font-bold">{value}</div>
