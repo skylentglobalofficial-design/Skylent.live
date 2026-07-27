@@ -13,6 +13,7 @@ import {
   SubjectType,
   TeachingAssignmentRole,
   UserRole,
+  WebinarStatus,
   PrismaClient,
 } from "@prisma/client";
 
@@ -809,6 +810,66 @@ async function main() {
     });
   }
 
+  // ── Public webinar acquisition funnel demo ──
+  const webinar = await prisma.webinar.upsert({
+    where: { slug: "ai-cloud-architecture-masterclass-2026" },
+    update: {
+      title: "AI & Next-Gen Cloud Architecture Masterclass 2026",
+      subtitle: "Live Tech Masterclass",
+      description:
+        "Learn how top engineering teams build resilient cloud systems, serverless backends, and enterprise Generative AI integrations.",
+      startsAt: new Date("2026-08-15T12:30:00.000Z"), // 6:00 PM IST
+      durationMinutes: 90,
+      priceInr: 99,
+      status: WebinarStatus.PUBLISHED,
+      zoomJoinUrl: "https://zoom.us/j/00000000000",
+      zoomMeetingId: "00000000000",
+      zoomPasscode: "skylent",
+      minAttendanceMinutes: 30,
+      speakerName: "Dr. Satvik Sharma",
+      speakerTitle: "Chief Cloud Architect & Ex-Google Staff Engineer",
+      speakerBio:
+        "14+ years building high-scale distributed systems and enterprise AI solutions.",
+      speakerImageUrl:
+        "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400",
+      agenda: [
+        "Architecting High-Throughput Cloud Microservices",
+        "Deploying LLMs & Retrieval Augmented Generation (RAG)",
+        "Cost Optimization & Serverless Workflows",
+        "Live Q&A Session with Chief Architects",
+      ],
+      createdById: superAdmin.id,
+    },
+    create: {
+      slug: "ai-cloud-architecture-masterclass-2026",
+      title: "AI & Next-Gen Cloud Architecture Masterclass 2026",
+      subtitle: "Live Tech Masterclass",
+      description:
+        "Learn how top engineering teams build resilient cloud systems, serverless backends, and enterprise Generative AI integrations.",
+      startsAt: new Date("2026-08-15T12:30:00.000Z"),
+      durationMinutes: 90,
+      priceInr: 99,
+      status: WebinarStatus.PUBLISHED,
+      zoomJoinUrl: "https://zoom.us/j/00000000000",
+      zoomMeetingId: "00000000000",
+      zoomPasscode: "skylent",
+      minAttendanceMinutes: 30,
+      speakerName: "Dr. Satvik Sharma",
+      speakerTitle: "Chief Cloud Architect & Ex-Google Staff Engineer",
+      speakerBio:
+        "14+ years building high-scale distributed systems and enterprise AI solutions.",
+      speakerImageUrl:
+        "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400",
+      agenda: [
+        "Architecting High-Throughput Cloud Microservices",
+        "Deploying LLMs & Retrieval Augmented Generation (RAG)",
+        "Cost Optimization & Serverless Workflows",
+        "Live Q&A Session with Chief Architects",
+      ],
+      createdById: superAdmin.id,
+    },
+  });
+
   console.log("Demo seed complete.");
   console.table([
     { role: "Super Admin", email: superAdmin.email, password },
@@ -849,6 +910,10 @@ async function main() {
   console.log("  Admin can enroll selected students OR use “Enroll batch” for whole class.");
   console.log("  Students only see certificate courses they are enrolled in.");
   console.log("  Open students see only enrolled CERTIFICATE courses (no academics).");
+  console.log("\n── Webinar funnel demo ──");
+  console.log(`Public page: /webinars (slug: ${webinar.slug})`);
+  console.log("Admin: /platform/webinars (super admin)");
+  console.log("Payment: mock mode unless RAZORPAY_KEY_ID/SECRET set");
 }
 
 /** Create a certificate offering + section videos + selective enrollments. */
