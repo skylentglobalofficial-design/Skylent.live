@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useLocation } from "react-router";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import WebinarPromoModal from "@/components/webinar/WebinarPromoModal";
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
   const { pathname, hash } = useLocation();
@@ -21,6 +22,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
       </div>
       <Navbar />
       <main className="relative z-[1] pt-16">{children}</main>
+      <WebinarPromoModal />
       <Footer />
     </div>
   );

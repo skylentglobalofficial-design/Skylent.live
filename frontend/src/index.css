@@ -207,13 +207,24 @@ html {
   scroll-behavior: smooth;
   scroll-padding-top: 5rem;
   overflow-y: scroll;
+  overflow-x: hidden;
   overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+  width: 100%;
+}
+
+/* Responsive Table Wrapper with Smooth Touch Scroll */
+.table-responsive-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Custom Sleek Dark Reddish Scrollbar */
@@ -259,6 +270,8 @@ body {
   left: 25%;
   width: 45rem;
   height: 45rem;
+  max-width: 90vw;
+  max-height: 90vw;
   border-radius: 9999px;
   background: radial-gradient(circle, rgba(255, 101, 69, 0.22) 0%, rgba(255, 84, 50, 0.08) 45%, transparent 70%);
   filter: blur(80px);
@@ -272,6 +285,8 @@ body {
   right: 15%;
   width: 38rem;
   height: 38rem;
+  max-width: 80vw;
+  max-height: 80vw;
   border-radius: 9999px;
   background: radial-gradient(circle, rgba(255, 128, 104, 0.16) 0%, rgba(255, 117, 88, 0.05) 50%, transparent 70%);
   filter: blur(90px);
@@ -312,3 +327,20 @@ body {
   0% { transform: translate(0, 0) scale(1); }
   100% { transform: translate(25px, 20px) scale(1.08); }
 }
+
+@media (max-width: 640px) {
+  .sk-aurora__orb--warm,
+  .sk-source-aurora__orb--warm {
+    width: 20rem;
+    height: 20rem;
+    filter: blur(50px);
+  }
+  
+  .sk-aurora__orb--cool,
+  .sk-source-aurora__orb--cool {
+    width: 16rem;
+    height: 16rem;
+    filter: blur(50px);
+  }
+}
+

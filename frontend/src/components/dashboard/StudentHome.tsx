@@ -110,9 +110,9 @@ export function StudentHome({ userName, data }: Props) {
     : "/lms/my-subjects";
 
   return (
-    <div className="flex-1 space-y-6 p-6 md:p-8 min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-background dark:to-background">
+    <div className="flex-1 space-y-6 p-4 sm:p-6 md:p-8 min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-background dark:to-background">
       {/* Hero */}
-      <section className="rounded-2xl border bg-white dark:bg-card p-6 md:p-8 shadow-sm">
+      <section className="rounded-2xl border bg-white dark:bg-card p-4 sm:p-6 md:p-8 shadow-sm">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2 max-w-2xl">
             <p className="text-sm font-medium text-primary flex items-center gap-1.5">

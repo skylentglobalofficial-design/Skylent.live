@@ -60,10 +60,10 @@ export default function Login() {
   };
 
   return (
-    <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-[#050609] p-4 sm:p-6 md:p-10">
+    <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-[#050609] p-4 sm:p-6 md:p-10 pt-16 sm:pt-6">
       <AuthBackdrop />
 
-      <div className="absolute top-6 left-6 z-20 sm:top-8 sm:left-8">
+      <div className="mb-6 z-20 sm:absolute sm:top-8 sm:left-8 sm:mb-0">
         <BrandLink />
       </div>
 
