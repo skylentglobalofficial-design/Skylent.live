@@ -1,12 +1,14 @@
 import { Router } from "express";
 import { UserRole } from "@prisma/client";
 import { z } from "zod";
-import { authenticate, requireOrganization, requireRole, validate } from "../middleware/index.js";
+import { ApiError } from "../lib/api-error.js";
+import { authenticate, requireRole, validate } from "../middleware/index.js";
 import { listActivityLogs } from "../services/activity-log.service.js";
 
 const router = Router();
 
 const activityLogQuerySchema = z.object({
+  organizationId: z.string().uuid().optional(),
   userId: z.string().uuid().optional(),
   action: z.string().optional(),
   startDate: z.coerce.date().optional(),
@@ -19,12 +21,24 @@ router.get(
   "/activity-logs",
   authenticate,
   requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN),
-  requireOrganization,
   validate({ query: activityLogQuerySchema }),
   async (req, res, next) => {
     try {
+      const isSuperAdmin = req.user?.role === UserRole.SUPER_ADMIN;
+      const queryOrgId = req.query.organizationId as string | undefined;
+
+      if (!isSuperAdmin) {
+        if (!req.organizationId) {
+          throw ApiError.forbidden("User is not associated with an organization");
+        }
+      }
+
+      const organizationId = isSuperAdmin
+        ? queryOrgId ?? null
+        : req.organizationId!;
+
       const logs = await listActivityLogs({
-        organizationId: req.organizationId!,
+        organizationId,
         userId: req.query.userId as string | undefined,
         action: req.query.action as string | undefined,
         startDate: req.query.startDate as Date | undefined,

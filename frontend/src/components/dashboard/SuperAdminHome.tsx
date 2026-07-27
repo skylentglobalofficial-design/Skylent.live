@@ -1,5 +1,15 @@
 import { Link } from "react-router";
-import { Building, IndianRupee, Activity, Users, GraduationCap, UsersRound, BookOpen } from "lucide-react";
+import {
+  Building,
+  IndianRupee,
+  Activity,
+  Users,
+  GraduationCap,
+  UsersRound,
+  BookOpen,
+  AlertTriangle,
+  CheckCircle2,
+} from "lucide-react";
 import {
   Card,
   CardContent,
@@ -16,6 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 export type SuperAdminDashboardData = {
   stats: {
@@ -26,6 +37,9 @@ export type SuperAdminDashboardData = {
     totalFaculty: number;
     totalAdmins: number;
     totalCourses: number;
+    activeFeeStructures?: number;
+    tenantsWithFeeStructure?: number;
+    tenantsMissingFeeStructure?: number;
   };
   colleges: Array<{
     id: string;
@@ -36,6 +50,15 @@ export type SuperAdminDashboardData = {
     students: number;
     faculty: number;
     pendingPayment: number;
+    feeStructureMaintained?: boolean;
+  }>;
+  recentActivity?: Array<{
+    id: string;
+    action: string;
+    details?: string | null;
+    createdAt: string;
+    user?: { name?: string; email?: string };
+    organization?: { name?: string; slug?: string } | null;
   }>;
 };
 
@@ -44,130 +67,98 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
     return null;
   }
 
-  const { stats, colleges } = data;
+  const { stats, colleges, recentActivity = [] } = data;
 
   return (
     <div className="flex-1 space-y-6 p-8 pt-6 bg-background min-h-screen">
-      <div className="flex flex-col md:flex-row md:items-center justify-between space-y-4 md:space-y-0 p-6 bg-card rounded-2xl border shadow-sm">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 bg-card rounded-2xl border shadow-sm">
         <div>
           <h2 className="text-3xl font-bold tracking-tight text-foreground">
-            Platform Overview
+            Platform overview
           </h2>
           <p className="text-primary/80 font-medium mt-1">
-            Welcome, Platform Admin! Here is the cross-tenant analytics dashboard.
+            Cross-tenant stats, billing health, and recent activity.
           </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link to="/platform/colleges">Manage tenants</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/platform/billing">Billing</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/platform/activity-logs">Activity logs</Link>
+          </Button>
         </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total Colleges Listed
-            </CardTitle>
+            <CardTitle className="text-sm font-medium">Total tenants</CardTitle>
             <Building className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{stats.totalColleges}</div>
             <p className="text-xs text-muted-foreground">
-              Total organizations on the platform
-            </p>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Active Colleges
-            </CardTitle>
-            <Activity className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.activeColleges}</div>
-            <p className="text-xs text-muted-foreground">
-              Colleges currently using the LMS
+              {stats.activeColleges} active on the platform
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Pending Revenue (Unpaid)
-            </CardTitle>
+            <CardTitle className="text-sm font-medium">Pending revenue</CardTitle>
             <IndianRupee className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              ₹{stats.totalPendingRevenue.toLocaleString("en-IN")}
+              ₹{Number(stats.totalPendingRevenue || 0).toLocaleString("en-IN")}
+            </div>
+            <p className="text-xs text-muted-foreground">Unpaid platform invoices</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Fee structure coverage</CardTitle>
+            <Activity className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {stats.tenantsWithFeeStructure ?? 0}
+              <span className="text-base font-normal text-muted-foreground">
+                {" "}
+                / {stats.totalColleges}
+              </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              Sum of all pending invoices across colleges
+              {(stats.tenantsMissingFeeStructure ?? 0) > 0 ? (
+                <span className="text-orange-600">
+                  {stats.tenantsMissingFeeStructure} tenants missing fee setup
+                </span>
+              ) : (
+                "All tenants have active fee structures"
+              )}
             </p>
           </CardContent>
         </Card>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-4 mt-6">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total Students
-            </CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.totalStudents}</div>
-            <p className="text-xs text-muted-foreground">Across all colleges</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total Faculty
-            </CardTitle>
-            <GraduationCap className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.totalFaculty}</div>
-            <p className="text-xs text-muted-foreground">Across all colleges</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Org Admins
-            </CardTitle>
-            <UsersRound className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.totalAdmins}</div>
-            <p className="text-xs text-muted-foreground">College administrators</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total Courses
-            </CardTitle>
-            <BookOpen className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.totalCourses}</div>
-            <p className="text-xs text-muted-foreground">Active course offerings</p>
-          </CardContent>
-        </Card>
+      <div className="grid gap-4 md:grid-cols-4">
+        <MiniStat title="Students" value={stats.totalStudents} icon={Users} />
+        <MiniStat title="Faculty" value={stats.totalFaculty} icon={GraduationCap} />
+        <MiniStat title="Org admins" value={stats.totalAdmins} icon={UsersRound} />
+        <MiniStat title="Courses" value={stats.totalCourses} icon={BookOpen} />
       </div>
 
-      <div className="grid gap-4 mt-6">
-        <Card className="col-span-1">
+      <div className="grid gap-4 lg:grid-cols-5">
+        <Card className="lg:col-span-3">
           <CardHeader>
-            <CardTitle>Listed Colleges & Organizations</CardTitle>
+            <CardTitle>Tenants</CardTitle>
             <CardDescription>
-              A complete list of all organizations operating on the Skylent platform.
+              Stats per institute — open a tenant to assign roles, view logs, or check billing.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -175,12 +166,12 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>College Name</TableHead>
-                    <TableHead>Slug</TableHead>
+                    <TableHead>College</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-center">Students</TableHead>
                     <TableHead className="text-center">Faculty</TableHead>
-                    <TableHead className="text-right">Pending Payments</TableHead>
+                    <TableHead>Fees setup</TableHead>
+                    <TableHead className="text-right">Pending</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -194,24 +185,41 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
                     colleges.map((college) => (
                       <TableRow key={college.id}>
                         <TableCell className="font-medium">
-                          <Link to={`/platform/colleges/${college.slug}`} className="text-primary hover:underline font-semibold">
+                          <Link
+                            to={`/platform/colleges/${college.slug}`}
+                            className="text-primary hover:underline font-semibold"
+                          >
                             {college.name}
                           </Link>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {college.slug}
+                          <div className="text-xs text-muted-foreground">{college.slug}</div>
                         </TableCell>
                         <TableCell>
-                          <Badge variant={college.subscriptionStatus === "ACTIVE" ? "default" : "secondary"}>
-                            {college.subscriptionStatus}
-                          </Badge>
+                          <div className="flex flex-col gap-1">
+                            <Badge variant={college.isActive ? "default" : "destructive"}>
+                              {college.isActive ? "Active" : "Off"}
+                            </Badge>
+                            <Badge variant="secondary" className="w-fit">
+                              {college.subscriptionStatus}
+                            </Badge>
+                          </div>
                         </TableCell>
                         <TableCell className="text-center">{college.students}</TableCell>
                         <TableCell className="text-center">{college.faculty}</TableCell>
-                        <TableCell className="text-right font-medium text-foreground">
+                        <TableCell>
+                          {college.feeStructureMaintained ? (
+                            <span className="inline-flex items-center gap-1 text-xs text-emerald-600">
+                              <CheckCircle2 className="h-3.5 w-3.5" /> Maintained
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-xs text-orange-600">
+                              <AlertTriangle className="h-3.5 w-3.5" /> Missing
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right font-medium">
                           {college.pendingPayment > 0 ? (
-                            <span className="text-orange-600 dark:text-orange-400 font-semibold">
-                              ₹{college.pendingPayment.toLocaleString("en-IN")}
+                            <span className="text-orange-600 font-semibold">
+                              ₹{Number(college.pendingPayment).toLocaleString("en-IN")}
                             </span>
                           ) : (
                             <span className="text-muted-foreground">₹0</span>
@@ -225,7 +233,63 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
             </div>
           </CardContent>
         </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Recent activity</CardTitle>
+            <CardDescription>Latest platform-wide events</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {recentActivity.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No recent activity.</p>
+            ) : (
+              recentActivity.map((log) => (
+                <div key={log.id} className="border-b pb-3 last:border-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge variant="outline" className="text-[10px]">
+                      {log.action}
+                    </Badge>
+                    <span className="text-[11px] text-muted-foreground">
+                      {new Date(log.createdAt).toLocaleString()}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm font-medium">{log.user?.name || "System"}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {log.organization?.name || "Platform"}
+                    {log.details ? ` · ${log.details}` : ""}
+                  </p>
+                </div>
+              ))
+            )}
+            <Button asChild variant="link" className="px-0">
+              <Link to="/platform/activity-logs">View all activity</Link>
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     </div>
+  );
+}
+
+function MiniStat({
+  title,
+  value,
+  icon: Icon,
+}: {
+  title: string;
+  value: number;
+  icon: React.ComponentType<{ className?: string }>;
+}) {
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        <Icon className="h-4 w-4 text-muted-foreground" />
+      </CardHeader>
+      <CardContent>
+        <div className="text-2xl font-bold">{value}</div>
+        <p className="text-xs text-muted-foreground">Across all colleges</p>
+      </CardContent>
+    </Card>
   );
 }

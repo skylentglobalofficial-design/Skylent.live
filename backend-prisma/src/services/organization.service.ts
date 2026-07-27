@@ -1,5 +1,10 @@
 import { prisma } from "../lib/prisma.js";
-import { SubscriptionStatus, UserRole, PaymentStatus } from "@prisma/client";
+import {
+  SubscriptionStatus,
+  UserRole,
+  PaymentStatus,
+  StudentFeeStatus,
+} from "@prisma/client";
 import { tenantCacheTtlSeconds } from "../config/env.js";
 import { ApiError } from "../lib/api-error.js";
 import { getCachedJson, setCachedJson } from "../lib/redis.js";
@@ -167,32 +172,91 @@ export function deleteOrganization(id: string) {
 export async function getOrganizationBySlug(slug: string) {
   const organization = await prisma.organization.findUnique({
     where: { slug },
+    include: {
+      subscriptions: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        include: { plan: true },
+      },
+    },
   });
 
   if (!organization) return null;
 
-  const [students, faculty, programs, batches, courseOfferings] = await Promise.all([
+  const [
+    students,
+    faculty,
+    admins,
+    parents,
+    programs,
+    batches,
+    courseOfferings,
+    feeStructures,
+    activeFeeStructures,
+    studentFees,
+    paidStudentFees,
+    pendingInvoices,
+    overdueInvoices,
+    recentActivity,
+  ] = await Promise.all([
     prisma.user.count({ where: { organizationId: organization.id, role: UserRole.STUDENT } }),
     prisma.user.count({ where: { organizationId: organization.id, role: UserRole.FACULTY } }),
+    prisma.user.count({ where: { organizationId: organization.id, role: UserRole.ORG_ADMIN } }),
+    prisma.user.count({ where: { organizationId: organization.id, role: UserRole.PARENT } }),
     prisma.program.count({ where: { organizationId: organization.id } }),
     prisma.batch.count({ where: { organizationId: organization.id } }),
     prisma.courseOffering.count({ where: { organizationId: organization.id } }),
+    prisma.feeStructure.count({ where: { organizationId: organization.id } }),
+    prisma.feeStructure.count({ where: { organizationId: organization.id, isActive: true } }),
+    prisma.studentFee.count({ where: { organizationId: organization.id } }),
+    prisma.studentFee.count({
+      where: { organizationId: organization.id, status: StudentFeeStatus.PAID },
+    }),
+    prisma.invoice.aggregate({
+      where: {
+        organizationId: organization.id,
+        status: { in: [PaymentStatus.PENDING, PaymentStatus.OVERDUE] },
+      },
+      _sum: { amount: true },
+      _count: { _all: true },
+    }),
+    prisma.invoice.count({
+      where: { organizationId: organization.id, status: PaymentStatus.OVERDUE },
+    }),
+    prisma.activityLog.findMany({
+      where: { organizationId: organization.id },
+      orderBy: { createdAt: "desc" },
+      take: 15,
+      include: {
+        user: { select: { id: true, name: true, email: true, role: true } },
+      },
+    }),
   ]);
 
-  const pendingInvoices = await prisma.invoice.aggregate({
-    where: { organizationId: organization.id, status: { in: [PaymentStatus.PENDING, PaymentStatus.OVERDUE] } },
-    _sum: { amount: true },
-  });
+  const feeStructureMaintained = activeFeeStructures > 0;
+  const paymentStructureOk =
+    feeStructureMaintained && (studentFees === 0 || paidStudentFees >= 0);
 
   return {
     ...organization,
     stats: {
       students,
       faculty,
+      admins,
+      parents,
       programs,
       batches,
       courseOfferings,
-      pendingPayment: pendingInvoices._sum.amount || 0,
-    }
+      pendingPayment: Number(pendingInvoices._sum.amount || 0),
+      pendingInvoiceCount: pendingInvoices._count._all,
+      overdueInvoiceCount: overdueInvoices,
+      feeStructures,
+      activeFeeStructures,
+      studentFees,
+      paidStudentFees,
+      feeStructureMaintained,
+      paymentStructureOk,
+    },
+    recentActivity,
   };
 }

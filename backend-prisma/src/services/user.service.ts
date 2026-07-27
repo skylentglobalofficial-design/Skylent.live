@@ -222,7 +222,7 @@ export async function listUsers(filters: {
   const where = {
     organizationId: filters.organizationId,
     role: filters.role,
-    status: filters.status ?? AccountStatus.ACTIVE,
+    ...(filters.status !== undefined ? { status: filters.status } : {}),
     ...(filters.unassigned
       ? { batchId: null }
       : filters.batchId

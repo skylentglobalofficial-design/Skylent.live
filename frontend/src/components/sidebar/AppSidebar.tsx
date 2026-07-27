@@ -81,9 +81,19 @@ export const sidebardata: { sections: NavSection[] } = {
       roles: ["super_admin"],
       items: [
         {
-          title: "Colleges",
+          title: "Tenants",
           url: "/platform/colleges",
           icon: Building2,
+        },
+        {
+          title: "Platform Billing",
+          url: "/platform/billing",
+          icon: Banknote,
+        },
+        {
+          title: "Activity Logs",
+          url: "/platform/activity-logs",
+          icon: Activity,
         },
       ],
     },
