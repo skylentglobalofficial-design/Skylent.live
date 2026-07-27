@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -19,6 +19,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSlot,
+} from "@/components/ui/input-otp";
 import { toast } from "sonner";
 import {
   Calendar,
@@ -28,36 +33,87 @@ import {
   UserCheck,
   ArrowRight,
   ShieldCheck,
+  Loader2,
+  Wallet,
 } from "lucide-react";
+import { api, getAuthToken, normalizeAuthUser, saveAuthSession } from "@/lib/api";
+import { useAuth } from "@/hooks/AuthProvider";
+import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
 
 const registrationSchema = z.object({
   fullName: z.string().min(2, "Full name must be at least 2 characters"),
   email: z.string().email("Please enter a valid email address"),
-  mobileNumber: z.string().min(10, "Enter a valid 10-digit mobile number"),
+  mobileNumber: z
+    .string()
+    .regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number"),
   collegeName: z.string().min(2, "College/Institute name is required"),
   graduationYear: z.string().min(4, "Select your graduation year"),
   currentStatus: z.string().min(1, "Select your current status"),
+  password: z.string().optional(),
+  confirmPassword: z.string().optional(),
 });
 
 export type RegistrationFormValues = z.infer<typeof registrationSchema>;
 
+type Step = "form" | "otp" | "payment" | "success";
+
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  webinarSlug?: string;
   webinarTitle?: string;
   webinarDate?: string;
+  priceInr?: number;
 }
 
-const STORAGE_KEY = "skylent_webinar_registrations";
+declare global {
+  interface Window {
+    Razorpay?: new (options: Record<string, unknown>) => {
+      open: () => void;
+      on: (event: string, handler: (response: unknown) => void) => void;
+    };
+  }
+}
+
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
 
 export default function WebinarRegistrationModal({
   open,
   onOpenChange,
+  webinarSlug = "ai-cloud-architecture-masterclass-2026",
   webinarTitle = "AI & Next-Gen Cloud Architecture Masterclass 2026",
   webinarDate = "Saturday, August 15, 2026 • 6:00 PM IST",
+  priceInr = 99,
 }: Props) {
-  const [step, setStep] = useState<"form" | "success">("form");
-  const [ticketData, setTicketData] = useState<RegistrationFormValues & { ticketId: string } | null>(null);
+  const { setUser } = useAuth();
+  const [step, setStep] = useState<Step>("form");
+  const [submitting, setSubmitting] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [challengeId, setChallengeId] = useState<string | null>(null);
+  const [debugOtp, setDebugOtp] = useState<string | undefined>();
+  const [registrationId, setRegistrationId] = useState<string | null>(null);
+  /** Signed in via Google — password not required; email locked */
+  const [viaGoogle, setViaGoogle] = useState(false);
+  const [ticketData, setTicketData] = useState<{
+    fullName: string;
+    email: string;
+    collegeName: string;
+    ticketId: string;
+    status: string;
+  } | null>(null);
+  const [resendIn, setResendIn] = useState(0);
 
   const form = useForm<RegistrationFormValues>({
     resolver: zodResolver(registrationSchema),
@@ -68,50 +124,351 @@ export default function WebinarRegistrationModal({
       collegeName: "",
       graduationYear: "2026",
       currentStatus: "Student",
+      password: "",
+      confirmPassword: "",
     },
   });
 
-  const getExistingRegistrations = (): (RegistrationFormValues & { ticketId: string })[] => {
+  useEffect(() => {
+    if (!open) return;
+    setStep("form");
+    setOtp("");
+    setChallengeId(null);
+    setDebugOtp(undefined);
+    setRegistrationId(null);
+    setTicketData(null);
+    setResendIn(0);
+    setViaGoogle(false);
+    form.reset();
+  }, [open, form]);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  const apiErrorMessage = (error: unknown, fallback: string) => {
+    const err = error as {
+      response?: { data?: { message?: string; details?: unknown } };
+      message?: string;
+    };
+    return err.response?.data?.message || err.message || fallback;
+  };
+
+  const handleGoogleCredential = async (idToken: string) => {
+    setSubmitting(true);
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? JSON.parse(stored) : [];
-    } catch {
-      return [];
+      const { data: auth } = await api.post("/auth/google", { idToken });
+      if (!auth?.token || !auth?.user) throw new Error("Invalid Google response");
+      const user = normalizeAuthUser(auth.user) as {
+        name?: string;
+        email?: string;
+        role?: string;
+      };
+      saveAuthSession(auth.token, user);
+      setUser(user as any);
+      setViaGoogle(true);
+      form.setValue("fullName", user.name || "", { shouldValidate: true });
+      form.setValue("email", user.email || "", { shouldValidate: true });
+      form.setValue("password", "");
+      form.setValue("confirmPassword", "");
+      setStep("form");
+      toast.success("Signed in with Google", {
+        description: "Add phone & college details, then verify OTP",
+      });
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Google sign-in failed"));
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const onSubmit = (values: RegistrationFormValues) => {
-    const existing = getExistingRegistrations();
+  const sendOtp = async (values: RegistrationFormValues) => {
+    if (!viaGoogle) {
+      if (!values.password || values.password.length < 8) {
+        form.setError("password", { message: "Password must be at least 8 characters" });
+        return;
+      }
+      if (values.password !== values.confirmPassword) {
+        form.setError("confirmPassword", { message: "Passwords do not match" });
+        return;
+      }
+    }
 
-    // Duplicate registration check
-    const duplicate = existing.find(
-      (item) => item.email.toLowerCase() === values.email.toLowerCase()
-    );
-
-    if (duplicate) {
-      toast.info("You are already registered for this webinar!", {
-        description: `Ticket Reference ID: ${duplicate.ticketId}`,
+    setSubmitting(true);
+    try {
+      const check = await api.post(`/webinars/${webinarSlug}/check`, {
+        email: values.email,
+        mobile: values.mobileNumber,
       });
-      setTicketData(duplicate);
-      setStep("success");
+      const checkData = check.data;
+
+      if (checkData?.available === false && checkData?.reason === "ALREADY_REGISTERED") {
+        setTicketData({
+          fullName: values.fullName,
+          email: values.email,
+          collegeName: values.collegeName,
+          ticketId: checkData.registrationCode,
+          status: checkData.status,
+        });
+        setStep("success");
+        toast.info("You are already registered for this webinar", {
+          description: `Pass #${checkData.registrationCode}`,
+        });
+        return;
+      }
+
+      const { data } = await api.post("/webinars/otp/send", {
+        mobile: values.mobileNumber,
+        email: values.email,
+        webinarSlug,
+      });
+
+      setChallengeId(data.challengeId);
+      setDebugOtp(data.debugOtp);
+      setResendIn(data.resendAfterSeconds ?? 30);
+      setStep("otp");
+      const channels = Array.isArray(data.channels) ? data.channels : [];
+      const via =
+        channels.length > 0
+          ? channels.map((c: string) => (c === "sms" ? "SMS" : c === "email" ? "email" : c)).join(" + ")
+          : "dev fallback";
+      toast.success(`OTP sent via ${via}`, {
+        description: data.debugOtp
+          ? `Dev/code fallback: ${data.debugOtp}${data.deliveryWarning ? ` — ${data.deliveryWarning}` : ""}`
+          : "Enter the 6-digit code to continue",
+      });
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Could not send OTP"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    const values = form.getValues();
+    if (!/^\d{6}$/.test(otp)) {
+      toast.error("Enter the 6-digit OTP");
       return;
     }
-
-    // Generate unique ticket ID
-    const ticketId = `SKY-WEB-${Math.floor(100000 + Math.random() * 900000)}`;
-    const newRecord = { ...values, ticketId };
-
+    setSubmitting(true);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([...existing, newRecord]));
-    } catch (e) {
-      console.error(e);
-    }
+      const { data: otpData } = await api.post("/webinars/otp/verify", {
+        mobile: values.mobileNumber,
+        code: otp,
+        challengeId: challengeId ?? undefined,
+      });
 
-    setTicketData(newRecord);
-    setStep("success");
-    toast.success("Webinar registration successful!", {
-      description: `Your pass #${ticketId} has been generated.`,
+      const payload: Record<string, unknown> = {
+        fullName: values.fullName,
+        email: values.email,
+        mobile: values.mobileNumber,
+        collegeName: values.collegeName,
+        graduationYear: values.graduationYear,
+        currentStatus: values.currentStatus,
+        otpToken: otpData.otpToken,
+      };
+      if (!viaGoogle) {
+        payload.password = values.password;
+        payload.confirmPassword = values.confirmPassword;
+      }
+      // Bearer attached automatically when Google session is saved
+      const { data: regData } = await api.post(
+        `/webinars/${webinarSlug}/register`,
+        payload,
+        viaGoogle && getAuthToken()
+          ? { headers: { Authorization: `Bearer ${getAuthToken()}` } }
+          : undefined
+      );
+
+      setRegistrationId(regData.registration.id);
+      setStep("payment");
+      toast.success("Verified — continue to payment", {
+        description: "You can sign in later with this email and password",
+      });
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "OTP verification failed"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (resendIn > 0) return;
+    const values = form.getValues();
+    setSubmitting(true);
+    try {
+      const { data } = await api.post("/webinars/otp/send", {
+        mobile: values.mobileNumber,
+        email: values.email,
+        webinarSlug,
+      });
+      setChallengeId(data.challengeId);
+      setDebugOtp(data.debugOtp);
+      setResendIn(data.resendAfterSeconds ?? 30);
+      toast.success("OTP resent", {
+        description: data.debugOtp ? `Dev OTP: ${data.debugOtp}` : undefined,
+      });
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Could not resend OTP"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const signInFromPayment = (paid: {
+    token?: string;
+    user?: unknown;
+    registrationCode?: string;
+    status?: string;
+    needsPassword?: boolean;
+  }) => {
+    if (paid?.token && paid?.user) {
+      const normalized = normalizeAuthUser(paid.user);
+      saveAuthSession(paid.token, normalized);
+      setUser(normalized as any);
+      return true;
+    }
+    return false;
+  };
+
+  const finishAfterPayment = (
+    paid: {
+      registrationCode?: string;
+      status?: string;
+      needsPassword?: boolean;
+      token?: string;
+      user?: unknown;
+    },
+    fallbackCode: string
+  ) => {
+    const values = form.getValues();
+    const code = paid.registrationCode || fallbackCode;
+    setTicketData({
+      fullName: values.fullName,
+      email: values.email,
+      collegeName: values.collegeName,
+      ticketId: code,
+      status: paid.status || "PAID",
     });
+
+    const signedIn = signInFromPayment(paid);
+    setStep("success");
+    toast.success(signedIn ? "Payment successful — opening dashboard…" : "Payment successful", {
+      description: "₹99 wallet credits locked until webinar attendance",
+    });
+    if (signedIn) {
+      // Full page load so AuthProvider bootstraps with token + normalized role
+      window.setTimeout(() => {
+        onOpenChange(false);
+        window.location.assign("/dashboard");
+      }, 1000);
+    }
+  };
+
+  const goToDashboard = () => {
+    onOpenChange(false);
+    window.location.assign("/dashboard");
+  };
+
+  const handlePay = async () => {
+    if (!registrationId) {
+      toast.error("Missing registration. Start again.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { data: order } = await api.post("/webinars/payments/create-order", {
+        registrationId,
+      });
+
+      if (order.mode === "mock") {
+        const { data: paid } = await api.post("/webinars/payments/confirm-mock", {
+          registrationId,
+        });
+        finishAfterPayment(paid, order.registrationCode);
+        return;
+      }
+
+      // Instamojo: redirect to hosted payment page
+      if (order.mode === "instamojo") {
+        if (!order.paymentUrl) {
+          toast.error("Instamojo payment URL missing");
+          return;
+        }
+        toast.message("Redirecting to Instamojo…");
+        // Persist registration so return page can recover if query is stripped
+        try {
+          sessionStorage.setItem(
+            "skylent_webinar_payment",
+            JSON.stringify({
+              registrationId,
+              paymentRequestId: order.paymentRequestId || order.orderId,
+            })
+          );
+        } catch {
+          /* ignore */
+        }
+        window.location.assign(order.paymentUrl as string);
+        return;
+      }
+
+      // Razorpay Checkout
+      if (order.mode === "razorpay") {
+        const loaded = await loadRazorpayScript();
+        if (!loaded || !window.Razorpay) {
+          toast.error("Could not load Razorpay checkout");
+          return;
+        }
+
+        await new Promise<void>((resolve, reject) => {
+          const rzp = new window.Razorpay!({
+            key: order.keyId,
+            amount: order.amountInr * 100,
+            currency: order.currency || "INR",
+            name: "Skylent Education",
+            description: order.webinarTitle || webinarTitle,
+            order_id: order.orderId,
+            prefill: order.prefill,
+            theme: { color: "#ff6545" },
+            handler: async (response: {
+              razorpay_order_id: string;
+              razorpay_payment_id: string;
+              razorpay_signature: string;
+            }) => {
+              try {
+                const { data: paid } = await api.post("/webinars/payments/verify", {
+                  registrationId,
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_signature: response.razorpay_signature,
+                });
+                finishAfterPayment(paid, order.registrationCode);
+                resolve();
+              } catch (err) {
+                toast.error(apiErrorMessage(err, "Payment verification failed"));
+                reject(err);
+              }
+            },
+          });
+          rzp.on("payment.failed", () => {
+            toast.error("Payment failed. Please try again.");
+            reject(new Error("payment_failed"));
+          });
+          rzp.open();
+        });
+        return;
+      }
+
+      toast.error(`Unknown payment mode: ${order.mode}`);
+    } catch (error) {
+      if ((error as Error)?.message !== "payment_failed") {
+        toast.error(apiErrorMessage(error, "Could not start payment"));
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleReset = () => {
@@ -120,26 +477,53 @@ export default function WebinarRegistrationModal({
     onOpenChange(false);
   };
 
+  const titleByStep: Record<Step, string> = {
+    form: "Register for Webinar",
+    otp: "Verify mobile OTP",
+    payment: "Complete payment",
+    success: "Registration Confirmed!",
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg border-white/10 bg-[#0a0c12]/95 backdrop-blur-2xl text-white rounded-3xl p-6 sm:p-8 shadow-2xl overflow-hidden">
         <DialogHeader className="text-left space-y-2">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-[#ff6545]/30 bg-[#ff6545]/10 px-3 py-1 text-xs font-semibold text-[#ff8068] w-fit">
             <Sparkles className="h-3.5 w-3.5 text-[#ff6545]" />
-            <span>Exclusive Live Webinar</span>
+            <span>Exclusive Live Webinar · ₹{priceInr}</span>
           </div>
           <DialogTitle className="text-2xl font-semibold tracking-tight text-white">
-            {step === "form" ? "Register for Webinar" : "Registration Confirmed!"}
+            {titleByStep[step]}
           </DialogTitle>
           <DialogDescription className="text-sm text-white/60">
-            {step === "form"
-              ? webinarTitle
-              : "Save your official entry ticket pass below."}
+            {step === "success"
+              ? "Save your official entry pass below."
+              : webinarTitle}
           </DialogDescription>
         </DialogHeader>
 
-        {step === "form" ? (
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 mt-2">
+        {step === "form" && (
+          <form onSubmit={form.handleSubmit(sendOtp)} className="space-y-4 mt-2">
+            {!viaGoogle && (
+              <div className="space-y-3 pb-1">
+                <GoogleSignInButton
+                  onCredential={handleGoogleCredential}
+                  text="continue_with"
+                />
+                <div className="flex items-center gap-3 text-[11px] text-white/35">
+                  <span className="h-px flex-1 bg-white/10" />
+                  or email
+                  <span className="h-px flex-1 bg-white/10" />
+                </div>
+              </div>
+            )}
+
+            {viaGoogle && (
+              <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200/90">
+                Signed in with Google. Add phone & college, then verify OTP.
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <Label htmlFor="fullName" className="text-xs font-medium text-white/80">
                 Full Name *
@@ -148,7 +532,8 @@ export default function WebinarRegistrationModal({
                 id="fullName"
                 placeholder="e.g. Alex Johnson"
                 {...form.register("fullName")}
-                className="h-11 bg-black/40 border-white/10 text-white placeholder:text-white/30 focus-visible:ring-[#ff6545]/50 rounded-xl"
+                readOnly={viaGoogle}
+                className="h-11 bg-black/40 border-white/10 text-white placeholder:text-white/30 focus-visible:ring-[#ff6545]/50 rounded-xl read-only:opacity-80"
               />
               {form.formState.errors.fullName && (
                 <p className="text-xs text-red-400">{form.formState.errors.fullName.message}</p>
@@ -165,7 +550,8 @@ export default function WebinarRegistrationModal({
                   type="email"
                   placeholder="alex@college.edu"
                   {...form.register("email")}
-                  className="h-11 bg-black/40 border-white/10 text-white placeholder:text-white/30 focus-visible:ring-[#ff6545]/50 rounded-xl"
+                  readOnly={viaGoogle}
+                  className="h-11 bg-black/40 border-white/10 text-white placeholder:text-white/30 focus-visible:ring-[#ff6545]/50 rounded-xl read-only:opacity-80"
                 />
                 {form.formState.errors.email && (
                   <p className="text-xs text-red-400">{form.formState.errors.email.message}</p>
@@ -179,11 +565,15 @@ export default function WebinarRegistrationModal({
                 <Input
                   id="mobileNumber"
                   placeholder="10-digit number"
+                  inputMode="numeric"
+                  maxLength={10}
                   {...form.register("mobileNumber")}
                   className="h-11 bg-black/40 border-white/10 text-white placeholder:text-white/30 focus-visible:ring-[#ff6545]/50 rounded-xl"
                 />
                 {form.formState.errors.mobileNumber && (
-                  <p className="text-xs text-red-400">{form.formState.errors.mobileNumber.message}</p>
+                  <p className="text-xs text-red-400">
+                    {form.formState.errors.mobileNumber.message}
+                  </p>
                 )}
               </div>
             </div>
@@ -194,23 +584,64 @@ export default function WebinarRegistrationModal({
               </Label>
               <Input
                 id="collegeName"
-                placeholder="e.g. Stanford University / Tech Institute"
+                placeholder="e.g. Tech Institute"
                 {...form.register("collegeName")}
                 className="h-11 bg-black/40 border-white/10 text-white placeholder:text-white/30 focus-visible:ring-[#ff6545]/50 rounded-xl"
               />
               {form.formState.errors.collegeName && (
-                <p className="text-xs text-red-400">{form.formState.errors.collegeName.message}</p>
+                <p className="text-xs text-red-400">
+                  {form.formState.errors.collegeName.message}
+                </p>
               )}
             </div>
 
+            {!viaGoogle && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="password" className="text-xs font-medium text-white/80">
+                    Password *
+                  </Label>
+                  <Input
+                    id="password"
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="Min 8 characters"
+                    {...form.register("password")}
+                    className="h-11 bg-black/40 border-white/10 text-white placeholder:text-white/30 focus-visible:ring-[#ff6545]/50 rounded-xl"
+                  />
+                  {form.formState.errors.password && (
+                    <p className="text-xs text-red-400">{form.formState.errors.password.message}</p>
+                  )}
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="confirmPassword" className="text-xs font-medium text-white/80">
+                    Confirm password *
+                  </Label>
+                  <Input
+                    id="confirmPassword"
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="Re-enter password"
+                    {...form.register("confirmPassword")}
+                    className="h-11 bg-black/40 border-white/10 text-white placeholder:text-white/30 focus-visible:ring-[#ff6545]/50 rounded-xl"
+                  />
+                  {form.formState.errors.confirmPassword && (
+                    <p className="text-xs text-red-400">
+                      {form.formState.errors.confirmPassword.message}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="graduationYear" className="text-xs font-medium text-white/80">
-                  Graduation Year *
-                </Label>
+                <Label className="text-xs font-medium text-white/80">Graduation Year *</Label>
                 <Select
-                  defaultValue={form.getValues("graduationYear")}
-                  onValueChange={(val) => form.setValue("graduationYear", val)}
+                  value={form.watch("graduationYear")}
+                  onValueChange={(val) =>
+                    form.setValue("graduationYear", val, { shouldValidate: true })
+                  }
                 >
                   <SelectTrigger className="h-11 bg-black/40 border-white/10 text-white rounded-xl">
                     <SelectValue placeholder="Select Year" />
@@ -226,12 +657,12 @@ export default function WebinarRegistrationModal({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="currentStatus" className="text-xs font-medium text-white/80">
-                  Current Status *
-                </Label>
+                <Label className="text-xs font-medium text-white/80">Current Status *</Label>
                 <Select
-                  defaultValue={form.getValues("currentStatus")}
-                  onValueChange={(val) => form.setValue("currentStatus", val)}
+                  value={form.watch("currentStatus")}
+                  onValueChange={(val) =>
+                    form.setValue("currentStatus", val, { shouldValidate: true })
+                  }
                 >
                   <SelectTrigger className="h-11 bg-black/40 border-white/10 text-white rounded-xl">
                     <SelectValue placeholder="Select Status" />
@@ -249,36 +680,159 @@ export default function WebinarRegistrationModal({
             <div className="pt-2">
               <Button
                 type="submit"
+                disabled={submitting}
                 className="w-full h-12 rounded-xl bg-gradient-to-r from-[#ff6545] via-[#ff7558] to-[#ed5638] text-white font-semibold shadow-[0_10px_30px_rgba(255,101,69,0.35)] hover:shadow-[0_14px_40px_rgba(255,101,69,0.48)] border border-white/20 transition-all gap-2 cursor-pointer"
               >
-                <span>Continue to Registration Pass</span>
-                <ArrowRight className="h-4 w-4" />
+                {submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <span>Continue to OTP</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
               </Button>
             </div>
 
             <p className="text-[11px] text-center text-white/40 pt-1 flex items-center justify-center gap-1">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" /> Instant pass issuance • Verified Registration
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+              {viaGoogle
+                ? "Google account · OTP · Secure ₹" + priceInr + " checkout"
+                : "Password for Sign in · OTP · Secure ₹" + priceInr + " checkout"}
             </p>
           </form>
-        ) : (
+        )}
+
+        {step === "otp" && (
+          <div className="space-y-5 mt-2">
+            <p className="text-sm text-white/65">
+              Enter the 6-digit code sent to your phone
+              {form.getValues("email") ? " and/or email" : ""}{" "}
+              <span className="text-white font-medium">
+                +91 {form.getValues("mobileNumber")}
+              </span>
+              {form.getValues("email") ? (
+                <>
+                  {" "}
+                  · <span className="text-white font-medium">{form.getValues("email")}</span>
+                </>
+              ) : null}
+            </p>
+            {debugOtp && (
+              <p className="text-xs text-amber-300/90 rounded-xl border border-amber-400/20 bg-amber-400/10 px-3 py-2">
+                Dev mode OTP: <span className="font-mono font-semibold">{debugOtp}</span>
+              </p>
+            )}
+            <div className="flex justify-center">
+              <InputOTP maxLength={6} value={otp} onChange={setOtp}>
+                <InputOTPGroup>
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <InputOTPSlot
+                      key={i}
+                      index={i}
+                      className="h-12 w-10 border-white/15 bg-black/40 text-white"
+                    />
+                  ))}
+                </InputOTPGroup>
+              </InputOTP>
+            </div>
+            <Button
+              onClick={handleVerifyOtp}
+              disabled={submitting || otp.length !== 6}
+              className="w-full h-12 rounded-xl bg-gradient-to-r from-[#ff6545] to-[#ed5638] text-white font-semibold gap-2"
+            >
+              {submitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                "Verify & continue"
+              )}
+            </Button>
+            <div className="flex items-center justify-between text-xs text-white/50">
+              <button
+                type="button"
+                className="hover:text-white disabled:opacity-40"
+                disabled={submitting}
+                onClick={() => setStep("form")}
+              >
+                Edit details
+              </button>
+              <button
+                type="button"
+                className="hover:text-white disabled:opacity-40"
+                disabled={submitting || resendIn > 0}
+                onClick={handleResendOtp}
+              >
+                {resendIn > 0 ? `Resend in ${resendIn}s` : "Resend OTP"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === "payment" && (
+          <div className="space-y-5 mt-2">
+            <div className="rounded-2xl border border-white/10 bg-black/40 p-4 space-y-3">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-white/60">Webinar pass</span>
+                <span className="font-semibold text-white">₹{priceInr}</span>
+              </div>
+              <div className="flex items-start gap-2 text-xs text-white/55">
+                <Wallet className="h-4 w-4 text-[#ff6545] shrink-0 mt-0.5" />
+                <span>
+                  After payment, ₹{priceInr} wallet credits are created and stay{" "}
+                  <strong className="text-white/80">locked</strong> until you meet the
+                  minimum attendance on Zoom.
+                </span>
+              </div>
+              <div className="rounded-xl bg-white/5 p-3 text-xs space-y-1.5 border border-white/5">
+                <div className="flex items-center gap-2 text-white/80">
+                  <Calendar className="h-4 w-4 text-[#ff6545]" />
+                  <span>{webinarDate}</span>
+                </div>
+                <div className="flex items-center gap-2 text-white/80">
+                  <Clock className="h-4 w-4 text-[#ff6545]" />
+                  <span>Includes live session access after payment</span>
+                </div>
+              </div>
+            </div>
+            <Button
+              onClick={handlePay}
+              disabled={submitting}
+              className="w-full h-12 rounded-xl bg-gradient-to-r from-[#ff6545] to-[#ed5638] text-white font-semibold gap-2"
+            >
+              {submitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                `Pay ₹${priceInr} & reserve seat`
+              )}
+            </Button>
+            <p className="text-[11px] text-center text-white/40">
+              Pay via Instamojo or Razorpay when configured. Local/dev without keys uses mock
+              payment.
+            </p>
+          </div>
+        )}
+
+        {step === "success" && ticketData && (
           <div className="space-y-5 pt-2">
             <div className="relative rounded-2xl border border-[#ff6545]/30 bg-gradient-to-br from-[#181116] via-[#0d0f17] to-[#07080c] p-6 shadow-xl space-y-4">
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div className="flex items-center gap-2">
                   <Ticket className="h-5 w-5 text-[#ff6545]" />
                   <span className="font-mono text-xs tracking-wider text-white/70">
-                    PASS #{ticketData?.ticketId}
+                    PASS #{ticketData.ticketId}
                   </span>
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-400 border border-emerald-500/20">
-                  <UserCheck className="h-3 w-3" /> Confirmed
+                  <UserCheck className="h-3 w-3" /> {ticketData.status || "Confirmed"}
                 </span>
               </div>
 
               <div className="space-y-1">
                 <p className="text-xs uppercase tracking-wider text-white/40">Attendee</p>
-                <p className="text-lg font-bold text-white">{ticketData?.fullName}</p>
-                <p className="text-xs text-white/60">{ticketData?.email} • {ticketData?.collegeName}</p>
+                <p className="text-lg font-bold text-white">{ticketData.fullName}</p>
+                <p className="text-xs text-white/60">
+                  {ticketData.email} · {ticketData.collegeName}
+                </p>
               </div>
 
               <div className="rounded-xl bg-black/40 p-3 text-xs space-y-2 border border-white/5">
@@ -287,20 +841,31 @@ export default function WebinarRegistrationModal({
                   <span>{webinarDate}</span>
                 </div>
                 <div className="flex items-center gap-2 text-white/80">
-                  <Clock className="h-4 w-4 text-[#ff6545]" />
-                  <span>Duration: 90 Minutes (Includes Live Q&A)</span>
+                  <Wallet className="h-4 w-4 text-[#ff6545]" />
+                  <span>₹{priceInr} credits locked until attendance is marked</span>
                 </div>
               </div>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3">
               <Button
-                onClick={handleReset}
-                className="w-full h-11 rounded-xl bg-gradient-to-r from-[#ff6545] to-[#ed5638] text-white font-semibold cursor-pointer"
+                onClick={goToDashboard}
+                className="w-full h-11 rounded-xl bg-gradient-to-r from-[#ff6545] to-[#ed5638] text-white font-semibold cursor-pointer gap-2"
               >
-                Done & Close
+                Go to dashboard
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={handleReset}
+                className="w-full h-11 rounded-xl text-white/70 hover:text-white hover:bg-white/5 cursor-pointer"
+              >
+                Close
               </Button>
             </div>
+            <p className="text-[11px] text-center text-white/40">
+              Redirecting to your dashboard…
+            </p>
           </div>
         )}
       </DialogContent>
