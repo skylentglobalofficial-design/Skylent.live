@@ -7,6 +7,7 @@ import Contact from "@/pages/Contact";
 import CourseDetail from "@/pages/CourseDetail";
 import Login from "@/pages/Login";
 import RegisterOpen from "@/pages/RegisterOpen";
+import Webinar from "@/pages/Webinar";
 import PrivateRoutes from "@/pages/routes/PrivateRoutes";
 import Dashboard from "@/pages/Dashboard";
 import AcademicYear from "@/pages/settings/academic-year";
@@ -48,6 +49,8 @@ export const router = createBrowserRouter([
       { path: "about", element: <About /> },
       { path: "programs", element: <Programs /> },
       { path: "workshops", element: <Workshops /> },
+      { path: "webinars", element: <Webinar /> },
+      { path: "webinar", element: <Webinar /> },
       { path: "contact", element: <Contact /> },
       { path: "courses/:slug", element: <CourseDetail /> },
       { path: "login", element: <Login /> },

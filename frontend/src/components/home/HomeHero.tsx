@@ -62,15 +62,30 @@ export default function HomeHero() {
 
     if (reducedMotion) return;
 
-    const onMove = (event: MouseEvent) => {
+    const updatePosition = (clientX: number, clientY: number) => {
       const rect = section.getBoundingClientRect();
-      // Follow cursor across the full hero (edge to edge)
-      const rawX = event.clientX - rect.left;
-      const rawY = event.clientY - rect.top;
+      const rawX = clientX - rect.left;
+      const rawY = clientY - rect.top;
       targetRef.current = {
         x: Math.min(Math.max(rawX, 0), rect.width),
         y: Math.min(Math.max(rawY, 0), rect.height),
       };
+    };
+
+    const onMove = (event: MouseEvent) => {
+      updatePosition(event.clientX, event.clientY);
+    };
+
+    const onTouchMove = (event: TouchEvent) => {
+      if (event.touches && event.touches[0]) {
+        updatePosition(event.touches[0].clientX, event.touches[0].clientY);
+      }
+    };
+
+    const onTouchStart = (event: TouchEvent) => {
+      if (event.touches && event.touches[0]) {
+        updatePosition(event.touches[0].clientX, event.touches[0].clientY);
+      }
     };
 
     const onLeave = () => {
@@ -93,12 +108,18 @@ export default function HomeHero() {
 
     section.addEventListener("mousemove", onMove, { passive: true });
     section.addEventListener("mouseleave", onLeave);
+    section.addEventListener("touchstart", onTouchStart, { passive: true });
+    section.addEventListener("touchmove", onTouchMove, { passive: true });
+    section.addEventListener("touchend", onLeave);
     window.addEventListener("resize", placeDefault);
     rafRef.current = requestAnimationFrame(tick);
 
     return () => {
       section.removeEventListener("mousemove", onMove);
       section.removeEventListener("mouseleave", onLeave);
+      section.removeEventListener("touchstart", onTouchStart);
+      section.removeEventListener("touchmove", onTouchMove);
+      section.removeEventListener("touchend", onLeave);
       window.removeEventListener("resize", placeDefault);
       if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
     };

@@ -121,8 +121,8 @@ export default function Dashboard() {
       (statsData as any).continueCourse?.courseOffering?.id ||
       (statsData as any).continueCourse?.courseOfferingId;
     return (
-      <div className="flex-1 space-y-6 p-8 pt-6 bg-background min-h-screen">
-        <div className="p-6 bg-card rounded-2xl border border-border shadow-sm">
+      <div className="flex-1 space-y-6 p-4 sm:p-6 md:p-8 pt-4 sm:pt-6 bg-background min-h-screen">
+        <div className="p-4 sm:p-6 bg-card rounded-2xl border border-border shadow-sm">
           <h2 className="text-3xl font-bold tracking-tight text-foreground">
             My learning
           </h2>
@@ -203,8 +203,8 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="flex-1 space-y-6 p-8 pt-6 bg-background min-h-screen">
-      <div className="flex flex-col md:flex-row md:items-center justify-between space-y-4 md:space-y-0 p-6 bg-card rounded-2xl border border-border shadow-sm">
+    <div className="flex-1 space-y-6 p-4 sm:p-6 md:p-8 pt-4 sm:pt-6 bg-background min-h-screen">
+      <div className="flex flex-col md:flex-row md:items-center justify-between space-y-4 md:space-y-0 p-4 sm:p-6 bg-card rounded-2xl border border-border shadow-sm">
         <div>
           <h2 className="text-3xl font-bold tracking-tight text-foreground">Dashboard</h2>
           <p className="text-blue-600/80 font-medium mt-1">

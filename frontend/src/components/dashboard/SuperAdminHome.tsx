@@ -70,8 +70,8 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
   const { stats, colleges, recentActivity = [] } = data;
 
   return (
-    <div className="flex-1 space-y-6 p-8 pt-6 bg-background min-h-screen">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 bg-card rounded-2xl border shadow-sm">
+    <div className="flex-1 space-y-6 p-4 sm:p-6 md:p-8 pt-4 sm:pt-6 bg-background min-h-screen">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 sm:p-6 bg-card rounded-2xl border shadow-sm">
         <div>
           <h2 className="text-3xl font-bold tracking-tight text-foreground">
             Platform overview
