@@ -25,6 +25,7 @@ import {
   MessageSquare,
   Presentation,
   BadgeCheck,
+  Video,
 } from "lucide-react";
 
 import { NavMain } from "@/components/sidebar/nav-main";
@@ -89,6 +90,11 @@ export const sidebardata: { sections: NavSection[] } = {
           title: "Platform Billing",
           url: "/platform/billing",
           icon: Banknote,
+        },
+        {
+          title: "Webinars",
+          url: "/platform/webinars",
+          icon: Video,
         },
         {
           title: "Activity Logs",
