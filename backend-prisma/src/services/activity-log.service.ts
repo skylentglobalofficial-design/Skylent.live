@@ -21,7 +21,8 @@ export function recordActivityLog(input: {
 }
 
 export function listActivityLogs(input: {
-  organizationId: string;
+  /** Omit for platform-wide logs (super admin only). */
+  organizationId?: string | null;
   userId?: string;
   action?: string;
   startDate?: Date;
@@ -34,7 +35,9 @@ export function listActivityLogs(input: {
 
   return prisma.activityLog.findMany({
     where: {
-      organizationId: input.organizationId,
+      ...(input.organizationId
+        ? { organizationId: input.organizationId }
+        : {}),
       userId: input.userId,
       action: input.action,
       ...(input.startDate || input.endDate
@@ -51,6 +54,7 @@ export function listActivityLogs(input: {
     orderBy: { createdAt: "desc" },
     include: {
       user: { select: { id: true, name: true, email: true, role: true } },
+      organization: { select: { id: true, name: true, slug: true } },
     },
   });
 }

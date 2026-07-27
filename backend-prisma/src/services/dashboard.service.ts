@@ -478,11 +478,27 @@ export async function getOrgAdminDashboard(organizationId: string) {
 }
 
 export async function getSuperAdminDashboard() {
-  const [totalStudents, totalFaculty, totalAdmins, totalCourses] = await Promise.all([
+  const [
+    totalStudents,
+    totalFaculty,
+    totalAdmins,
+    totalCourses,
+    feeStructures,
+    recentActivity,
+  ] = await Promise.all([
     prisma.user.count({ where: { role: UserRole.STUDENT } }),
     prisma.user.count({ where: { role: UserRole.FACULTY } }),
     prisma.user.count({ where: { role: UserRole.ORG_ADMIN } }),
     prisma.courseOffering.count(),
+    prisma.feeStructure.count({ where: { isActive: true } }),
+    prisma.activityLog.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 12,
+      include: {
+        user: { select: { id: true, name: true, email: true, role: true } },
+        organization: { select: { id: true, name: true, slug: true } },
+      },
+    }),
   ]);
 
   const organizations = await prisma.organization.findMany({
@@ -514,6 +530,13 @@ export async function getSuperAdminDashboard() {
     _sum: { amount: true },
   });
 
+  const orgsWithFeeStructures = await prisma.feeStructure.groupBy({
+    by: ["organizationId"],
+    where: { isActive: true },
+    _count: { _all: true },
+  });
+  const feeOrgSet = new Set(orgsWithFeeStructures.map((r) => r.organizationId));
+
   const studentCountMap = new Map(studentCounts.map((s) => [s.organizationId, s._count._all]));
   const facultyCountMap = new Map(facultyCounts.map((s) => [s.organizationId, s._count._all]));
   const pendingMap = new Map(pendingInvoices.map((i) => [i.organizationId, Number(i._sum.amount || 0)]));
@@ -521,11 +544,14 @@ export async function getSuperAdminDashboard() {
   const totalColleges = organizations.length;
   const activeColleges = organizations.filter((o) => o.isActive).length;
   let totalPendingRevenue = 0;
+  let tenantsWithFeeStructure = 0;
 
   const tableData = organizations.map((org) => {
     const students = studentCountMap.get(org.id) || 0;
     const faculty = facultyCountMap.get(org.id) || 0;
     const pendingPayment = pendingMap.get(org.id) || 0;
+    const hasFeeStructure = feeOrgSet.has(org.id);
+    if (hasFeeStructure) tenantsWithFeeStructure += 1;
 
     totalPendingRevenue += pendingPayment;
 
@@ -538,6 +564,7 @@ export async function getSuperAdminDashboard() {
       students,
       faculty,
       pendingPayment,
+      feeStructureMaintained: hasFeeStructure,
     };
   });
 
@@ -550,7 +577,11 @@ export async function getSuperAdminDashboard() {
       totalFaculty,
       totalAdmins,
       totalCourses,
+      activeFeeStructures: feeStructures,
+      tenantsWithFeeStructure,
+      tenantsMissingFeeStructure: Math.max(0, totalColleges - tenantsWithFeeStructure),
     },
     colleges: tableData,
+    recentActivity,
   };
 }
