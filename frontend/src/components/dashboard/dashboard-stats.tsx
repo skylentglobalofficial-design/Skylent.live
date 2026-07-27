@@ -25,24 +25,28 @@ export function DashboardStats({ role, data }: StatsProps) {
           icon={Users}
           value={String(data.totalStudents ?? 0)}
           hint="Enrolled in this institute"
+          iconClassName="text-blue-500 dark:text-blue-400"
         />
         <StatCard
           title="Total Teachers"
           icon={GraduationCap}
           value={String(data.totalTeachers ?? 0)}
           hint="Active faculty"
+          iconClassName="text-blue-500 dark:text-blue-400"
         />
         <StatCard
           title="Active Timetables"
           icon={Clock}
           value={String(data.activeTimetables ?? 0)}
           hint="Published schedules"
+          iconClassName="text-blue-500 dark:text-blue-400"
         />
         <StatCard
           title="Published Results"
           icon={BookOpen}
           value={String(data.publishedResults ?? 0)}
           hint="Result declarations"
+          iconClassName="text-blue-500 dark:text-blue-400"
         />
       </>
     );
@@ -56,6 +60,7 @@ export function DashboardStats({ role, data }: StatsProps) {
           icon={Users}
           value={String(data.myClassesCount ?? 0)}
           hint="Teaching assignments"
+          iconClassName="text-blue-500 dark:text-blue-400"
         />
         <StatCard
           title="Pending Grading"
@@ -70,12 +75,14 @@ export function DashboardStats({ role, data }: StatsProps) {
           value={String(data.nextClass ?? "No classes")}
           hint={String(data.nextClassTime ?? "No periods scheduled today")}
           compact
+          iconClassName="text-blue-500 dark:text-blue-400"
         />
         <StatCard
           title="Today's Classes"
           icon={CalendarDays}
           value={String(data.todayClasses ?? 0)}
           hint="Periods on today's timetable"
+          iconClassName="text-blue-500 dark:text-blue-400"
         />
       </>
     );
@@ -89,12 +96,14 @@ export function DashboardStats({ role, data }: StatsProps) {
           icon={UserRound}
           value={String(data.linkedChildren ?? 0)}
           hint="Students linked to your account"
+          iconClassName="text-blue-500 dark:text-blue-400"
         />
         <StatCard
           title="Pending Assignments"
           icon={BookOpen}
           value={String(data.totalPendingAssignments ?? 0)}
           hint="Across all linked students"
+          iconClassName="text-blue-500 dark:text-blue-400"
         />
         <StatCard
           title="Avg Attendance"
@@ -105,18 +114,20 @@ export function DashboardStats({ role, data }: StatsProps) {
               : "—"
           }
           hint="Average across children"
+          iconClassName="text-blue-500 dark:text-blue-400"
         />
         <StatCard
           title="Upcoming Exams"
           icon={CalendarDays}
           value={String(data.upcomingExams ?? 0)}
           hint="Children with a next exam"
+          iconClassName="text-blue-500 dark:text-blue-400"
         />
       </>
     );
   }
 
-  // Student
+  // Student ONLY
   return (
     <>
       <StatCard
@@ -126,12 +137,14 @@ export function DashboardStats({ role, data }: StatsProps) {
           data.attendanceRate != null ? `${data.attendanceRate}%` : "No data"
         }
         hint="Present / late / excused rate"
+        iconClassName="text-[#ff6545]"
       />
       <StatCard
         title="Pending Assignments"
         icon={BookOpen}
         value={String(data.pendingAssignments ?? 0)}
         hint="Published work not yet submitted"
+        iconClassName="text-[#ff6545]"
       />
       <StatCard
         title="Next Exam"
@@ -139,12 +152,14 @@ export function DashboardStats({ role, data }: StatsProps) {
         value={String(data.nextExamTitle ?? "None scheduled")}
         hint={String(data.nextExamDate ?? "No upcoming published exams")}
         compact
+        iconClassName="text-[#ff6545]"
       />
       <StatCard
         title="Course Progress"
         icon={LineChart}
         value={`${data.averageProgress ?? 0}%`}
         hint={`${data.registeredCourses ?? 0} enrolled course(s)`}
+        iconClassName="text-[#ff6545]"
       />
     </>
   );

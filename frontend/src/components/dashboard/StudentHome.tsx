@@ -112,11 +112,11 @@ export function StudentHome({ userName, data }: Props) {
   return (
     <div className="flex-1 space-y-6 p-4 sm:p-6 md:p-8 min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-background dark:to-background">
       {/* Hero */}
-      <section className="rounded-2xl border bg-white dark:bg-card p-4 sm:p-6 md:p-8 shadow-sm">
+      <section className="rounded-2xl border border-[#ff6545]/20 bg-white dark:bg-card p-4 sm:p-6 md:p-8 shadow-sm">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2 max-w-2xl">
-            <p className="text-sm font-medium text-primary flex items-center gap-1.5">
-              <Sparkles className="h-4 w-4" /> Your learning hub
+            <p className="text-sm font-medium text-[#ff6545] flex items-center gap-1.5">
+              <Sparkles className="h-4 w-4 text-[#ff6545]" /> Your learning hub
             </p>
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
               Hi{userName ? `, ${userName.split(" ")[0]}` : ""} — where do you want to go?
