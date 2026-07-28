@@ -7,6 +7,10 @@ import Contact from "@/pages/Contact";
 import CourseDetail from "@/pages/CourseDetail";
 import Login from "@/pages/Login";
 import RegisterOpen from "@/pages/RegisterOpen";
+import AccessDenied from "@/pages/AccessDenied";
+import PrivacyPolicy from "@/pages/PrivacyPolicy";
+import TermsOfService from "@/pages/TermsOfService";
+import RefundPolicy from "@/pages/RefundPolicy";
 import Webinar from "@/pages/Webinar";
 import PrivateRoutes from "@/pages/routes/PrivateRoutes";
 import Dashboard from "@/pages/Dashboard";
@@ -55,11 +59,15 @@ export const router = createBrowserRouter([
       { path: "webinar", element: <Webinar /> },
       { path: "webinars/payment/return", element: <WebinarPaymentReturn /> },
       { path: "contact", element: <Contact /> },
+      { path: "privacy", element: <PrivacyPolicy /> },
+      { path: "terms", element: <TermsOfService /> },
+      { path: "refunds", element: <RefundPolicy /> },
       { path: "courses/:slug", element: <CourseDetail /> },
       { path: "login", element: <Login /> },
       { path: "register-open", element: <RegisterOpen /> },
       { path: "signup", element: <RegisterOpen /> },
       { path: "register", element: <RegisterOpen /> },
+      { path: "access-denied", element: <AccessDenied /> },
       // protected routes would go here
       {
         element: <PrivateRoutes />, // Assuming PrivateRoutes is imported

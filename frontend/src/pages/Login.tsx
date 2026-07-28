@@ -8,6 +8,7 @@ import { ArrowRight } from "lucide-react";
 
 import { useAuth } from "@/hooks/AuthProvider";
 import { api, normalizeAuthUser, saveAuthSession } from "@/lib/api";
+import { getHomeRouteForRole } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,18 +35,19 @@ export default function Login() {
   });
 
   if (user && !loading) {
-    return <Navigate to="/dashboard" replace />;
+    const home = getHomeRouteForRole((user as { role?: string }).role);
+    return <Navigate to={home} replace />;
   }
 
   const finishLogin = (auth: { token: string; user: unknown }) => {
     if (!auth?.token || !auth?.user) {
       throw new Error("Invalid sign-in response");
     }
-    const user = normalizeAuthUser(auth.user);
-    saveAuthSession(auth.token, user);
-    setUser(user as any);
+    const nextUser = normalizeAuthUser(auth.user) as { role?: string };
+    saveAuthSession(auth.token, nextUser);
+    setUser(nextUser as any);
     toast.success("Signed in successfully!");
-    window.location.assign("/dashboard");
+    window.location.assign(getHomeRouteForRole(nextUser.role));
   };
 
   const onSubmit = async (values: FormValues) => {
@@ -163,6 +165,17 @@ export default function Login() {
             <Link to="/register-open" className="font-medium text-white/60 hover:text-white">
               Open learner signup
             </Link>
+          </p>
+          <p className="mt-2 text-[11px] leading-relaxed text-white/35">
+            By signing in you agree to our{" "}
+            <Link to="/terms" className="text-white/55 hover:text-[#ff8068]">
+              Terms
+            </Link>{" "}
+            and{" "}
+            <Link to="/privacy" className="text-white/55 hover:text-[#ff8068]">
+              Privacy Policy
+            </Link>
+            .
           </p>
         </div>
       </div>
