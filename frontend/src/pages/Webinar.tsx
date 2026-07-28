@@ -9,393 +9,507 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { motion } from "framer-motion";
 import {
   Calendar,
   Clock,
   Award,
   CheckCircle2,
   ArrowRight,
-  Zap,
-  Laptop,
-  Trash2,
-  Loader2,
+  Sparkles,
+  Play,
+  Wallet,
+  GraduationCap,
+  Briefcase,
+  TrendingUp,
+  Target,
+  Hammer,
+  PenTool,
+  MessageSquare,
+  FileText
 } from "lucide-react";
-import { toast } from "sonner";
-import { api, clearAuthSession } from "@/lib/api";
 
-const WEBINAR_SLUG = "ai-cloud-architecture-masterclass-2026";
-const WEBINAR_TITLE = "AI & Next-Gen Cloud Architecture Masterclass 2026";
-const WEBINAR_DATE = "Saturday, August 15, 2026 • 6:00 PM IST";
-const WEBINAR_PRICE = 99;
-
-/** Prefill for local continuous testing (dev-only panel). */
-const DEV_TEST_EMAIL = "satvik764@gmail.com";
-const DEV_TEST_MOBILE = "8840077422";
+const WEBINAR_TITLE = "AI Marketing Launchpad";
+const WEBINAR_DATE = "Sunday, August 2, 2026 • Live Session";
 
 export default function Webinar() {
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
-  const [devClearing, setDevClearing] = useState(false);
-
-  const isDev =
-    import.meta.env.DEV ||
-    import.meta.env.MODE === "development" ||
-    import.meta.env.VITE_ENABLE_WEBINAR_DEV_TOOLS === "true";
-
-  const clearDevRegistration = async () => {
-    if (!isDev) return;
-    setDevClearing(true);
-    try {
-      const { data } = await api.post("/webinars/dev/reset-registration", {
-        email: DEV_TEST_EMAIL,
-        mobile: DEV_TEST_MOBILE,
-        webinarSlug: WEBINAR_SLUG,
-        deleteUser: true,
-      });
-      clearAuthSession();
-      toast.success("Dev: registration cleared", {
-        description: `Regs ${data.deletedRegistrations ?? 0} · users ${data.deletedUsers ?? 0} · OTPs ${data.deletedOtps ?? 0}. You can register again.`,
-      });
-    } catch (error: any) {
-      toast.error(
-        error?.response?.data?.message || error?.message || "Dev clear failed"
-      );
-    } finally {
-      setDevClearing(false);
-    }
-  };
 
   return (
     <div className="min-h-screen bg-[#050609] text-white selection:bg-[#ff6545]/30">
       <Navbar />
 
-      {/* Main Container */}
-      <main className="relative pt-24 pb-32 overflow-hidden">
-        {/* Ambient Glow Orbs */}
-        <div className="sk-source-aurora" aria-hidden="true">
-          <span className="sk-source-aurora__orb sk-source-aurora__orb--warm" />
-          <span className="sk-source-aurora__orb sk-source-aurora__orb--cool" />
-          <span className="sk-source-aurora__grid" />
+      <main className="relative pt-24 pb-10 overflow-hidden">
+        {/* Ambient Glow */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[600px] opacity-20 pointer-events-none blur-[120px]">
+          <div className="absolute inset-0 bg-gradient-to-r from-[#ff6545] via-[#ff7558] to-purple-600 rounded-full scale-[2] origin-top" />
         </div>
 
-        {/* 1. HERO BANNER */}
-        <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-6 pb-16 text-center lg:text-left">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            <div className="lg:col-span-7 space-y-6">
+        {/* 1. HERO SECTION */}
+        <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-10 pb-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center">
+            <div className="lg:col-span-7 space-y-8">
               {/* Badge */}
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#ff6545]/40 bg-[#ff6545]/10 px-4 py-1.5 text-xs font-semibold text-[#ff8068] shadow-[0_0_25px_rgba(255,101,69,0.25)]">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#ff6545] opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#ff6545]"></span>
-                </span>
-                <span>Live Tech Masterclass</span>
-              </div>
+              <motion.div 
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="inline-flex items-center gap-2 rounded-full border border-[#ff6545]/40 bg-[#ff6545]/10 px-4 py-1.5 text-xs font-semibold text-[#ff8068] shadow-[0_0_25px_rgba(255,101,69,0.25)]"
+              >
+                <Sparkles className="h-4 w-4" />
+                <span>✨ Founding Webinar</span>
+              </motion.div>
 
               {/* Title */}
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white leading-[1.08]">
-                AI & Next-Gen <span className="bg-gradient-to-r from-[#ff6545] via-[#ff7558] to-[#ed5638] bg-clip-text text-transparent">Cloud Architecture</span> Masterclass
-              </h1>
+              <motion.h1 
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 }}
+                className="text-4xl sm:text-5xl lg:text-7xl font-extrabold tracking-tight text-white leading-[1.05]"
+              >
+                Launch Your <span className="bg-gradient-to-r from-[#ff6545] via-[#ff8068] to-[#ffb199] bg-clip-text text-transparent">AI Marketing</span> Career in 90 Minutes
+              </motion.h1>
+
+              <motion.p 
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 }}
+                className="text-lg sm:text-2xl font-bold text-white/90 border-l-4 border-[#ff6545] pl-4"
+              >
+                Build Marketing Skills That Companies Actually Hire For
+              </motion.p>
 
               {/* Subtitle */}
-              <p className="text-base sm:text-lg text-white/70 max-w-2xl leading-relaxed">
-                Learn how top engineering teams build resilient cloud systems, serverless backends, and enterprise Generative AI integrations.
-              </p>
+              <motion.p 
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.3 }}
+                className="text-base sm:text-lg text-white/70 max-w-2xl leading-relaxed"
+              >
+                Discover how AI is transforming Digital Marketing, learn to create campaigns using modern AI tools, complete a practical capstone challenge, and unlock exclusive Skylent career rewards all in one live session.
+              </motion.p>
 
-              {/* Event Metadata Pills */}
-              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-2 text-sm text-white/80">
-                <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2">
-                  <Calendar className="h-4 w-4 text-[#ff6545]" />
-                  <span>August 15, 2026</span>
-                </div>
-                <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2">
-                  <Clock className="h-4 w-4 text-[#ff6545]" />
-                  <span>6:00 PM IST (90 Mins)</span>
-                </div>
-                <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2">
-                  <Award className="h-4 w-4 text-[#ff6545]" />
-                  <span>Verified Certificate</span>
-                </div>
-              </div>
-
-              {/* CTA Buttons */}
-              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-4">
-                <Button
-                  onClick={() => setRegisterModalOpen(true)}
-                  className="w-full sm:w-auto h-13 px-8 rounded-2xl bg-gradient-to-r from-[#ff6545] via-[#ff7558] to-[#ed5638] text-white font-bold text-base shadow-[0_12px_35px_rgba(255,101,69,0.4)] hover:shadow-[0_16px_45px_rgba(255,101,69,0.55)] border border-white/20 transition-all gap-2 cursor-pointer"
-                >
-                  <span>Reserve Your Spot</span>
-                  <ArrowRight className="h-5 w-5" />
-                </Button>
-                <a
-                  href="#why-attend"
-                  className="w-full sm:w-auto inline-flex h-13 items-center justify-center rounded-2xl border border-white/15 bg-white/5 px-6 font-semibold text-white/80 hover:bg-white/10 hover:text-white transition-all"
-                >
-                  Explore Details
-                </a>
-              </div>
+              {/* Meta Chips */}
+              <motion.div 
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.4 }}
+                className="flex flex-wrap items-center gap-3 pt-2 text-sm font-medium"
+              >
+                {[
+                  { icon: Calendar, text: "2 August 2026" },
+                  { icon: Clock, text: "90 Minutes Live" },
+                  { icon: Award, text: "Certificate Included" },
+                  { icon: Wallet, text: "₹99 Fully Redeemable" },
+                  { icon: Play, text: "30-Day Replay" },
+                ].map((chip, idx) => (
+                  <div key={idx} className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-white/80 backdrop-blur-sm shadow-inner hover:bg-white/10 transition-colors cursor-default">
+                    <chip.icon className="h-4 w-4 text-[#ff6545]" />
+                    <span>{chip.text}</span>
+                  </div>
+                ))}
+              </motion.div>
             </div>
 
-            {/* Hero Card / Feature Box */}
-            <div className="lg:col-span-5">
-              <div className="relative rounded-3xl border border-white/15 bg-gradient-to-b from-white/[0.08] to-white/[0.02] p-6 sm:p-8 backdrop-blur-xl shadow-2xl space-y-6">
-                <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                  <span className="text-xs uppercase font-bold tracking-widest text-[#ff8068]">
-                    Masterclass Agenda
-                  </span>
-                  <span className="rounded-full bg-emerald-500/10 border border-emerald-500/30 px-3 py-0.5 text-xs font-semibold text-emerald-400">
-                    Live Demo
-                  </span>
-                </div>
-
-                <ul className="space-y-3.5 text-sm text-white/80">
+            {/* Right Side Cards */}
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.3 }}
+              className="lg:col-span-5 space-y-6"
+            >
+              {/* Agenda Card */}
+              <div className="rounded-3xl border border-white/15 bg-white/[0.02] p-8 backdrop-blur-xl shadow-2xl relative overflow-hidden group hover:border-white/25 transition-all">
+                <div className="absolute top-0 right-0 w-48 h-48 bg-[#ff6545]/10 rounded-full blur-3xl -mr-10 -mt-10 transition-transform duration-700 group-hover:scale-150 group-hover:bg-[#ff6545]/20"></div>
+                <h3 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
+                  <Target className="h-6 w-6 text-[#ff6545]" />
+                  Masterclass Agenda
+                </h3>
+                <ul className="space-y-4 text-base text-white/80">
                   {[
-                    "Architecting High-Throughput Cloud Microservices",
-                    "Deploying LLMs & Retrieval Augmented Generation (RAG)",
-                    "Cost Optimization & Serverless Workflows",
-                    "Live Q&A Session with Chief Architects",
+                    "Future of AI Marketing",
+                    "AI Content Creation Demo",
+                    "Prompt Engineering for Marketing",
+                    "Create Your First Campaign",
+                    "Live Capstone Challenge",
+                    "Career Roadmap"
                   ].map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-3">
-                      <CheckCircle2 className="h-5 w-5 text-[#ff6545] shrink-0 mt-0.5" />
-                      <span>{item}</span>
+                    <li key={idx} className="flex items-center gap-3">
+                      <CheckCircle2 className="h-5 w-5 text-[#ff6545] shrink-0" />
+                      <span className="font-medium">{item}</span>
                     </li>
                   ))}
                 </ul>
-
-                <div className="rounded-2xl border border-white/10 bg-black/40 p-4 text-center">
-                  <p className="text-xs text-white/50">Seats Remaining</p>
-                  <p className="text-2xl font-bold text-white mt-0.5">Limited Spots Available</p>
-                  <Button
-                    onClick={() => setRegisterModalOpen(true)}
-                    size="sm"
-                    className="mt-3 w-full bg-[#ff6545] hover:bg-[#ed5638] text-white rounded-xl font-semibold cursor-pointer"
-                  >
-                    Claim Your Pass
-                  </Button>
-                </div>
               </div>
-            </div>
+
+              {/* Bottom CTA Card */}
+              <div className="rounded-3xl border border-[#ff6545]/40 bg-gradient-to-b from-[#ff6545]/10 to-transparent p-6 backdrop-blur-xl shadow-[0_0_40px_rgba(255,101,69,0.1)] relative overflow-hidden">
+                <h3 className="text-xs uppercase tracking-widest font-extrabold text-[#ff8068] mb-4 text-center">
+                  Everything You Unlock
+                </h3>
+                <div className="grid grid-cols-2 gap-3 mb-6">
+                  {[
+                    "Live Webinar", "Certificate", "30-Day Recording", "₹99 Wallet Credit", "Capstone Project", "Career Rewards"
+                  ].map((item, idx) => (
+                    <div key={idx} className="flex items-center gap-2 text-xs font-semibold text-white/90 bg-white/5 rounded-lg px-3 py-2 border border-white/5">
+                      <div className="h-1.5 w-1.5 rounded-full bg-[#ff6545]" />
+                      {item}
+                    </div>
+                  ))}
+                </div>
+                <Button
+                  onClick={() => setRegisterModalOpen(true)}
+                  className="w-full h-14 rounded-2xl bg-gradient-to-r from-[#ff6545] via-[#ff7558] to-[#ed5638] text-white font-bold text-lg shadow-[0_12px_35px_rgba(255,101,69,0.4)] hover:shadow-[0_16px_45px_rgba(255,101,69,0.55)] transition-all gap-2 cursor-pointer hover:scale-[1.02]"
+                >
+                  Reserve My Seat
+                  <ArrowRight className="h-5 w-5" />
+                </Button>
+              </div>
+            </motion.div>
           </div>
         </section>
 
-        {/* 2. WHY ATTEND SECTION */}
-        <section id="why-attend" className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 border-t border-white/10">
-          <div className="text-center max-w-3xl mx-auto mb-12">
-            <h2 className="text-xs uppercase font-bold tracking-widest text-[#ff8068] mb-2">
-              Why Attend
+        {/* 2. WHO SHOULD ATTEND */}
+        <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
+          <div className="text-center max-w-3xl mx-auto mb-16">
+            <h2 className="text-3xl sm:text-5xl font-bold text-white tracking-tight mb-4">
+              Who Should Attend?
             </h2>
-            <h3 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">
-              Designed for Ambitious Engineers & Tech Learners
-            </h3>
+            <div className="h-1 w-24 bg-gradient-to-r from-[#ff6545] to-transparent mx-auto rounded-full" />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {[
-              {
-                icon: Zap,
-                title: "Production-Grade Insights",
-                desc: "Gain real-world architecture insights from senior cloud leaders without theoretical fluff.",
-              },
-              {
-                icon: Laptop,
-                title: "Live Hands-On Demos",
-                desc: "Watch step-by-step live demonstrations of AI model deployment and serverless orchestration.",
-              },
-              {
-                icon: Award,
-                title: "Recognized Certification",
-                desc: "Receive a verifiable digital certificate of completion to showcase on LinkedIn & resume.",
-              },
+              { icon: GraduationCap, title: "College Students", desc: "Learn AI skills before graduation." },
+              { icon: Briefcase, title: "Fresh Graduates", desc: "Build practical marketing experience." },
+              { icon: TrendingUp, title: "Working Professionals", desc: "Use AI to become more productive." },
+              { icon: Target, title: "Business Owners", desc: "Grow your business using AI." },
             ].map((card, idx) => (
-              <div
+              <motion.div
                 key={idx}
-                className="rounded-3xl border border-white/10 bg-white/[0.03] p-6 hover:border-[#ff6545]/40 hover:bg-white/[0.05] transition-all space-y-4"
+                whileHover={{ y: -5 }}
+                className="rounded-3xl border border-white/10 bg-gradient-to-b from-white/[0.04] to-white/[0.01] p-8 text-center hover:border-[#ff6545]/40 hover:bg-white/[0.06] transition-all group cursor-default shadow-lg"
               >
-                <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ff6545]/15 text-[#ff6545] border border-[#ff6545]/30">
-                  <card.icon className="h-6 w-6" />
+                <div className="mx-auto h-16 w-16 rounded-2xl bg-[#ff6545]/10 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:bg-[#ff6545]/20 transition-all border border-[#ff6545]/20 shadow-[0_0_20px_rgba(255,101,69,0.15)]">
+                  <card.icon className="h-8 w-8 text-[#ff6545]" />
                 </div>
-                <h4 className="text-xl font-bold text-white">{card.title}</h4>
-                <p className="text-sm text-white/65 leading-relaxed">{card.desc}</p>
-              </div>
+                <h3 className="text-xl font-bold text-white mb-3">{card.title}</h3>
+                <p className="text-sm text-white/60 leading-relaxed">{card.desc}</p>
+              </motion.div>
             ))}
           </div>
         </section>
 
-        {/* 3. WHAT YOU'LL LEARN */}
-        <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 border-t border-white/10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            <div className="lg:col-span-5 space-y-4">
-              <h2 className="text-xs uppercase font-bold tracking-widest text-[#ff8068]">
-                Curriculum Breakdown
-              </h2>
-              <h3 className="text-3xl sm:text-4xl font-bold text-white">
-                What You'll Learn in 90 Minutes
-              </h3>
-              <p className="text-sm text-white/70 leading-relaxed">
-                A structured technical masterclass designed to take you from foundational concepts to advanced cloud and AI strategies.
-              </p>
-            </div>
+        {/* 3. BENEFITS SECTION */}
+        <section className="relative z-10 bg-[#0a0c10] py-24 border-y border-white/5">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              {/* Card 1 */}
+              <div className="rounded-3xl border border-white/10 bg-black p-8 shadow-xl relative overflow-hidden group hover:border-white/20 transition-all">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-2xl -mr-10 -mt-10"></div>
+                <Hammer className="h-10 w-10 text-purple-400 mb-6" />
+                <h3 className="text-2xl font-bold text-white mb-3">Learn by Building</h3>
+                <p className="text-white/60 text-sm leading-relaxed">Not by watching slides. Experience hands-on learning that translates directly to real-world marketing skills.</p>
+              </div>
 
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Card 2 */}
+              <div className="rounded-3xl border border-[#ff6545]/30 bg-gradient-to-b from-[#1a110e] to-black p-8 shadow-[0_10px_40px_rgba(255,101,69,0.15)] relative overflow-hidden group lg:-translate-y-4">
+                <div className="absolute top-0 right-0 p-4 opacity-5 text-[#ff6545]">
+                  <Sparkles className="h-32 w-32" />
+                </div>
+                <h3 className="text-2xl font-bold text-white mb-6">AI Tools Used by Modern Teams</h3>
+                <div className="flex flex-wrap gap-2">
+                  {["ChatGPT", "Claude", "Canva AI", "Meta AI", "Gemini", "etc."].map((tool, idx) => (
+                    <span key={idx} className="px-3 py-1.5 rounded-xl bg-[#ff6545]/10 border border-[#ff6545]/20 text-sm font-semibold text-[#ff8068]">
+                      {tool}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Card 3 */}
+              <div className="rounded-3xl border border-white/10 bg-black p-8 shadow-xl relative overflow-hidden group hover:border-white/20 transition-all">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl -mr-10 -mt-10"></div>
+                <Wallet className="h-10 w-10 text-emerald-400 mb-6" />
+                <h3 className="text-2xl font-bold text-white mb-3">Career Rewards</h3>
+                <p className="text-white/60 text-sm leading-relaxed">Redeem your ₹99 immediately after attending. That's unique value designed to push you further.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. CURRICULUM TIMELINE */}
+        <section className="relative z-10 mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-24">
+          <div className="text-center mb-16">
+            <h2 className="text-3xl sm:text-5xl font-bold text-white mb-4">
+              Your 90-Minute Learning Journey
+            </h2>
+            <p className="text-lg text-white/60">A structured timeline designed for maximum impact.</p>
+          </div>
+
+          <div className="space-y-8 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-white/15 before:to-transparent">
+            {[
+              { time: "00–15 mins", title: "Digital Marketing Today", desc: "Understand why AI is reshaping marketing." },
+              { time: "15–35 mins", title: "AI Content Creation", desc: "Generate posts, captions and campaigns live." },
+              { time: "35–55 mins", title: "Prompt Engineering", desc: "Write prompts that save hours of work." },
+              { time: "55–75 mins", title: "Campaign Building", desc: "Create a real content strategy." },
+              { time: "75–90 mins", title: "Capstone Challenge", desc: "Build your first AI-powered campaign." },
+            ].map((item, idx) => (
+              <motion.div 
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: "-50px" }}
+                key={idx} 
+                className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active"
+              >
+                <div className="flex items-center justify-center w-10 h-10 rounded-full border-4 border-[#050609] bg-[#ff6545] text-white shadow-[0_0_15px_rgba(255,101,69,0.5)] shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 z-10">
+                  <div className="h-2.5 w-2.5 bg-white rounded-full"></div>
+                </div>
+                <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-6 rounded-2xl border border-white/10 bg-white/[0.02] backdrop-blur-sm group-hover:bg-white/[0.05] group-hover:border-[#ff6545]/30 transition-all shadow-lg hover:shadow-[0_0_20px_rgba(255,101,69,0.1)]">
+                  <span className="text-[#ff8068] font-bold text-sm tracking-widest uppercase mb-2 block">{item.time}</span>
+                  <h4 className="text-xl font-bold text-white mb-2">{item.title}</h4>
+                  <p className="text-white/60 text-sm">{item.desc}</p>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+          <div className="text-center mt-12">
+            <div className="inline-flex items-center justify-center px-6 py-3 rounded-full border border-purple-500/30 bg-purple-500/10 text-purple-300 font-medium text-lg italic shadow-[0_0_20px_rgba(168,85,247,0.15)]">
+              ✨ "This feels experiential."
+            </div>
+          </div>
+        </section>
+
+        {/* 5. SKYLENT WALLET */}
+        <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20">
+          <div className="rounded-[40px] bg-gradient-to-br from-[#1a110e] to-black border border-[#ff6545]/20 p-8 sm:p-12 lg:p-16 overflow-hidden relative shadow-[0_20px_50px_rgba(255,101,69,0.1)]">
+            {/* Background elements */}
+            <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-[#ff6545]/10 rounded-full blur-[120px] pointer-events-none" />
+            
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center relative z-10">
+              <div className="space-y-8">
+                <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs font-bold text-amber-400">
+                  <Wallet className="h-4 w-4" />
+                  <span>Introducing Skylent Wallet</span>
+                </div>
+                <h2 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-tight">
+                  Your ₹99 <br/>
+                  <span className="bg-gradient-to-r from-[#ff6545] to-[#ffb199] bg-clip-text text-transparent">Never Goes to Waste</span>
+                </h2>
+                <p className="text-lg text-white/70 font-medium leading-relaxed">
+                  Every attendee gets ₹99 credited back to their Skylent Wallet. Redeem it for any one reward:
+                </p>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
+                  {[
+                    "1:1 Career Counselling",
+                    "Resume Review",
+                    "AI Prompt Toolkit",
+                    "Digital Marketing eBook",
+                    "Future Workshops"
+                  ].map((reward, idx) => (
+                    <li key={idx} className="flex items-center gap-3 bg-white/5 border border-white/10 rounded-xl p-4 hover:border-[#ff6545]/30 hover:bg-white/10 transition-all">
+                      <div className="h-6 w-6 rounded-full bg-[#ff6545] flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(255,101,69,0.5)]">
+                        <CheckCircle2 className="h-4 w-4 text-white" />
+                      </div>
+                      <span className="text-sm font-bold text-white/90">{reward}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-amber-400 font-bold italic text-lg pt-2">"This is incredibly compelling."</p>
+              </div>
+
+              {/* Workflow Flowchart */}
+              <div className="bg-black/60 border border-white/10 rounded-3xl p-8 lg:p-10 backdrop-blur-xl shadow-2xl">
+                <h3 className="text-2xl font-bold text-white mb-8 text-center tracking-tight">Complete the Webinar. <span className="text-[#ff6545]">Earn More.</span></h3>
+                <div className="space-y-3">
+                  {[
+                    { step: "Attendance Verified", icon: CheckCircle2 },
+                    { step: "Certificate Unlocked", icon: Award },
+                    { step: "LinkedIn Reflection", icon: MessageSquare },
+                    { step: "Earn 50 Bonus Credits", icon: Sparkles },
+                    { step: "Redeem More Resources", icon: Wallet }
+                  ].map((item, idx) => (
+                    <div key={idx} className="flex flex-col items-center">
+                      <div className="flex items-center justify-center w-full max-w-xs bg-white/5 border border-white/10 rounded-2xl py-4 px-6 gap-3 shadow-inner hover:bg-white/10 hover:border-[#ff6545]/30 transition-all">
+                        <item.icon className="h-5 w-5 text-[#ff6545]" />
+                        <span className="font-bold text-white">{item.step}</span>
+                      </div>
+                      {idx < 4 && (
+                        <div className="h-6 w-px bg-gradient-to-b from-[#ff6545]/50 to-transparent my-1" />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 6. CAPSTONE PROJECT */}
+        <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-24">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+            <div className="order-2 lg:order-1 grid grid-cols-2 gap-4">
               {[
-                { module: "Module 1", title: "Modern Cloud Fundamentals", detail: "Multi-cloud architecture & containerization." },
-                { module: "Module 2", title: "Generative AI Integration", detail: "Vector DBs, RAG pipelines & prompt engines." },
-                { module: "Module 3", title: "Serverless & Event-Driven", detail: "Low-latency API gateways & queue design." },
-                { module: "Module 4", title: "Career & Salary Roadmap", detail: "Industry demands for AI & Cloud roles in 2026." },
+                { label: "Content", icon: FileText },
+                { label: "Captions", icon: PenTool },
+                { label: "Hashtags", icon: Target },
+                { label: "Content Calendar", icon: Calendar },
+                { label: "Prompt Library", icon: Sparkles }
               ].map((item, idx) => (
-                <div key={idx} className="rounded-2xl border border-white/10 bg-black/40 p-5 space-y-2">
-                  <span className="text-xs font-semibold text-[#ff8068]">{item.module}</span>
-                  <h4 className="text-base font-bold text-white">{item.title}</h4>
-                  <p className="text-xs text-white/60">{item.detail}</p>
+                <div key={idx} className={`p-8 rounded-3xl bg-gradient-to-br from-white/[0.04] to-transparent border border-white/10 flex flex-col items-center justify-center text-center gap-4 hover:bg-white/[0.08] hover:border-[#ff6545]/40 transition-all shadow-lg ${idx === 4 ? 'col-span-2 bg-[#ff6545]/5 border-[#ff6545]/20' : ''}`}>
+                  <item.icon className="h-10 w-10 text-[#ff6545]" />
+                  <span className="font-bold text-white text-lg">{item.label}</span>
                 </div>
               ))}
             </div>
-          </div>
-        </section>
-
-        {/* 4. SPEAKER PROFILE */}
-        <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 border-t border-white/10">
-          <div className="text-center max-w-3xl mx-auto mb-12">
-            <h2 className="text-xs uppercase font-bold tracking-widest text-[#ff8068] mb-2">
-              Featured Speaker
-            </h2>
-            <h3 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">
-              Learn Direct from Industry Leaders
-            </h3>
-          </div>
-
-          <div className="max-w-3xl mx-auto rounded-3xl border border-white/15 bg-gradient-to-r from-white/[0.06] to-white/[0.02] p-8 backdrop-blur-xl flex flex-col sm:flex-row items-center gap-8 shadow-2xl">
-            <div className="relative shrink-0">
-              <div className="h-32 w-32 rounded-full border-2 border-[#ff6545] p-1 bg-[#0a0c14] overflow-hidden">
-                <img
-                  src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400"
-                  alt="Dr. Satvik Sharma"
-                  className="h-full w-full object-cover rounded-full"
-                />
-              </div>
-              <span className="absolute bottom-1 right-1 rounded-full bg-[#ff6545] px-2 py-0.5 text-[10px] font-bold text-white">
-                LIVE
-              </span>
-            </div>
-
-            <div className="space-y-3 text-center sm:text-left">
-              <div>
-                <h4 className="text-2xl font-bold text-white">Dr. Satvik Sharma</h4>
-                <p className="text-sm font-medium text-[#ff8068]">
-                  Chief Cloud Architect & Ex-Google Staff Engineer
+            
+            <div className="order-1 lg:order-2 space-y-6">
+              <h2 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight">
+                Build Something <br/> Before You Leave
+              </h2>
+              <div className="p-6 rounded-2xl border-l-4 border-[#ff6545] bg-[#ff6545]/5 backdrop-blur-sm">
+                <p className="text-xl text-white/90">
+                  During the webinar you'll create <br/>
+                  <strong className="text-[#ff6545] text-2xl mt-2 block">An AI-powered Digital Marketing Campaign</strong>
                 </p>
               </div>
-              <p className="text-xs text-white/70 leading-relaxed">
-                14+ years building high-scale distributed systems and enterprise AI solutions. Speaker at global tech summits and mentor to 50,000+ engineers worldwide.
+              <p className="text-lg text-white/70 leading-relaxed font-medium">
+                This becomes your first marketing portfolio project. <span className="text-white">That's way more valuable than just "learning AI."</span>
               </p>
-              <div className="flex flex-wrap gap-2 pt-1 justify-center sm:justify-start">
-                <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/80">Cloud Native</span>
-                <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/80">Generative AI</span>
-                <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/80">Distributed Systems</span>
-              </div>
+              <Button
+                onClick={() => setRegisterModalOpen(true)}
+                variant="outline"
+                className="border-[#ff6545] text-[#ff8068] hover:bg-[#ff6545] hover:text-white mt-4 rounded-xl h-14 px-8 text-lg font-bold transition-all shadow-[0_0_20px_rgba(255,101,69,0.15)] cursor-pointer"
+              >
+                Join the Challenge
+              </Button>
             </div>
           </div>
         </section>
 
-        {/* 5. FAQs */}
-        <section className="relative z-10 mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-16 border-t border-white/10">
-          <div className="text-center mb-10">
-            <h2 className="text-xs uppercase font-bold tracking-widest text-[#ff8068] mb-2">
-              Questions & Answers
-            </h2>
-            <h3 className="text-3xl font-bold text-white">Frequently Asked Questions</h3>
+        {/* 7. HOST SECTION */}
+        <section className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
+          <div className="rounded-[40px] border border-white/10 bg-gradient-to-br from-white/[0.04] to-transparent p-10 sm:p-16 flex flex-col md:flex-row items-center gap-12 shadow-2xl backdrop-blur-sm">
+            <div className="shrink-0 relative">
+              <div className="h-48 w-48 rounded-full border-4 border-[#ff6545]/30 p-1.5 overflow-hidden bg-black shadow-[0_0_40px_rgba(255,101,69,0.2)]">
+                {/* Fallback avatar if no image */}
+                <div className="h-full w-full bg-gradient-to-br from-gray-800 to-gray-900 rounded-full flex items-center justify-center">
+                  <span className="text-5xl font-extrabold text-white/30">TPT</span>
+                </div>
+              </div>
+            </div>
+            <div className="text-center md:text-left space-y-5">
+              <h2 className="text-sm uppercase font-extrabold tracking-widest text-[#ff8068]">Meet Your Host</h2>
+              <div>
+                <h3 className="text-4xl font-extrabold text-white tracking-tight">Tarini Prasad Tripathy</h3>
+                <p className="text-xl text-white/60 mt-1 font-medium">Managing Director & CEO, Skylent</p>
+              </div>
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 text-base text-white/80 mt-6 font-medium">
+                <li className="flex items-center gap-3 justify-center md:justify-start">
+                  <CheckCircle2 className="h-5 w-5 text-[#ff6545]" />
+                  Founder of Skylent
+                </li>
+                <li className="flex items-center gap-3 justify-center md:justify-start">
+                  <CheckCircle2 className="h-5 w-5 text-[#ff6545]" />
+                  Industry mentor
+                </li>
+                <li className="flex items-center gap-3 justify-center md:justify-start">
+                  <CheckCircle2 className="h-5 w-5 text-[#ff6545]" />
+                  Built AI-first learning ecosystem
+                </li>
+                <li className="flex items-center gap-3 justify-center md:justify-start">
+                  <CheckCircle2 className="h-5 w-5 text-[#ff6545]" />
+                  Passionate about future-ready education
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        {/* 8. FAQs */}
+        <section className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-24 border-t border-white/5">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">Frequently Asked Questions</h2>
           </div>
 
           <Accordion type="single" collapsible className="w-full space-y-4">
             {[
               {
-                q: "Who is eligible to attend this webinar?",
-                a: "The masterclass is open to all students, graduates, and working professionals looking to level up their cloud and AI skills.",
+                q: "Can I watch later?",
+                a: "Yes. You get 30-day access to the recording.",
               },
               {
-                q: "Will I receive a certificate of completion?",
-                a: "Yes, all verified attendees will receive a digital Certificate of Participation issued by Skylent Education.",
+                q: "Will I get my ₹99 back?",
+                a: "Yes. The entire amount becomes Skylent Wallet Credits.",
               },
               {
-                q: "What if I miss the live session?",
-                a: "Registered participants will receive access to the session recording and presentation materials.",
+                q: "Can I redeem wallet credits immediately?",
+                a: "Yes. Choose one reward after attendance.",
               },
               {
-                q: "Are there any prerequisites?",
-                a: "Basic programming or engineering curiosity is helpful. All concepts will be explained clearly from the ground up.",
+                q: "Is this beginner friendly?",
+                a: "Absolutely. No prior marketing experience needed.",
+              },
+              {
+                q: "Will I build something?",
+                a: "Yes. The Capstone Challenge is included where you build a digital marketing campaign.",
               },
             ].map((faq, idx) => (
               <AccordionItem
                 key={idx}
                 value={`item-${idx}`}
-                className="rounded-2xl border border-white/10 bg-white/[0.03] px-6 py-1"
+                className="rounded-3xl border border-white/10 bg-white/[0.02] px-8 py-3 data-[state=open]:bg-white/[0.05] data-[state=open]:border-[#ff6545]/30 transition-all shadow-sm hover:bg-white/[0.04]"
               >
-                <AccordionTrigger className="text-base font-semibold text-white hover:text-[#ff8068]">
+                <AccordionTrigger className="text-lg font-bold text-white hover:text-[#ff8068] hover:no-underline">
                   {faq.q}
                 </AccordionTrigger>
-                <AccordionContent className="text-sm text-white/70 leading-relaxed pb-4">
+                <AccordionContent className="text-base text-white/70 leading-relaxed pb-4 font-medium">
                   {faq.a}
                 </AccordionContent>
               </AccordionItem>
             ))}
           </Accordion>
         </section>
-      </main>
 
-      {/* Dev-only: clear registration so funnel can be retested */}
-      {isDev && (
-        <div className="fixed bottom-20 right-4 z-50 max-w-xs rounded-2xl border border-amber-500/40 bg-amber-950/90 p-3 shadow-xl backdrop-blur-md">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">
-            Dev only
-          </p>
-          <p className="text-[11px] text-amber-100/80 mb-2 leading-snug">
-            Clear webinar registration for{" "}
-            <span className="font-mono text-amber-50">{DEV_TEST_MOBILE}</span> /{" "}
-            <span className="font-mono text-amber-50">{DEV_TEST_EMAIL}</span> so
-            you can register again.
-          </p>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={devClearing}
-            onClick={clearDevRegistration}
-            className="w-full h-9 border-amber-500/50 bg-amber-500/10 text-amber-100 hover:bg-amber-500/20 hover:text-white gap-2"
-          >
-            {devClearing ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Trash2 className="h-3.5 w-3.5" />
-            )}
-            Clear my test registration
-          </Button>
-        </div>
-      )}
-
-      {/* 6. STICKY REGISTER BUTTON */}
-      <div className="fixed bottom-0 inset-x-0 z-40 border-t border-white/10 bg-[#050609]/90 backdrop-blur-xl py-3 px-4 shadow-2xl">
-        <div className="mx-auto max-w-7xl flex items-center justify-between gap-4">
-          <div className="hidden sm:block">
-            <p className="text-xs font-semibold text-[#ff8068] uppercase tracking-wider">
-              Limited Seats Available
+        {/* 9. FINAL CTA */}
+        <section className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-32 text-center border-t border-white/5">
+          <div className="space-y-10 relative">
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl h-[400px] bg-gradient-to-r from-[#ff6545]/20 to-purple-600/20 blur-[120px] rounded-full pointer-events-none -z-10" />
+            
+            <h2 className="text-5xl sm:text-7xl font-extrabold text-white tracking-tight leading-[1.1]">
+              Ready to Experience How <br/>
+              <span className="bg-gradient-to-r from-[#ff6545] to-[#ffb199] bg-clip-text text-transparent">Learning Should Feel?</span>
+            </h2>
+            <p className="text-xl sm:text-2xl text-white/70 max-w-3xl mx-auto font-medium">
+              Join the launch edition of Skylent's AI Marketing Launchpad.
             </p>
-            <p className="text-sm font-bold text-white">{WEBINAR_TITLE}</p>
+            <div className="flex flex-wrap justify-center gap-4 sm:gap-8 text-xl sm:text-2xl font-black text-white/90 pb-6">
+              <span>Learn.</span>
+              <span className="text-[#ff6545]">•</span>
+              <span>Build.</span>
+              <span className="text-[#ff6545]">•</span>
+              <span>Earn.</span>
+              <span className="text-[#ff6545]">•</span>
+              <span>Redeem.</span>
+              <span className="text-[#ff6545]">•</span>
+              <span>Grow.</span>
+            </div>
+            
+            <Button
+              onClick={() => setRegisterModalOpen(true)}
+              className="h-16 px-12 rounded-2xl bg-gradient-to-r from-[#ff6545] to-[#ed5638] text-white font-bold text-xl shadow-[0_12px_40px_rgba(255,101,69,0.5)] hover:scale-105 transition-transform cursor-pointer"
+            >
+              Reserve Your Seat
+            </Button>
           </div>
-          <Button
-            onClick={() => setRegisterModalOpen(true)}
-            className="w-full sm:w-auto h-11 px-6 rounded-xl bg-gradient-to-r from-[#ff6545] to-[#ed5638] text-white font-bold shadow-[0_8px_25px_rgba(255,101,69,0.35)] hover:shadow-[0_12px_35px_rgba(255,101,69,0.5)] border border-white/20 cursor-pointer"
-          >
-            Register Now
-          </Button>
-        </div>
-      </div>
+        </section>
+      </main>
 
       {/* 2-Step Registration Modal */}
       <WebinarRegistrationModal
         open={registerModalOpen}
         onOpenChange={setRegisterModalOpen}
-        webinarSlug={WEBINAR_SLUG}
         webinarTitle={WEBINAR_TITLE}
         webinarDate={WEBINAR_DATE}
-        priceInr={WEBINAR_PRICE}
       />
 
       <Footer />

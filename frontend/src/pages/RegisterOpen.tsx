@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { toast } from "sonner";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, Eye, EyeOff } from "lucide-react";
 
 import { useAuth } from "@/hooks/AuthProvider";
 import { api, saveAuthSession } from "@/lib/api";
@@ -30,6 +30,8 @@ type FormValues = z.infer<typeof schema>;
 export default function RegisterOpen() {
   const { user, loading, setUser } = useAuth();
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -128,14 +130,23 @@ export default function RegisterOpen() {
 
             <div className="space-y-2">
               <Label htmlFor="password" className="text-white/75">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                {...form.register("password")}
-                autoComplete="new-password"
-                placeholder="••••••••"
-                className="h-11 border-white/10 bg-black/25 text-white placeholder:text-white/35 focus-visible:ring-[#ff7558]/40"
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  {...form.register("password")}
+                  autoComplete="new-password"
+                  placeholder="••••••••"
+                  className="h-11 border-white/10 bg-black/25 text-white placeholder:text-white/35 focus-visible:ring-[#ff7558]/40 pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/50 hover:text-white/80 transition-colors cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
               {form.formState.errors.password && (
                 <p className="text-xs text-red-300">
                   {form.formState.errors.password.message}
@@ -147,14 +158,23 @@ export default function RegisterOpen() {
               <Label htmlFor="confirmPassword" className="text-white/75">
                 Confirm password
               </Label>
-              <Input
-                id="confirmPassword"
-                type="password"
-                {...form.register("confirmPassword")}
-                autoComplete="new-password"
-                placeholder="••••••••"
-                className="h-11 border-white/10 bg-black/25 text-white placeholder:text-white/35 focus-visible:ring-[#ff7558]/40"
-              />
+              <div className="relative">
+                <Input
+                  id="confirmPassword"
+                  type={showConfirmPassword ? "text" : "password"}
+                  {...form.register("confirmPassword")}
+                  autoComplete="new-password"
+                  placeholder="••••••••"
+                  className="h-11 border-white/10 bg-black/25 text-white placeholder:text-white/35 focus-visible:ring-[#ff7558]/40 pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/50 hover:text-white/80 transition-colors cursor-pointer"
+                >
+                  {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
               {form.formState.errors.confirmPassword && (
                 <p className="text-xs text-red-300">
                   {form.formState.errors.confirmPassword.message}

@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { toast } from "sonner";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
 
 import { useAuth } from "@/hooks/AuthProvider";
 import { api, normalizeAuthUser, saveAuthSession } from "@/lib/api";
@@ -25,6 +25,7 @@ type FormValues = z.infer<typeof schema>;
 export default function Login() {
   const { user, loading, setUser } = useAuth();
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -129,14 +130,23 @@ export default function Login() {
 
             <div className="space-y-2">
               <Label htmlFor="password" className="text-white/75">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                {...form.register("password")}
-                autoComplete="current-password"
-                placeholder="••••••••"
-                className="h-11 border-white/10 bg-black/25 text-white placeholder:text-white/35 focus-visible:ring-[#ff7558]/40"
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  {...form.register("password")}
+                  autoComplete="current-password"
+                  placeholder="••••••••"
+                  className="h-11 border-white/10 bg-black/25 text-white placeholder:text-white/35 focus-visible:ring-[#ff7558]/40 pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/50 hover:text-white/80 transition-colors cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
               {form.formState.errors.password && (
                 <p className="text-xs text-red-300">
                   {form.formState.errors.password.message}
