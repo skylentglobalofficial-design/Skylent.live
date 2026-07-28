@@ -10,7 +10,8 @@ export default function DynamicLogo({ dark = false }: DynamicLogoProps) {
           dark ? "text-slate-900" : "text-white"
         }`}
       >
-        Skylent Education
+        <span className="text-[#ff7558]">Skylent</span>
+        <span className={dark ? "text-slate-600" : "text-white/70"}> Education</span>
       </span>
     </div>
   );
