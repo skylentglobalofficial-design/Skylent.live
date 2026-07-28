@@ -94,7 +94,7 @@ export default function WebinarRegistrationModal({
   onOpenChange,
   webinarSlug = "ai-cloud-architecture-masterclass-2026",
   webinarTitle = "AI & Next-Gen Cloud Architecture Masterclass 2026",
-  webinarDate = "Saturday, August 15, 2026 • 6:00 PM IST",
+  webinarDate = "Sunday, August 16, 2026 • 6:00 PM IST",
   priceInr = 99,
 }: Props) {
   const { setUser } = useAuth();

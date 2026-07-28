@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 
 const WEBINAR_TITLE = "AI Marketing Launchpad";
-const WEBINAR_DATE = "Sunday, August 2, 2026 • Live Session";
+const WEBINAR_DATE = "Sunday, August 16, 2026 • 6:00 PM IST";
 
 export default function Webinar() {
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
@@ -96,7 +96,7 @@ export default function Webinar() {
                 className="flex flex-wrap items-center gap-3 pt-2 text-sm font-medium"
               >
                 {[
-                  { icon: Calendar, text: "2 August 2026" },
+                  { icon: Calendar, text: "16 August 2026" },
                   { icon: Clock, text: "90 Minutes Live" },
                   { icon: Award, text: "Certificate Included" },
                   { icon: Wallet, text: "₹99 Fully Redeemable" },

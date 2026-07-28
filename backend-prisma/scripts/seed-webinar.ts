@@ -8,6 +8,7 @@ async function main() {
     where: { slug: "ai-cloud-architecture-masterclass-2026" },
     update: {
       status: WebinarStatus.PUBLISHED,
+      startsAt: new Date("2026-08-16T12:30:00.000Z"), // Sunday 16 Aug 2026, 6:00 PM IST
       zoomJoinUrl: "https://zoom.us/j/00000000000",
       zoomMeetingId: "00000000000",
       priceInr: 99,
@@ -17,7 +18,7 @@ async function main() {
       title: "AI & Next-Gen Cloud Architecture Masterclass 2026",
       subtitle: "Live Tech Masterclass",
       description: "Learn cloud + AI systems.",
-      startsAt: new Date("2026-08-15T12:30:00.000Z"),
+      startsAt: new Date("2026-08-16T12:30:00.000Z"),
       durationMinutes: 90,
       priceInr: 99,
       status: WebinarStatus.PUBLISHED,
