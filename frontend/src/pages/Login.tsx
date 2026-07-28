@@ -166,6 +166,17 @@ export default function Login() {
               Open learner signup
             </Link>
           </p>
+          <p className="mt-2 text-[11px] leading-relaxed text-white/35">
+            By signing in you agree to our{" "}
+            <Link to="/terms" className="text-white/55 hover:text-[#ff8068]">
+              Terms
+            </Link>{" "}
+            and{" "}
+            <Link to="/privacy" className="text-white/55 hover:text-[#ff8068]">
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </div>
       </div>
     </main>
