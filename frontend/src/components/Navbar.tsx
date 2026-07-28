@@ -30,14 +30,17 @@ const Navbar = () => {
 
   const roleLinks = publicLinks;
   const portalRoute = getHomeRouteForRole(role);
+  const roleKey = String(role || "").toLowerCase();
   const portalLabel =
-    role === "admin" || role === "super_admin"
+    roleKey === "admin" || roleKey === "super_admin" || roleKey === "org_admin"
       ? "Admin"
-      : role === "teacher"
+      : roleKey === "teacher" || roleKey === "faculty"
         ? "Teacher"
-        : role === "organization"
+        : roleKey === "organization"
           ? "Organization"
-          : "Learning portal";
+          : roleKey === "open_student"
+            ? "My learning"
+            : "Learning portal";
 
   const handleLogout = () => {
     clearAuthSession();
