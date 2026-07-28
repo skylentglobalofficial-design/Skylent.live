@@ -35,6 +35,8 @@ import {
   ShieldCheck,
   Loader2,
   Wallet,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { api, getAuthToken, normalizeAuthUser, saveAuthSession } from "@/lib/api";
 import { useAuth } from "@/hooks/AuthProvider";
@@ -106,6 +108,8 @@ export default function WebinarRegistrationModal({
   const [registrationId, setRegistrationId] = useState<string | null>(null);
   /** Signed in via Google — password not required; email locked */
   const [viaGoogle, setViaGoogle] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [ticketData, setTicketData] = useState<{
     fullName: string;
     email: string;
@@ -601,14 +605,24 @@ export default function WebinarRegistrationModal({
                   <Label htmlFor="password" className="text-xs font-medium text-white/80">
                     Password *
                   </Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder="Min 8 characters"
-                    {...form.register("password")}
-                    className="h-11 bg-black/40 border-white/10 text-white placeholder:text-white/30 focus-visible:ring-[#ff6545]/50 rounded-xl"
-                  />
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      placeholder="Min 8 characters"
+                      {...form.register("password")}
+                      className="h-11 bg-black/40 border-white/10 text-white placeholder:text-white/30 focus-visible:ring-[#ff6545]/50 rounded-xl pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/80 transition-colors"
+                      tabIndex={-1}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                   {form.formState.errors.password && (
                     <p className="text-xs text-red-400">{form.formState.errors.password.message}</p>
                   )}
@@ -617,14 +631,24 @@ export default function WebinarRegistrationModal({
                   <Label htmlFor="confirmPassword" className="text-xs font-medium text-white/80">
                     Confirm password *
                   </Label>
-                  <Input
-                    id="confirmPassword"
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder="Re-enter password"
-                    {...form.register("confirmPassword")}
-                    className="h-11 bg-black/40 border-white/10 text-white placeholder:text-white/30 focus-visible:ring-[#ff6545]/50 rounded-xl"
-                  />
+                  <div className="relative">
+                    <Input
+                      id="confirmPassword"
+                      type={showConfirmPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      placeholder="Re-enter password"
+                      {...form.register("confirmPassword")}
+                      className="h-11 bg-black/40 border-white/10 text-white placeholder:text-white/30 focus-visible:ring-[#ff6545]/50 rounded-xl pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/80 transition-colors"
+                      tabIndex={-1}
+                    >
+                      {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                   {form.formState.errors.confirmPassword && (
                     <p className="text-xs text-red-400">
                       {form.formState.errors.confirmPassword.message}

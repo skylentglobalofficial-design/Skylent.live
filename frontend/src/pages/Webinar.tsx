@@ -34,6 +34,29 @@ const WEBINAR_DATE = "Sunday, August 16, 2026 • 6:00 PM IST";
 
 export default function Webinar() {
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const [isHovered, setIsHovered] = useState(false);
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setMousePos({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    });
+    if (!isHovered) setIsHovered(true);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length > 0) {
+      const touch = e.touches[0];
+      const rect = e.currentTarget.getBoundingClientRect();
+      setMousePos({
+        x: touch.clientX - rect.left,
+        y: touch.clientY - rect.top,
+      });
+      if (!isHovered) setIsHovered(true);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#050609] text-white selection:bg-[#ff6545]/30">
@@ -46,8 +69,28 @@ export default function Webinar() {
         </div>
 
         {/* 1. HERO SECTION */}
-        <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-10 pb-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center">
+        <section 
+          onMouseMove={handleMouseMove}
+          onTouchStart={handleTouchMove}
+          onTouchMove={handleTouchMove}
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
+          className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-10 pb-20 rounded-3xl transition-all duration-300"
+        >
+          {/* Spotlight background blur effect following cursor / touch */}
+          <div
+            className="pointer-events-none absolute inset-0 rounded-3xl transition-opacity duration-500 blur-2xl"
+            style={{
+              background: isHovered
+                ? `radial-gradient(600px circle at ${mousePos.x}px ${mousePos.y}px, rgba(255, 101, 69, 0.18), transparent 70%)`
+                : `radial-gradient(600px circle at 50% 30%, rgba(255, 101, 69, 0.12), transparent 70%)`,
+            }}
+          />
+
+          {/* Mobile Ambient Glow */}
+          <div className="pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 w-full max-w-4xl h-72 bg-[#ff6545]/15 rounded-full blur-[100px] animate-pulse sm:hidden" />
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center relative z-10">
             <div className="lg:col-span-7 space-y-8">
               {/* Badge */}
               <motion.div 
@@ -56,7 +99,7 @@ export default function Webinar() {
                 className="inline-flex items-center gap-2 rounded-full border border-[#ff6545]/40 bg-[#ff6545]/10 px-4 py-1.5 text-xs font-semibold text-[#ff8068] shadow-[0_0_25px_rgba(255,101,69,0.25)]"
               >
                 <Sparkles className="h-4 w-4" />
-                <span>✨ Founding Webinar</span>
+                <span>Founding Webinar</span>
               </motion.div>
 
               {/* Title */}
