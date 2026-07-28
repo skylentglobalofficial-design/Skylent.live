@@ -34,20 +34,63 @@ const WEBINAR_DATE = "Sunday, August 16, 2026 • 6:00 PM IST";
 
 export default function Webinar() {
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const [isHovered, setIsHovered] = useState(false);
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setMousePos({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    });
+    if (!isHovered) setIsHovered(true);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length > 0) {
+      const touch = e.touches[0];
+      const rect = e.currentTarget.getBoundingClientRect();
+      setMousePos({
+        x: touch.clientX - rect.left,
+        y: touch.clientY - rect.top,
+      });
+      if (!isHovered) setIsHovered(true);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#050609] text-white selection:bg-[#ff6545]/30">
       <Navbar />
 
-      <main className="relative pt-24 pb-10 overflow-hidden">
-        {/* Ambient Glow */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[600px] opacity-20 pointer-events-none blur-[120px]">
-          <div className="absolute inset-0 bg-gradient-to-r from-[#ff6545] via-[#ff7558] to-purple-600 rounded-full scale-[2] origin-top" />
+      <main className="relative pt-24 pb-10 overflow-hidden bg-[#050609]">
+        {/* Dark Grid Background Pattern */}
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none" />
+
+        {/* Top Soft Ambient Glow - subtle highlight, no heavy orange wash */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[400px] opacity-10 pointer-events-none blur-[150px]">
+          <div className="absolute inset-0 bg-gradient-to-b from-[#ff6545] via-purple-900 to-transparent rounded-full origin-top" />
         </div>
 
         {/* 1. HERO SECTION */}
-        <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-10 pb-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center">
+        <section 
+          onMouseMove={handleMouseMove}
+          onTouchStart={handleTouchMove}
+          onTouchMove={handleTouchMove}
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
+          className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-10 pb-20 rounded-3xl transition-all duration-300"
+        >
+          {/* Spotlight background blur effect following cursor / touch */}
+          <div
+            className="pointer-events-none absolute inset-0 rounded-3xl transition-opacity duration-500 blur-2xl"
+            style={{
+              background: isHovered
+                ? `radial-gradient(500px circle at ${mousePos.x}px ${mousePos.y}px, rgba(255, 101, 69, 0.15), transparent 80%)`
+                : "transparent",
+            }}
+          />
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center relative z-10">
             <div className="lg:col-span-7 space-y-8">
               {/* Badge */}
               <motion.div 
@@ -56,7 +99,7 @@ export default function Webinar() {
                 className="inline-flex items-center gap-2 rounded-full border border-[#ff6545]/40 bg-[#ff6545]/10 px-4 py-1.5 text-xs font-semibold text-[#ff8068] shadow-[0_0_25px_rgba(255,101,69,0.25)]"
               >
                 <Sparkles className="h-4 w-4" />
-                <span>✨ Founding Webinar</span>
+                <span>Founding Webinar</span>
               </motion.div>
 
               {/* Title */}
@@ -200,26 +243,29 @@ export default function Webinar() {
         </section>
 
         {/* 3. BENEFITS SECTION */}
-        <section className="relative z-10 bg-[#0a0c10] py-24 border-y border-white/5">
+        <section className="relative z-10 bg-[#050609] py-24 border-y border-white/5 overflow-hidden">
+          {/* Section Blur Glow */}
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-7xl h-96 bg-[#ff6545]/10 rounded-full blur-[140px] pointer-events-none -z-10" />
+          
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               {/* Card 1 */}
-              <div className="rounded-3xl border border-white/10 bg-black p-8 shadow-xl relative overflow-hidden group hover:border-white/20 transition-all">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-2xl -mr-10 -mt-10"></div>
+              <div className="rounded-3xl border border-white/10 bg-white/[0.02] backdrop-blur-xl p-8 shadow-2xl relative overflow-hidden group hover:border-white/20 hover:bg-white/[0.04] transition-all">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-3xl -mr-10 -mt-10 group-hover:scale-150 transition-transform"></div>
                 <Hammer className="h-10 w-10 text-purple-400 mb-6" />
                 <h3 className="text-2xl font-bold text-white mb-3">Learn by Building</h3>
                 <p className="text-white/60 text-sm leading-relaxed">Not by watching slides. Experience hands-on learning that translates directly to real-world marketing skills.</p>
               </div>
 
               {/* Card 2 */}
-              <div className="rounded-3xl border border-[#ff6545]/30 bg-gradient-to-b from-[#1a110e] to-black p-8 shadow-[0_10px_40px_rgba(255,101,69,0.15)] relative overflow-hidden group lg:-translate-y-4">
-                <div className="absolute top-0 right-0 p-4 opacity-5 text-[#ff6545]">
+              <div className="rounded-3xl border border-[#ff6545]/30 bg-gradient-to-b from-[#1a110e]/80 to-[#050609]/90 backdrop-blur-xl p-8 shadow-[0_10px_40px_rgba(255,101,69,0.2)] relative overflow-hidden group lg:-translate-y-4 hover:border-[#ff6545]/50 transition-all">
+                <div className="absolute top-0 right-0 p-4 opacity-10 text-[#ff6545] transition-transform duration-700 group-hover:scale-125">
                   <Sparkles className="h-32 w-32" />
                 </div>
                 <h3 className="text-2xl font-bold text-white mb-6">AI Tools Used by Modern Teams</h3>
                 <div className="flex flex-wrap gap-2">
                   {["ChatGPT", "Claude", "Canva AI", "Meta AI", "Gemini", "etc."].map((tool, idx) => (
-                    <span key={idx} className="px-3 py-1.5 rounded-xl bg-[#ff6545]/10 border border-[#ff6545]/20 text-sm font-semibold text-[#ff8068]">
+                    <span key={idx} className="px-3 py-1.5 rounded-xl bg-[#ff6545]/10 border border-[#ff6545]/25 text-sm font-semibold text-[#ff8068] backdrop-blur-md">
                       {tool}
                     </span>
                   ))}
@@ -227,8 +273,8 @@ export default function Webinar() {
               </div>
 
               {/* Card 3 */}
-              <div className="rounded-3xl border border-white/10 bg-black p-8 shadow-xl relative overflow-hidden group hover:border-white/20 transition-all">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl -mr-10 -mt-10"></div>
+              <div className="rounded-3xl border border-white/10 bg-white/[0.02] backdrop-blur-xl p-8 shadow-2xl relative overflow-hidden group hover:border-white/20 hover:bg-white/[0.04] transition-all">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl -mr-10 -mt-10 group-hover:scale-150 transition-transform"></div>
                 <Wallet className="h-10 w-10 text-emerald-400 mb-6" />
                 <h3 className="text-2xl font-bold text-white mb-3">Career Rewards</h3>
                 <p className="text-white/60 text-sm leading-relaxed">Redeem your ₹99 immediately after attending. That's unique value designed to push you further.</p>
