@@ -66,9 +66,9 @@ export default function Webinar() {
         {/* Dark Grid Background Pattern */}
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none" />
 
-        {/* Top Ambient Glow */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[600px] opacity-25 pointer-events-none blur-[140px]">
-          <div className="absolute inset-0 bg-gradient-to-r from-[#ff6545] via-[#ff7558] to-purple-600 rounded-full scale-[2] origin-top" />
+        {/* Top Soft Ambient Glow - subtle highlight, no heavy orange wash */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[400px] opacity-10 pointer-events-none blur-[150px]">
+          <div className="absolute inset-0 bg-gradient-to-b from-[#ff6545] via-purple-900 to-transparent rounded-full origin-top" />
         </div>
 
         {/* 1. HERO SECTION */}
@@ -85,13 +85,10 @@ export default function Webinar() {
             className="pointer-events-none absolute inset-0 rounded-3xl transition-opacity duration-500 blur-2xl"
             style={{
               background: isHovered
-                ? `radial-gradient(600px circle at ${mousePos.x}px ${mousePos.y}px, rgba(255, 101, 69, 0.18), transparent 70%)`
-                : `radial-gradient(600px circle at 50% 30%, rgba(255, 101, 69, 0.12), transparent 70%)`,
+                ? `radial-gradient(500px circle at ${mousePos.x}px ${mousePos.y}px, rgba(255, 101, 69, 0.15), transparent 80%)`
+                : "transparent",
             }}
           />
-
-          {/* Mobile Ambient Glow */}
-          <div className="pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 w-full max-w-4xl h-72 bg-[#ff6545]/15 rounded-full blur-[100px] animate-pulse sm:hidden" />
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center relative z-10">
             <div className="lg:col-span-7 space-y-8">
