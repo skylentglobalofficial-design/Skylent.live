@@ -157,25 +157,28 @@ export default function HomeHero() {
 
       <div className="relative z-10 mx-auto grid min-h-[660px] max-w-[1180px] items-center gap-10 px-5 pb-28 pt-16 sm:px-8 sm:pt-20 lg:grid-cols-[1.02fr_0.98fr] lg:pb-32 lg:pt-22">
         <div className="text-center lg:text-left">
-          <p className="sk-kicker justify-center lg:justify-start">Skylent Education</p>
+          <p className="sk-kicker justify-center lg:justify-start">Skylent · Skylent Education</p>
           <h1 className="mt-5 max-w-[680px] text-[44px] font-semibold leading-[0.98] tracking-[-0.055em] text-white sm:text-[56px] lg:text-[64px]">
-            Learn the fundamentals. Build real work.{" "}
-            <span className="text-[#ff7558]">Become job-ready.</span>
+            <span className="text-[#ff7558]">Skylent Education</span>
+            {" — "}
+            learn the fundamentals. Build real work. Become job-ready.
           </h1>
           <p className="mx-auto mt-5 max-w-[620px] text-base leading-7 text-white/60 sm:text-lg sm:leading-8 lg:mx-0">
-            Skylent Education is an online learning platform for professional courses, webinars,
-            certificate programs, and institutional LMS access. Move from guided lessons to
-            practical work, assessment and verified completion.
+            <strong className="font-semibold text-white">Skylent</strong> (also known as{" "}
+            <strong className="font-semibold text-white">Skylent Education</strong>) is an online
+            learning application and platform for professional courses, live webinars, certificate
+            programs, and institutional LMS access. Move from guided lessons to practical work,
+            assessment and verified completion.
           </p>
           <p className="mx-auto mt-3 max-w-[620px] text-sm leading-6 text-white/45 sm:text-[15px] lg:mx-0">
-            Sign in with Google or email to open your dashboard, register for webinars, and manage
-            courses.{" "}
+            Use the Skylent app to sign in with Google or email, open your learning dashboard,
+            register for webinars, and manage courses.{" "}
             <Link to="/privacy" className="text-[#ff8068] hover:text-white">
-              Privacy
+              Privacy Policy
             </Link>
             {" · "}
             <Link to="/terms" className="text-[#ff8068] hover:text-white">
-              Terms
+              Terms of Service
             </Link>
           </p>
           <div className="mt-7 flex flex-wrap justify-center gap-3 lg:justify-start">

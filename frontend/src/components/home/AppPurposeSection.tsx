@@ -15,34 +15,35 @@ export default function AppPurposeSection() {
     >
       <div className="container mx-auto max-w-5xl px-6">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#ff8068]">
-          About Skylent Education
+          About the Skylent app
         </p>
         <h2
           id="app-purpose-heading"
           className="mt-3 text-2xl font-semibold tracking-[-0.03em] text-white md:text-3xl"
         >
-          What this platform is for
+          Purpose of Skylent (Skylent Education)
         </h2>
 
         <div className="mt-5 space-y-4 text-[15px] leading-7 text-white/70 md:text-base">
           <p>
-            <strong className="font-semibold text-white">Skylent Education</strong>{" "}
-            is an online learning platform operated by Skylent Global Pvt. Ltd. We
-            provide professional courses, live webinars, workshops, certificate
-            programs, and institutional LMS access for colleges and organisations.
+            <strong className="font-semibold text-white">Skylent</strong> — also branded as{" "}
+            <strong className="font-semibold text-white">Skylent Education</strong> — is the
+            application name for this website and learning product, operated by Skylent Global
+            Pvt. Ltd. The purpose of the Skylent app is to deliver professional courses, live
+            webinars, workshops, certificate programs, and institutional LMS access for colleges
+            and organisations.
           </p>
           <p>
-            Learners can create an account or{" "}
-            <strong className="font-semibold text-white">sign in with Google</strong>{" "}
-            to register for webinars, access their learning dashboard, manage
-            certificate courses, and use role-based tools for students, instructors,
-            and admins.
+            With the Skylent app, learners can create an account or{" "}
+            <strong className="font-semibold text-white">sign in with Google</strong> to register
+            for webinars, open their learning dashboard, manage certificate courses, track
+            progress, and use role-based tools for students, instructors, and admins.
           </p>
           <p>
-            When you choose Google Sign-In, we use Google only to authenticate your
-            identity and obtain your name, email address, and profile photo so we can
-            create or open your Skylent account. We do not use Google data for
-            advertising. See our{" "}
+            When you choose Google Sign-In on Skylent, we use Google only to authenticate your
+            identity and obtain your name, email address, and profile photo so we can create or
+            open your Skylent account. We do not use Google user data for advertising or sell it.
+            See our{" "}
             <Link to="/privacy" className="font-medium text-[#ff8068] hover:text-white">
               Privacy Policy
             </Link>{" "}
