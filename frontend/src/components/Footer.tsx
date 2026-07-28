@@ -13,8 +13,8 @@ const contact = {
 const Footer = () => (
   <footer className="bg-[#050609] border-t border-white/10 py-14">
     <div className="container mx-auto px-6 max-w-7xl">
-      <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-10">
-        <div className="lg:col-span-1 sm:col-span-2">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-10">
+        <div>
           <Link to="/" className="inline-block mb-4">
             <DynamicLogo />
           </Link>
@@ -91,17 +91,6 @@ const Footer = () => (
               Refund Policy
             </Link>
           </div>
-        </div>
-
-        <div>
-          <h4 className="text-sm font-semibold text-white mb-4">Google Sign-In</h4>
-          <p className="text-sm text-white/55 leading-relaxed">
-            We use Google only to sign you in. See how we handle Google account data in our{" "}
-            <Link to="/privacy" className="text-[#ff8068] hover:text-white">
-              Privacy Policy
-            </Link>
-            .
-          </p>
         </div>
       </div>
 

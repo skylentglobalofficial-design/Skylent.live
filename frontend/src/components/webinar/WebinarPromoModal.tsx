@@ -94,7 +94,7 @@ export default function WebinarPromoModal() {
             <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 space-y-2.5 text-xs text-white/80">
               <div className="flex items-center gap-2.5">
                 <Calendar className="h-4 w-4 text-[#ff6545] shrink-0" />
-                <span className="font-medium">Saturday, August 15, 2026</span>
+                <span className="font-medium">Sunday, August 16, 2026</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Clock className="h-4 w-4 text-[#ff6545] shrink-0" />

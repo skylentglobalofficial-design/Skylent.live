@@ -818,7 +818,7 @@ async function main() {
       subtitle: "Live Tech Masterclass",
       description:
         "Learn how top engineering teams build resilient cloud systems, serverless backends, and enterprise Generative AI integrations.",
-      startsAt: new Date("2026-08-15T12:30:00.000Z"), // 6:00 PM IST
+      startsAt: new Date("2026-08-16T12:30:00.000Z"), // 6:00 PM IST
       durationMinutes: 90,
       priceInr: 99,
       status: WebinarStatus.PUBLISHED,
@@ -846,7 +846,7 @@ async function main() {
       subtitle: "Live Tech Masterclass",
       description:
         "Learn how top engineering teams build resilient cloud systems, serverless backends, and enterprise Generative AI integrations.",
-      startsAt: new Date("2026-08-15T12:30:00.000Z"),
+      startsAt: new Date("2026-08-16T12:30:00.000Z"),
       durationMinutes: 90,
       priceInr: 99,
       status: WebinarStatus.PUBLISHED,

@@ -1,6 +1,5 @@
 import Layout from "@/components/Layout";
 import HomeHero from "@/components/home/HomeHero";
-import AppPurposeSection from "@/components/home/AppPurposeSection";
 import FeaturedPrograms from "@/components/home/FeaturedPrograms";
 import LearningProcess from "@/components/home/LearningProcess";
 import PracticeSection from "@/components/home/PracticeSection";
@@ -16,8 +15,8 @@ const Index = () => {
   return (
     <Layout>
       <SEO
-        title="Skylent Education — Learning Platform, Webinars & Google Sign-In"
-        description="Skylent Education is an online learning platform for professional courses, webinars, and institutional LMS access. Sign in with Google or email to access your dashboard, register for webinars, and manage certificate courses."
+        title="Skylent Education — Programs, Workshops & Career Preparation"
+        description="Structured professional courses in technology, business and digital practice. Learn through lessons, assignments, projects and instructor feedback."
         path="/"
         jsonLd={[
           {
@@ -26,8 +25,6 @@ const Index = () => {
             name: "Skylent Education",
             url: siteUrl,
             logo: `${siteUrl}/favicon.ico`,
-            description:
-              "Online learning platform for professional courses, webinars, certificate programs, and institutional LMS. Supports Google Sign-In for account authentication.",
           },
           {
             "@context": "https://schema.org",
@@ -43,7 +40,6 @@ const Index = () => {
         ]}
       />
       <HomeHero />
-      <AppPurposeSection />
       <FeaturedPrograms />
       <LearningProcess />
       <PracticeSection />
