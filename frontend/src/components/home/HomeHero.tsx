@@ -163,8 +163,20 @@ export default function HomeHero() {
             <span className="text-[#ff7558]">Become job-ready.</span>
           </h1>
           <p className="mx-auto mt-5 max-w-[620px] text-base leading-7 text-white/60 sm:text-lg sm:leading-8 lg:mx-0">
-            Move from guided lessons to practical work, assessment and verified completion.
-            Your learning record stays together in Skylent OS.
+            Skylent Education is an online learning platform for professional courses, webinars,
+            certificate programs, and institutional LMS access. Move from guided lessons to
+            practical work, assessment and verified completion.
+          </p>
+          <p className="mx-auto mt-3 max-w-[620px] text-sm leading-6 text-white/45 sm:text-[15px] lg:mx-0">
+            Sign in with Google or email to open your dashboard, register for webinars, and manage
+            courses.{" "}
+            <Link to="/privacy" className="text-[#ff8068] hover:text-white">
+              Privacy
+            </Link>
+            {" · "}
+            <Link to="/terms" className="text-[#ff8068] hover:text-white">
+              Terms
+            </Link>
           </p>
           <div className="mt-7 flex flex-wrap justify-center gap-3 lg:justify-start">
             <Button
@@ -176,6 +188,14 @@ export default function HomeHero() {
                 <span>Browse programs</span>
                 <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
               </Link>
+            </Button>
+            <Button
+              asChild
+              size="lg"
+              variant="outline"
+              className="h-12 rounded-xl border-white/15 bg-white/5 px-6 text-sm font-semibold text-white hover:bg-white/10"
+            >
+              <Link to="/login">Sign in with Google</Link>
             </Button>
             <Button
               asChild
