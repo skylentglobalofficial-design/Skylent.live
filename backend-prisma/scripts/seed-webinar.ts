@@ -5,7 +5,7 @@ const prisma = new PrismaClient();
 async function main() {
   const admin = await prisma.user.findFirst({ where: { role: "SUPER_ADMIN" } });
   const w = await prisma.webinar.upsert({
-    where: { slug: "ai-cloud-architecture-masterclass-2026" },
+    where: { slug: "ai-marketing-launchpad-2026" },
     update: {
       status: WebinarStatus.PUBLISHED,
       startsAt: new Date("2026-08-16T12:30:00.000Z"), // Sunday 16 Aug 2026, 6:00 PM IST
@@ -14,10 +14,10 @@ async function main() {
       priceInr: 99,
     },
     create: {
-      slug: "ai-cloud-architecture-masterclass-2026",
-      title: "AI & Next-Gen Cloud Architecture Masterclass 2026",
-      subtitle: "Live Tech Masterclass",
-      description: "Learn cloud + AI systems.",
+      slug: "ai-marketing-launchpad-2026",
+      title: "AI Marketing Launchpad Masterclass 2026",
+      subtitle: "Live Marketing & AI Masterclass",
+      description: "Automate marketing funnels and ad campaigns with GenAI.",
       startsAt: new Date("2026-08-16T12:30:00.000Z"),
       durationMinutes: 90,
       priceInr: 99,

@@ -135,7 +135,7 @@ export default function AcademicSetup() {
         </p>
       </div>
 
-      <div className="grid gap-3 rounded-xl border border-blue-100 bg-blue-50/50 p-4 text-sm text-slate-700 dark:text-slate-200 dark:bg-blue-950/30 dark:border-blue-900 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3 rounded-xl border border-[#ff6545]/20 bg-[#ff6545]/5 p-4 text-sm text-slate-700 dark:text-slate-200 dark:bg-[#ff6545]/10 dark:border-[#ff6545]/25 md:grid-cols-2 xl:grid-cols-3">
         <div>
           <p className="font-semibold text-slate-900 dark:text-white">1. Academic Year</p>
           <p className="text-muted-foreground">Settings → Academic Years</p>

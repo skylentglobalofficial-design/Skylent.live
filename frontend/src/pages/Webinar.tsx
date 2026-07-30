@@ -2,7 +2,9 @@ import { useState } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import WebinarRegistrationModal from "@/components/webinar/WebinarRegistrationModal";
+import WebinarPromoModal from "@/components/webinar/WebinarPromoModal";
 import { Button } from "@/components/ui/button";
+import { usePublicWebinars, type DBWebinar } from "@/hooks/useWebinars";
 import {
   Accordion,
   AccordionContent,
@@ -24,18 +26,36 @@ import {
   TrendingUp,
   Target,
   Hammer,
-  PenTool,
   MessageSquare,
-  FileText
+  Video,
+  User
 } from "lucide-react";
 
-const WEBINAR_TITLE = "AI Marketing Launchpad";
+const WEBINAR_TITLE = "Skylent Live Masterclass";
 const WEBINAR_DATE = "Sunday, August 16, 2026 • 6:00 PM IST";
 
 export default function Webinar() {
+  const { data: webinars = [], isLoading } = usePublicWebinars();
+  const [selectedWebinar, setSelectedWebinar] = useState<DBWebinar | null>(null);
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [isHovered, setIsHovered] = useState(false);
+
+  const activeWebinar = selectedWebinar || webinars[0];
+  const featuredTitle = activeWebinar?.title || WEBINAR_TITLE;
+  const featuredDate = activeWebinar?.startsAt
+    ? `${new Date(activeWebinar.startsAt).toLocaleDateString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      })} • ${new Date(activeWebinar.startsAt).toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+      })} IST`
+    : WEBINAR_DATE;
+  const featuredPrice = activeWebinar?.priceInr ?? 99;
+  const featuredSlug = activeWebinar?.slug ?? "ai-marketing-launchpad-2026";
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -62,7 +82,7 @@ export default function Webinar() {
     <div className="min-h-screen bg-[#050609] text-white selection:bg-[#ff6545]/30">
       <Navbar />
 
-      <main className="relative pt-24 pb-10 overflow-hidden bg-[#050609]">
+      <main className="relative pt-16 pb-10 overflow-hidden bg-[#050609]">
         {/* Dark Grid Background Pattern */}
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none" />
 
@@ -78,7 +98,7 @@ export default function Webinar() {
           onTouchMove={handleTouchMove}
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
-          className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-10 pb-20 rounded-3xl transition-all duration-300"
+          className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-6 pb-16 rounded-3xl transition-all duration-300"
         >
           {/* Spotlight background blur effect following cursor / touch */}
           <div
@@ -91,34 +111,32 @@ export default function Webinar() {
           />
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center relative z-10">
-            <div className="lg:col-span-7 space-y-8">
-              {/* Badge */}
-              <motion.div 
+            <div className="lg:col-span-7 space-y-8 lg:mt-4">
+              {/* Badge spacer keeps hero layout stable after hiding the label. */}
+              <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="inline-flex items-center gap-2 rounded-full border border-[#ff6545]/40 bg-[#ff6545]/10 px-4 py-1.5 text-xs font-semibold text-[#ff8068] shadow-[0_0_25px_rgba(255,101,69,0.25)]"
-              >
-                <Sparkles className="h-4 w-4" />
-                <span>Founding Webinar</span>
-              </motion.div>
+                className="h-8"
+                aria-hidden="true"
+              />
 
               {/* Title */}
               <motion.h1 
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 }}
-                className="text-4xl sm:text-5xl lg:text-7xl font-extrabold tracking-tight text-white leading-[1.05]"
+                className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight"
               >
-                Launch Your <span className="bg-gradient-to-r from-[#ff6545] via-[#ff8068] to-[#ffb199] bg-clip-text text-transparent">AI Marketing</span> Career in 90 Minutes
+                Join a <span className="bg-gradient-to-r from-[#ff6545] via-[#ff8068] to-[#ffb199] bg-clip-text text-transparent">Practical Live</span> Masterclass
               </motion.h1>
 
               <motion.p 
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.2 }}
-                className="text-lg sm:text-2xl font-bold text-white/90 border-l-4 border-[#ff6545] pl-4"
+                className="text-lg sm:text-xl font-semibold text-white/90 border-l-4 border-[#ff6545] pl-4"
               >
-                Build Marketing Skills That Companies Actually Hire For
+                Learn the concept, practise the workflow, and leave with a clear next step.
               </motion.p>
 
               {/* Subtitle */}
@@ -128,7 +146,7 @@ export default function Webinar() {
                 transition={{ delay: 0.3 }}
                 className="text-base sm:text-lg text-white/70 max-w-2xl leading-relaxed"
               >
-                Discover how AI is transforming Digital Marketing, learn to create campaigns using modern AI tools, complete a practical capstone challenge, and unlock exclusive Skylent career rewards all in one live session.
+                Skylent webinars are short, focused sessions for students and professionals who want useful skills without sitting through generic lectures. Pick a live session, join the walkthrough, complete the activity, and keep the replay for revision.
               </motion.p>
 
               {/* Meta Chips */}
@@ -158,26 +176,26 @@ export default function Webinar() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.3 }}
-              className="lg:col-span-5 space-y-6"
+              className="lg:col-span-5 space-y-4 lg:max-w-[500px] lg:ml-auto"
             >
               {/* Agenda Card */}
-              <div className="rounded-3xl border border-white/15 bg-white/[0.02] p-8 backdrop-blur-xl shadow-2xl relative overflow-hidden group hover:border-white/25 transition-all">
+              <div className="rounded-3xl border border-white/15 bg-white/[0.02] p-6 backdrop-blur-xl shadow-2xl relative overflow-hidden group hover:border-white/25 transition-all">
                 <div className="absolute top-0 right-0 w-48 h-48 bg-[#ff6545]/10 rounded-full blur-3xl -mr-10 -mt-10 transition-transform duration-700 group-hover:scale-150 group-hover:bg-[#ff6545]/20"></div>
-                <h3 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
+                <h3 className="text-lg font-bold text-white mb-5 flex items-center gap-2">
                   <Target className="h-6 w-6 text-[#ff6545]" />
                   Masterclass Agenda
                 </h3>
-                <ul className="space-y-4 text-base text-white/80">
+                <ul className="space-y-3 text-sm text-white/80">
                   {[
-                    "Future of AI Marketing",
-                    "AI Content Creation Demo",
-                    "Prompt Engineering for Marketing",
-                    "Create Your First Campaign",
-                    "Live Capstone Challenge",
-                    "Career Roadmap"
+                    "Topic briefing and context",
+                    "Live expert walkthrough",
+                    "Practical framework or template",
+                    "Guided hands-on activity",
+                    "Q&A with the host",
+                    "Next-step learning roadmap"
                   ].map((item, idx) => (
                     <li key={idx} className="flex items-center gap-3">
-                      <CheckCircle2 className="h-5 w-5 text-[#ff6545] shrink-0" />
+                      <CheckCircle2 className="h-4 w-4 text-[#ff6545] shrink-0" />
                       <span className="font-medium">{item}</span>
                     </li>
                   ))}
@@ -185,15 +203,15 @@ export default function Webinar() {
               </div>
 
               {/* Bottom CTA Card */}
-              <div className="rounded-3xl border border-[#ff6545]/40 bg-gradient-to-b from-[#ff6545]/10 to-transparent p-6 backdrop-blur-xl shadow-[0_0_40px_rgba(255,101,69,0.1)] relative overflow-hidden">
-                <h3 className="text-xs uppercase tracking-widest font-extrabold text-[#ff8068] mb-4 text-center">
+              <div className="rounded-3xl border border-[#ff6545]/40 bg-gradient-to-b from-[#ff6545]/10 to-transparent p-5 backdrop-blur-xl shadow-[0_0_40px_rgba(255,101,69,0.1)] relative overflow-hidden">
+                <h3 className="text-xs uppercase tracking-widest font-extrabold text-[#ff8068] mb-3 text-center">
                   Everything You Unlock
                 </h3>
-                <div className="grid grid-cols-2 gap-3 mb-6">
+                <div className="grid grid-cols-2 gap-2.5 mb-5">
                   {[
-                    "Live Webinar", "Certificate", "30-Day Recording", "₹99 Wallet Credit", "Capstone Project", "Career Rewards"
+                    "Live Session", "Certificate", "30-Day Replay", "₹99 Wallet Credit", "Practice Task", "Learning Resources"
                   ].map((item, idx) => (
-                    <div key={idx} className="flex items-center gap-2 text-xs font-semibold text-white/90 bg-white/5 rounded-lg px-3 py-2 border border-white/5">
+                    <div key={idx} className="flex items-center gap-2 text-xs font-semibold text-white/90 bg-white/5 rounded-lg px-3 py-1.5 border border-white/5">
                       <div className="h-1.5 w-1.5 rounded-full bg-[#ff6545]" />
                       {item}
                     </div>
@@ -201,7 +219,7 @@ export default function Webinar() {
                 </div>
                 <Button
                   onClick={() => setRegisterModalOpen(true)}
-                  className="w-full h-14 rounded-2xl bg-gradient-to-r from-[#ff6545] via-[#ff7558] to-[#ed5638] text-white font-bold text-lg shadow-[0_12px_35px_rgba(255,101,69,0.4)] hover:shadow-[0_16px_45px_rgba(255,101,69,0.55)] transition-all gap-2 cursor-pointer hover:scale-[1.02]"
+                  className="w-full h-11 rounded-2xl bg-gradient-to-r from-[#ff6545] via-[#ff7558] to-[#ed5638] text-white font-bold text-base shadow-[0_12px_35px_rgba(255,101,69,0.4)] hover:shadow-[0_16px_45px_rgba(255,101,69,0.55)] transition-all gap-2 cursor-pointer hover:scale-[1.02]"
                 >
                   Reserve My Seat
                   <ArrowRight className="h-5 w-5" />
@@ -211,10 +229,123 @@ export default function Webinar() {
           </div>
         </section>
 
+        {/* DYNAMIC UPCOMING WEBINARS SECTION */}
+        <section id="upcoming-webinars" className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 border-t border-white/10">
+          <div className="text-center max-w-3xl mx-auto mb-12">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ff6545]/40 bg-[#ff6545]/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-widest text-[#ff8068]">
+              <Video className="h-3.5 w-3.5" /> Live Schedule
+            </span>
+            <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight mt-3 mb-4">
+              Upcoming Live Webinars
+            </h2>
+            <p className="text-base text-white/60">
+              Browse current Skylent sessions across career, technology, business, and practical skill tracks.
+            </p>
+          </div>
+
+          {isLoading ? (
+            <div className="flex justify-center py-12">
+              <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#ff6545] border-t-transparent" />
+            </div>
+          ) : webinars.length === 0 ? (
+            /* Fallback card when DB has no published webinars */
+            <div className="max-w-xl mx-auto rounded-3xl border border-white/10 bg-white/[0.03] p-8 text-center backdrop-blur-md">
+              <span className="inline-block rounded-full bg-[#ff6545]/15 px-3 py-1 text-xs font-bold text-[#ff8068] mb-3">
+                Featured Masterclass
+              </span>
+              <h3 className="text-xl font-bold text-white mb-2">{featuredTitle}</h3>
+              <p className="text-sm text-white/70 mb-4">{featuredDate}</p>
+              <Button
+                onClick={() => setRegisterModalOpen(true)}
+                className="w-full rounded-xl bg-gradient-to-r from-[#ff6545] to-[#ed5638] font-bold text-white shadow-lg"
+              >
+                Register Now · ₹{featuredPrice}
+              </Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {webinars.map((webinar) => {
+                const dateStr = new Date(webinar.startsAt).toLocaleDateString("en-US", {
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                });
+                const timeStr = new Date(webinar.startsAt).toLocaleTimeString("en-US", {
+                  hour: "numeric",
+                  minute: "2-digit",
+                });
+                const isSelected = activeWebinar?.id === webinar.id;
+
+                return (
+                  <motion.div
+                    key={webinar.id}
+                    whileHover={{ y: -4 }}
+                    className={`rounded-3xl border p-6 flex flex-col justify-between transition-all duration-300 backdrop-blur-xl ${
+                      isSelected
+                        ? "border-[#ff6545]/60 bg-[#ff6545]/[0.06] shadow-[0_0_30px_rgba(255,101,69,0.15)]"
+                        : "border-white/10 bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.04]"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-4">
+                        <span className="rounded-full bg-[#ff6545]/15 border border-[#ff6545]/30 px-3 py-0.5 text-xs font-semibold text-[#ff8068]">
+                          {webinar.status === "LIVE" ? "Live Now" : "Upcoming"}
+                        </span>
+                        <span className="text-xs font-bold text-white/80">
+                          {webinar.priceInr === 0 ? "Free" : `₹${webinar.priceInr}`}
+                        </span>
+                      </div>
+
+                      <h3 className="text-lg font-bold text-white mb-2 line-clamp-2">
+                        {webinar.title}
+                      </h3>
+
+                      {webinar.subtitle && (
+                        <p className="text-xs text-white/60 mb-4 line-clamp-2">
+                          {webinar.subtitle}
+                        </p>
+                      )}
+
+                      <div className="space-y-2 py-3 border-y border-white/5 text-xs text-white/70 my-4">
+                        <div className="flex items-center gap-2">
+                          <Calendar className="h-4 w-4 text-[#ff6545]" />
+                          <span>{dateStr} • {timeStr} IST</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Clock className="h-4 w-4 text-[#ff6545]" />
+                          <span>{webinar.durationMinutes} Minutes Live Session</span>
+                        </div>
+                        {webinar.speakerName && (
+                          <div className="flex items-center gap-2">
+                            <User className="h-4 w-4 text-[#ff6545]" />
+                            <span>Speaker: {webinar.speakerName}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <Button
+                      onClick={() => {
+                        setSelectedWebinar(webinar);
+                        setRegisterModalOpen(true);
+                      }}
+                      className="w-full mt-2 h-11 rounded-xl bg-gradient-to-r from-[#ff6545] via-[#ff7558] to-[#ed5638] text-white font-bold text-sm shadow-md hover:shadow-lg transition-all gap-1.5 cursor-pointer"
+                    >
+                      <span>Register for Webinar</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </motion.div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
         {/* 2. WHO SHOULD ATTEND */}
         <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <h2 className="text-3xl sm:text-5xl font-bold text-white tracking-tight mb-4">
+            <h2 className="text-2xl sm:text-4xl font-bold text-white tracking-tight mb-4">
               Who Should Attend?
             </h2>
             <div className="h-1 w-24 bg-gradient-to-r from-[#ff6545] to-transparent mx-auto rounded-full" />
@@ -222,10 +353,10 @@ export default function Webinar() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {[
-              { icon: GraduationCap, title: "College Students", desc: "Learn AI skills before graduation." },
-              { icon: Briefcase, title: "Fresh Graduates", desc: "Build practical marketing experience." },
-              { icon: TrendingUp, title: "Working Professionals", desc: "Use AI to become more productive." },
-              { icon: Target, title: "Business Owners", desc: "Grow your business using AI." },
+              { icon: GraduationCap, title: "College Students", desc: "Explore job-relevant topics beyond the syllabus." },
+              { icon: Briefcase, title: "Fresh Graduates", desc: "Build proof of learning before interviews." },
+              { icon: TrendingUp, title: "Working Professionals", desc: "Upgrade one focused skill without a long course." },
+              { icon: Target, title: "Founders & Teams", desc: "Learn practical systems you can apply immediately." },
             ].map((card, idx) => (
               <motion.div
                 key={idx}
@@ -235,7 +366,7 @@ export default function Webinar() {
                 <div className="mx-auto h-16 w-16 rounded-2xl bg-[#ff6545]/10 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:bg-[#ff6545]/20 transition-all border border-[#ff6545]/20 shadow-[0_0_20px_rgba(255,101,69,0.15)]">
                   <card.icon className="h-8 w-8 text-[#ff6545]" />
                 </div>
-                <h3 className="text-xl font-bold text-white mb-3">{card.title}</h3>
+                <h3 className="text-lg font-bold text-white mb-3">{card.title}</h3>
                 <p className="text-sm text-white/60 leading-relaxed">{card.desc}</p>
               </motion.div>
             ))}
@@ -248,23 +379,23 @@ export default function Webinar() {
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-7xl h-96 bg-[#ff6545]/10 rounded-full blur-[140px] pointer-events-none -z-10" />
           
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
               {/* Card 1 */}
-              <div className="rounded-3xl border border-white/10 bg-white/[0.02] backdrop-blur-xl p-8 shadow-2xl relative overflow-hidden group hover:border-white/20 hover:bg-white/[0.04] transition-all">
+              <div className="h-full rounded-3xl border border-white/10 bg-white/[0.02] backdrop-blur-xl p-8 shadow-2xl relative overflow-hidden group hover:border-white/20 hover:bg-white/[0.04] transition-all">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-3xl -mr-10 -mt-10 group-hover:scale-150 transition-transform"></div>
                 <Hammer className="h-10 w-10 text-purple-400 mb-6" />
-                <h3 className="text-2xl font-bold text-white mb-3">Learn by Building</h3>
-                <p className="text-white/60 text-sm leading-relaxed">Not by watching slides. Experience hands-on learning that translates directly to real-world marketing skills.</p>
+                <h3 className="text-xl font-bold text-white mb-3">Learn by Building</h3>
+                <p className="text-white/60 text-sm leading-relaxed">Each session is built around examples, guided practice, and a clear outcome instead of passive slide watching.</p>
               </div>
 
               {/* Card 2 */}
-              <div className="rounded-3xl border border-[#ff6545]/30 bg-gradient-to-b from-[#1a110e]/80 to-[#050609]/90 backdrop-blur-xl p-8 shadow-[0_10px_40px_rgba(255,101,69,0.2)] relative overflow-hidden group lg:-translate-y-4 hover:border-[#ff6545]/50 transition-all">
+              <div className="h-full rounded-3xl border border-[#ff6545]/30 bg-gradient-to-b from-[#1a110e]/80 to-[#050609]/90 backdrop-blur-xl p-8 shadow-[0_10px_40px_rgba(255,101,69,0.2)] relative overflow-hidden group hover:border-[#ff6545]/50 transition-all">
                 <div className="absolute top-0 right-0 p-4 opacity-10 text-[#ff6545] transition-transform duration-700 group-hover:scale-125">
                   <Sparkles className="h-32 w-32" />
                 </div>
-                <h3 className="text-2xl font-bold text-white mb-6">AI Tools Used by Modern Teams</h3>
+                <h3 className="text-xl font-bold text-white mb-6">Tools, Templates, and Frameworks</h3>
                 <div className="flex flex-wrap gap-2">
-                  {["ChatGPT", "Claude", "Canva AI", "Meta AI", "Gemini", "etc."].map((tool, idx) => (
+                  {["Playbooks", "Checklists", "Templates", "Live Demos", "Workflows", "Resources"].map((tool, idx) => (
                     <span key={idx} className="px-3 py-1.5 rounded-xl bg-[#ff6545]/10 border border-[#ff6545]/25 text-sm font-semibold text-[#ff8068] backdrop-blur-md">
                       {tool}
                     </span>
@@ -273,56 +404,65 @@ export default function Webinar() {
               </div>
 
               {/* Card 3 */}
-              <div className="rounded-3xl border border-white/10 bg-white/[0.02] backdrop-blur-xl p-8 shadow-2xl relative overflow-hidden group hover:border-white/20 hover:bg-white/[0.04] transition-all">
+              <div className="h-full rounded-3xl border border-white/10 bg-white/[0.02] backdrop-blur-xl p-8 shadow-2xl relative overflow-hidden group hover:border-white/20 hover:bg-white/[0.04] transition-all">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl -mr-10 -mt-10 group-hover:scale-150 transition-transform"></div>
                 <Wallet className="h-10 w-10 text-emerald-400 mb-6" />
-                <h3 className="text-2xl font-bold text-white mb-3">Career Rewards</h3>
-                <p className="text-white/60 text-sm leading-relaxed">Redeem your ₹99 immediately after attending. That's unique value designed to push you further.</p>
+                <h3 className="text-xl font-bold text-white mb-3">Career Rewards</h3>
+                <p className="text-white/60 text-sm leading-relaxed">Your registration fee comes back as Skylent credits, so the session also helps you continue learning after the live class.</p>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 4. CURRICULUM TIMELINE */}
-        <section className="relative z-10 mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-24">
+        {/* 4. CURRICULUM TIMELINE (HORIZONTAL) */}
+        <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-24">
           <div className="text-center mb-16">
-            <h2 className="text-3xl sm:text-5xl font-bold text-white mb-4">
+            <h2 className="text-2xl sm:text-4xl font-bold text-white mb-4">
               Your 90-Minute Learning Journey
             </h2>
-            <p className="text-lg text-white/60">A structured timeline designed for maximum impact.</p>
+            <p className="text-base text-white/60">A structured timeline designed for maximum impact.</p>
           </div>
 
-          <div className="space-y-8 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-white/15 before:to-transparent">
-            {[
-              { time: "00–15 mins", title: "Digital Marketing Today", desc: "Understand why AI is reshaping marketing." },
-              { time: "15–35 mins", title: "AI Content Creation", desc: "Generate posts, captions and campaigns live." },
-              { time: "35–55 mins", title: "Prompt Engineering", desc: "Write prompts that save hours of work." },
-              { time: "55–75 mins", title: "Campaign Building", desc: "Create a real content strategy." },
-              { time: "75–90 mins", title: "Capstone Challenge", desc: "Build your first AI-powered campaign." },
-            ].map((item, idx) => (
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-50px" }}
-                key={idx} 
-                className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active"
-              >
-                <div className="flex items-center justify-center w-10 h-10 rounded-full border-4 border-[#050609] bg-[#ff6545] text-white shadow-[0_0_15px_rgba(255,101,69,0.5)] shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 z-10">
-                  <div className="h-2.5 w-2.5 bg-white rounded-full"></div>
-                </div>
-                <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-6 rounded-2xl border border-white/10 bg-white/[0.02] backdrop-blur-sm group-hover:bg-white/[0.05] group-hover:border-[#ff6545]/30 transition-all shadow-lg hover:shadow-[0_0_20px_rgba(255,101,69,0.1)]">
-                  <span className="text-[#ff8068] font-bold text-sm tracking-widest uppercase mb-2 block">{item.time}</span>
-                  <h4 className="text-xl font-bold text-white mb-2">{item.title}</h4>
-                  <p className="text-white/60 text-sm">{item.desc}</p>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-          <div className="text-center mt-12">
-            <div className="inline-flex items-center justify-center px-6 py-3 rounded-full border border-purple-500/30 bg-purple-500/10 text-purple-300 font-medium text-lg italic shadow-[0_0_20px_rgba(168,85,247,0.15)]">
-              ✨ "This feels experiential."
+          {/* Horizontal timeline container */}
+          <div className="relative">
+            {/* Horizontal connecting line across desktop nodes */}
+            <div className="hidden lg:block absolute top-[22px] left-[8%] right-[8%] h-0.5 bg-gradient-to-r from-[#ff6545]/20 via-[#ff6545] to-[#ff6545]/20 z-0" />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 relative z-10">
+              {[
+                { step: "01", time: "00-15 mins", title: "Understand the Topic", desc: "Get the core idea, use case, and why it matters." },
+                { step: "02", time: "15-35 mins", title: "Watch the Workflow", desc: "See the host solve a real example step by step." },
+                { step: "03", time: "35-55 mins", title: "Use the Framework", desc: "Apply a repeatable template you can reuse later." },
+                { step: "04", time: "55-75 mins", title: "Build Along", desc: "Complete a guided task during the live session." },
+                { step: "05", time: "75-90 mins", title: "Review and Q&A", desc: "Clarify doubts and get the next learning path." },
+              ].map((item, idx) => (
+                <motion.div 
+                  key={idx}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  transition={{ delay: idx * 0.1 }}
+                  viewport={{ once: true, margin: "-50px" }}
+                  className="flex flex-col items-center text-center group"
+                >
+                  {/* Glowing Node Dot */}
+                  <div className="flex items-center justify-center w-11 h-11 rounded-full border-4 border-[#050609] bg-[#ff6545] text-white font-bold text-xs shadow-[0_0_18px_rgba(255,101,69,0.6)] group-hover:scale-110 transition-transform mb-6 z-10 shrink-0">
+                    <div className="h-3 w-3 bg-white rounded-full"></div>
+                  </div>
+
+                  {/* Step Card */}
+                  <div className="w-full flex-1 p-6 rounded-2xl border border-white/10 bg-white/[0.02] backdrop-blur-sm group-hover:bg-white/[0.05] group-hover:border-[#ff6545]/40 transition-all shadow-lg hover:shadow-[0_0_20px_rgba(255,101,69,0.15)] flex flex-col justify-between">
+                    <div>
+                      <span className="text-[#ff8068] font-bold text-xs tracking-widest uppercase mb-2 block">{item.time}</span>
+                      <h4 className="text-base font-bold text-white mb-2 leading-tight">{item.title}</h4>
+                      <p className="text-white/60 text-xs leading-relaxed">{item.desc}</p>
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
             </div>
           </div>
+
+
         </section>
 
         {/* 5. SKYLENT WALLET */}
@@ -337,19 +477,19 @@ export default function Webinar() {
                   <Wallet className="h-4 w-4" />
                   <span>Introducing Skylent Wallet</span>
                 </div>
-                <h2 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-tight">
+                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white leading-tight">
                   Your ₹99 <br/>
                   <span className="bg-gradient-to-r from-[#ff6545] to-[#ffb199] bg-clip-text text-transparent">Never Goes to Waste</span>
                 </h2>
-                <p className="text-lg text-white/70 font-medium leading-relaxed">
+                <p className="text-base text-white/70 font-medium leading-relaxed">
                   Every attendee gets ₹99 credited back to their Skylent Wallet. Redeem it for any one reward:
                 </p>
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
                   {[
                     "1:1 Career Counselling",
                     "Resume Review",
-                    "AI Prompt Toolkit",
-                    "Digital Marketing eBook",
+                    "Skill Toolkit",
+                    "Learning Guide",
                     "Future Workshops"
                   ].map((reward, idx) => (
                     <li key={idx} className="flex items-center gap-3 bg-white/5 border border-white/10 rounded-xl p-4 hover:border-[#ff6545]/30 hover:bg-white/10 transition-all">
@@ -360,12 +500,12 @@ export default function Webinar() {
                     </li>
                   ))}
                 </ul>
-                <p className="text-amber-400 font-bold italic text-lg pt-2">"This is incredibly compelling."</p>
+
               </div>
 
               {/* Workflow Flowchart */}
               <div className="bg-black/60 border border-white/10 rounded-3xl p-8 lg:p-10 backdrop-blur-xl shadow-2xl">
-                <h3 className="text-2xl font-bold text-white mb-8 text-center tracking-tight">Complete the Webinar. <span className="text-[#ff6545]">Earn More.</span></h3>
+                <h3 className="text-xl font-bold text-white mb-8 text-center tracking-tight">Complete the Webinar. <span className="text-[#ff6545]">Earn More.</span></h3>
                 <div className="space-y-3">
                   {[
                     { step: "Attendance Verified", icon: CheckCircle2 },
@@ -390,48 +530,6 @@ export default function Webinar() {
           </div>
         </section>
 
-        {/* 6. CAPSTONE PROJECT */}
-        <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-24">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
-            <div className="order-2 lg:order-1 grid grid-cols-2 gap-4">
-              {[
-                { label: "Content", icon: FileText },
-                { label: "Captions", icon: PenTool },
-                { label: "Hashtags", icon: Target },
-                { label: "Content Calendar", icon: Calendar },
-                { label: "Prompt Library", icon: Sparkles }
-              ].map((item, idx) => (
-                <div key={idx} className={`p-8 rounded-3xl bg-gradient-to-br from-white/[0.04] to-transparent border border-white/10 flex flex-col items-center justify-center text-center gap-4 hover:bg-white/[0.08] hover:border-[#ff6545]/40 transition-all shadow-lg ${idx === 4 ? 'col-span-2 bg-[#ff6545]/5 border-[#ff6545]/20' : ''}`}>
-                  <item.icon className="h-10 w-10 text-[#ff6545]" />
-                  <span className="font-bold text-white text-lg">{item.label}</span>
-                </div>
-              ))}
-            </div>
-            
-            <div className="order-1 lg:order-2 space-y-6">
-              <h2 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight">
-                Build Something <br/> Before You Leave
-              </h2>
-              <div className="p-6 rounded-2xl border-l-4 border-[#ff6545] bg-[#ff6545]/5 backdrop-blur-sm">
-                <p className="text-xl text-white/90">
-                  During the webinar you'll create <br/>
-                  <strong className="text-[#ff6545] text-2xl mt-2 block">An AI-powered Digital Marketing Campaign</strong>
-                </p>
-              </div>
-              <p className="text-lg text-white/70 leading-relaxed font-medium">
-                This becomes your first marketing portfolio project. <span className="text-white">That's way more valuable than just "learning AI."</span>
-              </p>
-              <Button
-                onClick={() => setRegisterModalOpen(true)}
-                variant="outline"
-                className="border-[#ff6545] text-[#ff8068] hover:bg-[#ff6545] hover:text-white mt-4 rounded-xl h-14 px-8 text-lg font-bold transition-all shadow-[0_0_20px_rgba(255,101,69,0.15)] cursor-pointer"
-              >
-                Join the Challenge
-              </Button>
-            </div>
-          </div>
-        </section>
-
         {/* 7. HOST SECTION */}
         <section className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
           <div className="rounded-[40px] border border-white/10 bg-gradient-to-br from-white/[0.04] to-transparent p-10 sm:p-16 flex flex-col md:flex-row items-center gap-12 shadow-2xl backdrop-blur-sm">
@@ -439,15 +537,15 @@ export default function Webinar() {
               <div className="h-48 w-48 rounded-full border-4 border-[#ff6545]/30 p-1.5 overflow-hidden bg-black shadow-[0_0_40px_rgba(255,101,69,0.2)]">
                 {/* Fallback avatar if no image */}
                 <div className="h-full w-full bg-gradient-to-br from-gray-800 to-gray-900 rounded-full flex items-center justify-center">
-                  <span className="text-5xl font-extrabold text-white/30">TPT</span>
+                  <span className="text-4xl font-extrabold text-white/30">TPT</span>
                 </div>
               </div>
             </div>
             <div className="text-center md:text-left space-y-5">
               <h2 className="text-sm uppercase font-extrabold tracking-widest text-[#ff8068]">Meet Your Host</h2>
               <div>
-                <h3 className="text-4xl font-extrabold text-white tracking-tight">Tarini Prasad Tripathy</h3>
-                <p className="text-xl text-white/60 mt-1 font-medium">Managing Director & CEO, Skylent</p>
+                <h3 className="text-3xl font-extrabold text-white tracking-tight">Tarini Prasad Tripathy</h3>
+                <p className="text-lg text-white/60 mt-1 font-medium">Managing Director & CEO, Skylent</p>
               </div>
               <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 text-base text-white/80 mt-6 font-medium">
                 <li className="flex items-center gap-3 justify-center md:justify-start">
@@ -460,11 +558,11 @@ export default function Webinar() {
                 </li>
                 <li className="flex items-center gap-3 justify-center md:justify-start">
                   <CheckCircle2 className="h-5 w-5 text-[#ff6545]" />
-                  Built AI-first learning ecosystem
+                  Built practical learning programs
                 </li>
                 <li className="flex items-center gap-3 justify-center md:justify-start">
                   <CheckCircle2 className="h-5 w-5 text-[#ff6545]" />
-                  Passionate about future-ready education
+                  Focused on job-ready education
                 </li>
               </ul>
             </div>
@@ -474,7 +572,7 @@ export default function Webinar() {
         {/* 8. FAQs */}
         <section className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-24 border-t border-white/5">
           <div className="text-center mb-12">
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">Frequently Asked Questions</h2>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Frequently Asked Questions</h2>
           </div>
 
           <Accordion type="single" collapsible className="w-full space-y-4">
@@ -493,11 +591,11 @@ export default function Webinar() {
               },
               {
                 q: "Is this beginner friendly?",
-                a: "Absolutely. No prior marketing experience needed.",
+                a: "Yes. Sessions are designed to give context first, then move into practice.",
               },
               {
                 q: "Will I build something?",
-                a: "Yes. The Capstone Challenge is included where you build a digital marketing campaign.",
+                a: "Yes. Every session includes a practical activity or guided output.",
               },
             ].map((faq, idx) => (
               <AccordionItem
@@ -505,7 +603,7 @@ export default function Webinar() {
                 value={`item-${idx}`}
                 className="rounded-3xl border border-white/10 bg-white/[0.02] px-8 py-3 data-[state=open]:bg-white/[0.05] data-[state=open]:border-[#ff6545]/30 transition-all shadow-sm hover:bg-white/[0.04]"
               >
-                <AccordionTrigger className="text-lg font-bold text-white hover:text-[#ff8068] hover:no-underline">
+                <AccordionTrigger className="text-base font-bold text-white hover:text-[#ff8068] hover:no-underline">
                   {faq.q}
                 </AccordionTrigger>
                 <AccordionContent className="text-base text-white/70 leading-relaxed pb-4 font-medium">
@@ -521,14 +619,14 @@ export default function Webinar() {
           <div className="space-y-10 relative">
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl h-[400px] bg-gradient-to-r from-[#ff6545]/20 to-purple-600/20 blur-[120px] rounded-full pointer-events-none -z-10" />
             
-            <h2 className="text-5xl sm:text-7xl font-extrabold text-white tracking-tight leading-[1.1]">
+            <h2 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight">
               Ready to Experience How <br/>
               <span className="bg-gradient-to-r from-[#ff6545] to-[#ffb199] bg-clip-text text-transparent">Learning Should Feel?</span>
             </h2>
-            <p className="text-xl sm:text-2xl text-white/70 max-w-3xl mx-auto font-medium">
-              Join the launch edition of Skylent's AI Marketing Launchpad.
+            <p className="text-base sm:text-lg text-white/70 max-w-3xl mx-auto font-medium">
+              Join a focused live session and turn one evening into usable progress.
             </p>
-            <div className="flex flex-wrap justify-center gap-4 sm:gap-8 text-xl sm:text-2xl font-black text-white/90 pb-6">
+            <div className="flex flex-wrap justify-center gap-3 sm:gap-6 text-lg sm:text-xl font-black text-white/90 pb-6">
               <span>Learn.</span>
               <span className="text-[#ff6545]">•</span>
               <span>Build.</span>
@@ -542,7 +640,7 @@ export default function Webinar() {
             
             <Button
               onClick={() => setRegisterModalOpen(true)}
-              className="h-16 px-12 rounded-2xl bg-gradient-to-r from-[#ff6545] to-[#ed5638] text-white font-bold text-xl shadow-[0_12px_40px_rgba(255,101,69,0.5)] hover:scale-105 transition-transform cursor-pointer"
+              className="h-14 px-10 rounded-2xl bg-gradient-to-r from-[#ff6545] to-[#ed5638] text-white font-bold text-lg shadow-[0_12px_40px_rgba(255,101,69,0.5)] hover:scale-105 transition-transform cursor-pointer"
             >
               Reserve Your Seat
             </Button>
@@ -554,10 +652,13 @@ export default function Webinar() {
       <WebinarRegistrationModal
         open={registerModalOpen}
         onOpenChange={setRegisterModalOpen}
-        webinarTitle={WEBINAR_TITLE}
-        webinarDate={WEBINAR_DATE}
+        webinarSlug={featuredSlug}
+        webinarTitle={featuredTitle}
+        webinarDate={featuredDate}
+        priceInr={featuredPrice}
       />
 
+      <WebinarPromoModal />
       <Footer />
     </div>
   );

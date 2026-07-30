@@ -297,7 +297,7 @@ export default function CourseOfferings() {
         </p>
       </div>
 
-      <Card className="border-blue-100 bg-blue-50/40 dark:bg-blue-950/20 dark:border-blue-900">
+      <Card className="border-[#ff6545]/20 bg-[#ff6545]/5 dark:bg-[#ff6545]/10 dark:border-[#ff6545]/25">
         <CardContent className="pt-4 text-sm text-muted-foreground space-y-1">
           <p className="font-medium text-foreground">Recommended order</p>
           <ol className="list-decimal list-inside space-y-0.5">

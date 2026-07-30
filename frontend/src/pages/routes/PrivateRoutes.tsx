@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { useAuth } from "@/hooks/AuthProvider";
+import { getAuthToken } from "@/lib/api";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { Loader2 } from "lucide-react"; // Optional: for loading spinner
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -7,6 +9,25 @@ import { AppSidebar } from "@/components/sidebar/AppSidebar";
 const PrivateRoutes = () => {
   const { loading, user, year } = useAuth();
   const location = useLocation();
+
+  useEffect(() => {
+    if (!user || !getAuthToken()) return;
+
+    // Push dummy state to trap browser back button within protected dashboard
+    window.history.pushState(null, "", window.location.href);
+
+    const handlePopState = () => {
+      if (getAuthToken()) {
+        // Intercept back button and remain inside protected dashboard environment
+        window.history.pushState(null, "", window.location.href);
+      }
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, [user, location.pathname]);
 
   if (loading) {
     return (

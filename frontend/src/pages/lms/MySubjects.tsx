@@ -235,7 +235,7 @@ export default function MySubjects() {
                             >
                               <div className="flex items-center gap-2">
                                 {item.video ? (
-                                  <Play className="h-3.5 w-3.5 text-blue-600" />
+                                  <Play className="h-3.5 w-3.5 text-[#ff8068]" />
                                 ) : (
                                   <FileText className="h-3.5 w-3.5 text-slate-500" />
                                 )}
@@ -246,7 +246,7 @@ export default function MySubjects() {
                                   href={fileUrl}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="inline-flex items-center gap-1 text-xs font-medium text-blue-600"
+                                  className="inline-flex items-center gap-1 text-xs font-medium text-[#ff8068]"
                                 >
                                   <Download className="h-3.5 w-3.5" /> Open
                                 </a>

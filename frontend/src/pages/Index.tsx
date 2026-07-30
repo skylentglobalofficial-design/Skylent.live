@@ -15,7 +15,7 @@ const Index = () => {
   return (
     <Layout>
       <SEO
-        title="Skylent Education — Programs, Workshops & Career Preparation"
+        title="Skylent Education"
         description="Structured professional courses in technology, business and digital practice. Learn through lessons, assignments, projects and instructor feedback."
         path="/"
         jsonLd={[
@@ -24,7 +24,7 @@ const Index = () => {
             "@type": "EducationalOrganization",
             name: "Skylent Education",
             url: siteUrl,
-            logo: `${siteUrl}/favicon.ico`,
+            logo: `${siteUrl}/logo.png`,
           },
           {
             "@context": "https://schema.org",

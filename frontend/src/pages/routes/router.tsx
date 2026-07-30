@@ -12,6 +12,7 @@ import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import TermsOfService from "@/pages/TermsOfService";
 import RefundPolicy from "@/pages/RefundPolicy";
 import Webinar from "@/pages/Webinar";
+import PublicRouteGuard from "@/pages/routes/PublicRouteGuard";
 import PrivateRoutes from "@/pages/routes/PrivateRoutes";
 import Dashboard from "@/pages/Dashboard";
 import AcademicYear from "@/pages/settings/academic-year";
@@ -50,27 +51,32 @@ import WebinarPaymentReturn from "@/pages/WebinarPaymentReturn";
 export const router = createBrowserRouter([
   {
     children: [
-      // public routes
-      { index: true, element: <Index /> },
-      { path: "about", element: <About /> },
-      { path: "programs", element: <Programs /> },
-      { path: "workshops", element: <Workshops /> },
-      { path: "webinars", element: <Webinar /> },
-      { path: "webinar", element: <Webinar /> },
-      { path: "webinars/payment/return", element: <WebinarPaymentReturn /> },
-      { path: "contact", element: <Contact /> },
-      { path: "privacy", element: <PrivacyPolicy /> },
-      { path: "terms", element: <TermsOfService /> },
-      { path: "refunds", element: <RefundPolicy /> },
-      { path: "courses/:slug", element: <CourseDetail /> },
-      { path: "login", element: <Login /> },
-      { path: "register-open", element: <RegisterOpen /> },
-      { path: "signup", element: <RegisterOpen /> },
-      { path: "register", element: <RegisterOpen /> },
-      { path: "access-denied", element: <AccessDenied /> },
-      // protected routes would go here
+      // public routes guarded against logged-in users
       {
-        element: <PrivateRoutes />, // Assuming PrivateRoutes is imported
+        element: <PublicRouteGuard />,
+        children: [
+          { index: true, element: <Index /> },
+          { path: "about", element: <About /> },
+          { path: "programs", element: <Programs /> },
+          { path: "workshops", element: <Workshops /> },
+          { path: "webinars", element: <Webinar /> },
+          { path: "webinar", element: <Webinar /> },
+          { path: "webinars/payment/return", element: <WebinarPaymentReturn /> },
+          { path: "contact", element: <Contact /> },
+          { path: "privacy", element: <PrivacyPolicy /> },
+          { path: "terms", element: <TermsOfService /> },
+          { path: "refunds", element: <RefundPolicy /> },
+          { path: "courses/:slug", element: <CourseDetail /> },
+          { path: "login", element: <Login /> },
+          { path: "register-open", element: <RegisterOpen /> },
+          { path: "signup", element: <RegisterOpen /> },
+          { path: "register", element: <RegisterOpen /> },
+          { path: "access-denied", element: <AccessDenied /> },
+        ],
+      },
+      // protected routes
+      {
+        element: <PrivateRoutes />,
         children: [
           { path: "dashboard", element: <Dashboard /> },
           { path: "platform/colleges", element: <CollegesPage /> },

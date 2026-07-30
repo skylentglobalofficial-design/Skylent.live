@@ -794,7 +794,7 @@ function SummaryTile({
 }) {
   const tones = {
     amber: "border-amber-200 dark:border-amber-900",
-    blue: "border-blue-200 dark:border-blue-900",
+    blue: "border-[#ff6545]/20 dark:border-[#ff6545]/40",
     green: "border-emerald-200 dark:border-emerald-900",
   };
   return (
