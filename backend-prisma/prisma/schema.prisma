@@ -2301,3 +2301,45 @@ model WebinarAttendance {
 
   @@map("webinar_attendance")
 }
+
+// ============================================================
+// Website contact (mirrors Skylent-platform marketing flow)
+// ============================================================
+
+enum ContactStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+  SPAM
+
+  @@map("ContactStatus")
+}
+
+enum ContactSource {
+  WEBSITE
+  STUDENT_LMS
+
+  @@map("ContactSource")
+}
+
+/// Public /contact form submissions + optional LMS queries
+model ContactSubmission {
+  id        String        @id @default(uuid())
+  name      String
+  email     String
+  phone     String        @default("")
+  message   String        @db.Text
+  status    ContactStatus @default(NEW)
+  source    ContactSource @default(WEBSITE)
+  notes     String?       @db.Text
+  ipAddress String?
+  userAgent String?
+  userId    String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([status, createdAt])
+  @@index([email])
+  @@index([source, status])
+  @@map("contact_submissions")
+}

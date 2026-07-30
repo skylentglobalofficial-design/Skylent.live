@@ -26,12 +26,14 @@ import uploadRoutes from "./upload.js";
 import certificateRoutes from "./certificates.js";
 import webinarRoutes from "./webinars.js";
 import publicProgramRoutes from "./public-programs.js";
+import contactRoutes from "./contact.js";
 
 const router = Router();
 
 router.use(auditMutations);
 router.use(healthRoutes);
 router.use("/api/auth", authRoutes);
+router.use("/api", contactRoutes);
 router.use("/api/organizations", organizationRoutes);
 router.use("/api/users", userRoutes);
 router.use("/api/storage", storageRoutes);
