@@ -46,6 +46,7 @@ import CollegeDetailPage from "@/pages/platform/CollegeDetailPage";
 import PlatformActivityLogs from "@/pages/platform/PlatformActivityLogs";
 import PlatformBilling from "@/pages/platform/PlatformBilling";
 import PlatformWebinars from "@/pages/platform/PlatformWebinars";
+import PlatformPrograms from "@/pages/platform/PlatformPrograms";
 import WebinarPaymentReturn from "@/pages/WebinarPaymentReturn";
 
 export const router = createBrowserRouter([
@@ -83,6 +84,7 @@ export const router = createBrowserRouter([
           { path: "platform/colleges/:slug", element: <CollegeDetailPage /> },
           { path: "platform/activity-logs", element: <PlatformActivityLogs /> },
           { path: "platform/billing", element: <PlatformBilling /> },
+          { path: "platform/programs", element: <PlatformPrograms /> },
           { path: "platform/webinars", element: <PlatformWebinars /> },
           { path: "activity-logs", element: <ActivityLogs /> },
           { path: "settings/academic-years", element: <AcademicYear /> },

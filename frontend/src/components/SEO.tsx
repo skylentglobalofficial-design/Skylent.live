@@ -2,6 +2,7 @@ import { Helmet } from "react-helmet-async";
 
 const SITE = (import.meta.env.VITE_PUBLIC_SITE_URL || window.location.origin).replace(/\/$/, "");
 const DEFAULT_OG = `${SITE}/og-image.svg`;
+const SITE_TITLE = "Skylent Education";
 
 interface SEOProps {
   title: string;
@@ -17,7 +18,7 @@ export default function SEO({ title, description, path = "/", image = DEFAULT_OG
   const schemas = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
   return (
     <Helmet>
-      <title>{title}</title>
+      <title>{SITE_TITLE}</title>
       <meta name="description" content={description} />
       <link rel="canonical" href={url} />
       {noindex && <meta name="robots" content="noindex,nofollow" />}
