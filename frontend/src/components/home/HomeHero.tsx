@@ -157,7 +157,9 @@ export default function HomeHero() {
 
       <div className="relative z-10 mx-auto grid min-h-[660px] max-w-[1180px] items-center gap-10 px-5 pb-28 pt-16 sm:px-8 sm:pt-20 lg:grid-cols-[1.02fr_0.98fr] lg:pb-32 lg:pt-22">
         <div className="text-center lg:text-left">
-          <p className="sk-kicker justify-center lg:justify-start">Skylent Education</p>
+          <div className="sk-kicker invisible justify-center lg:justify-start" aria-hidden="true">
+            Skylent Education
+          </div>
           <h1 className="mt-5 max-w-[680px] text-[44px] font-semibold leading-[0.98] tracking-[-0.055em] text-white sm:text-[56px] lg:text-[64px]">
             Learn the fundamentals. Build real work.{" "}
             <span className="text-[#ff7558]">Become job-ready.</span>
@@ -230,14 +232,16 @@ export default function HomeHero() {
                 ))}
               </div>
 
-              <div className="mt-5 rounded-xl border border-[#ff7558]/30 bg-[#ff7558]/[0.06] p-4 transition-all duration-300 hover:border-[#ff6545]/70 hover:bg-[#ff7558]/[0.12] hover:shadow-[0_10px_30px_rgba(255,101,69,0.2)] hover:-translate-y-0.5 cursor-pointer">
-                <div className="flex items-center gap-2 text-sm font-medium text-white">
-                  <BriefcaseBusiness className="h-4 w-4 text-[#ff8068]" />
-                  Career OS
-                </div>
-                <p className="mt-2 text-xs leading-5 text-white/46">
-                  Unlocks after the required learning, assessment and certificate milestones are complete.
-                </p>
+              <div className="group mt-3 flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.035] px-4 py-3.5 transition-all duration-300 hover:border-[#ff6545]/50 hover:bg-white/[0.07] hover:shadow-[0_8px_25px_rgba(255,101,69,0.15)] hover:-translate-y-0.5 cursor-pointer">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-white/75 transition-colors group-hover:bg-[#ff6545]/15 group-hover:text-[#ff8068]">
+                  <BriefcaseBusiness className="h-4 w-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-white transition-colors group-hover:text-[#ff8068]">Career OS</span>
+                  <span className="mt-1 block text-xs leading-5 text-white/45">
+                    Unlocks after the required learning, assessment and certificate milestones are complete.
+                  </span>
+                </span>
               </div>
             </div>
           </div>
