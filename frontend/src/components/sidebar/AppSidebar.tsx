@@ -44,7 +44,7 @@ import { useLocation, useNavigate } from "react-router";
 import { useAuth } from "@/hooks/AuthProvider";
 import { useMemo } from "react";
 import { toast } from "sonner";
-import { clearAuthSession } from "@/lib/api";
+
 import { Button } from "@/components/ui/button";
 import { ThemeToogle } from "./ThemeToogle";
 
@@ -288,7 +288,7 @@ export const sidebardata: { sections: NavSection[] } = {
 };
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  const { user, year, setUser } = useAuth();
+  const { user, year, logout: clearAuth } = useAuth();
   const location = useLocation();
   const pathname = location.pathname;
   const { state } = useSidebar();
@@ -339,9 +339,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const logout = async () => {
     try {
-      clearAuthSession();
-      setUser(null);
-      navigate("/login");
+      clearAuth();
+      navigate("/login", { replace: true });
       toast.success("Logged out successfully");
     } catch (error) {
       console.error("Logout failed:", error);

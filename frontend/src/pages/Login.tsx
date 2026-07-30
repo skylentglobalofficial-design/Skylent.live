@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate } from "react-router";
+import { Link, Navigate, useNavigate } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 
 import { useAuth } from "@/hooks/AuthProvider";
-import { api, normalizeAuthUser, saveAuthSession } from "@/lib/api";
+import { api } from "@/lib/api";
 import { getHomeRouteForRole } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,8 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 export default function Login() {
-  const { user, loading, setUser } = useAuth();
+  const { user, loading, applySession } = useAuth();
+  const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -40,15 +41,15 @@ export default function Login() {
     return <Navigate to={home} replace />;
   }
 
-  const finishLogin = (auth: { token: string; user: unknown }) => {
+  const finishLogin = async (auth: { token: string; user: unknown }) => {
     if (!auth?.token || !auth?.user) {
       throw new Error("Invalid sign-in response");
     }
-    const nextUser = normalizeAuthUser(auth.user) as { role?: string };
-    saveAuthSession(auth.token, nextUser);
-    setUser(nextUser as any);
+    // Client-side navigate + replace so the browser does not full-reload,
+    // and Back does not return to /login (which would bounce to dashboard again).
+    const nextUser = await applySession(auth.token, auth.user);
     toast.success("Signed in successfully!");
-    window.location.assign(getHomeRouteForRole(nextUser.role));
+    navigate(getHomeRouteForRole(nextUser.role), { replace: true });
   };
 
   const onSubmit = async (values: FormValues) => {
@@ -58,7 +59,7 @@ export default function Login() {
         email: values.email,
         password: values.password,
       });
-      finishLogin(auth);
+      await finishLogin(auth);
     } catch (error: any) {
       toast.error(
         error.response?.data?.message || error.message || "Sign in failed"
@@ -72,7 +73,7 @@ export default function Login() {
     try {
       setSubmitting(true);
       const { data: auth } = await api.post("/auth/google", { idToken });
-      finishLogin(auth);
+      await finishLogin(auth);
     } catch (error: any) {
       toast.error(
         error.response?.data?.message || error.message || "Google sign-in failed"

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -38,7 +39,7 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
-import { api, getAuthToken, normalizeAuthUser, saveAuthSession } from "@/lib/api";
+import { api, getAuthToken } from "@/lib/api";
 import { useAuth } from "@/hooks/AuthProvider";
 import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
 
@@ -99,7 +100,8 @@ export default function WebinarRegistrationModal({
   webinarDate = "Sunday, August 16, 2026 • 6:00 PM IST",
   priceInr = 99,
 }: Props) {
-  const { setUser } = useAuth();
+  const { applySession } = useAuth();
+  const navigate = useNavigate();
   const [step, setStep] = useState<Step>("form");
   const [submitting, setSubmitting] = useState(false);
   const [otp, setOtp] = useState("");
@@ -165,16 +167,10 @@ export default function WebinarRegistrationModal({
     try {
       const { data: auth } = await api.post("/auth/google", { idToken });
       if (!auth?.token || !auth?.user) throw new Error("Invalid Google response");
-      const user = normalizeAuthUser(auth.user) as {
-        name?: string;
-        email?: string;
-        role?: string;
-      };
-      saveAuthSession(auth.token, user);
-      setUser(user as any);
+      const nextUser = await applySession(auth.token, auth.user);
       setViaGoogle(true);
-      form.setValue("fullName", user.name || "", { shouldValidate: true });
-      form.setValue("email", user.email || "", { shouldValidate: true });
+      form.setValue("fullName", nextUser.name || "", { shouldValidate: true });
+      form.setValue("email", nextUser.email || "", { shouldValidate: true });
       form.setValue("password", "");
       form.setValue("confirmPassword", "");
       setStep("form");
@@ -321,7 +317,7 @@ export default function WebinarRegistrationModal({
     }
   };
 
-  const signInFromPayment = (paid: {
+  const signInFromPayment = async (paid: {
     token?: string;
     user?: unknown;
     registrationCode?: string;
@@ -329,15 +325,13 @@ export default function WebinarRegistrationModal({
     needsPassword?: boolean;
   }) => {
     if (paid?.token && paid?.user) {
-      const normalized = normalizeAuthUser(paid.user);
-      saveAuthSession(paid.token, normalized);
-      setUser(normalized as any);
+      await applySession(paid.token, paid.user);
       return true;
     }
     return false;
   };
 
-  const finishAfterPayment = (
+  const finishAfterPayment = async (
     paid: {
       registrationCode?: string;
       status?: string;
@@ -357,23 +351,22 @@ export default function WebinarRegistrationModal({
       status: paid.status || "PAID",
     });
 
-    const signedIn = signInFromPayment(paid);
+    const signedIn = await signInFromPayment(paid);
     setStep("success");
     toast.success(signedIn ? "Payment successful — opening dashboard…" : "Payment successful", {
       description: "₹99 wallet credits locked until webinar attendance",
     });
     if (signedIn) {
-      // Full page load so AuthProvider bootstraps with token + normalized role
       window.setTimeout(() => {
         onOpenChange(false);
-        window.location.assign("/dashboard");
+        navigate("/dashboard", { replace: true });
       }, 1000);
     }
   };
 
   const goToDashboard = () => {
     onOpenChange(false);
-    window.location.assign("/dashboard");
+    navigate("/dashboard", { replace: true });
   };
 
   const handlePay = async () => {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate } from "react-router";
+import { Link, Navigate, useNavigate } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { ArrowRight, CheckCircle2, Eye, EyeOff } from "lucide-react";
 
 import { useAuth } from "@/hooks/AuthProvider";
-import { api, saveAuthSession } from "@/lib/api";
+import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,7 +28,8 @@ const schema = z
 type FormValues = z.infer<typeof schema>;
 
 export default function RegisterOpen() {
-  const { user, loading, setUser } = useAuth();
+  const { user, loading, applySession } = useAuth();
+  const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -58,10 +59,9 @@ export default function RegisterOpen() {
       if (!auth?.token || !auth?.user) {
         throw new Error("Invalid registration response");
       }
-      saveAuthSession(auth.token, auth.user);
-      setUser(auth.user as any);
+      await applySession(auth.token, auth.user);
       toast.success("Account created — welcome!");
-      window.location.href = "/dashboard";
+      navigate("/dashboard", { replace: true });
     } catch (error: any) {
       toast.error(
         error.response?.data?.message || error.message || "Registration failed"
