@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { useSearchParams, Link } from "react-router";
+import { useSearchParams, Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Loader2, CheckCircle2, XCircle } from "lucide-react";
-import { api, normalizeAuthUser, saveAuthSession } from "@/lib/api";
+import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/AuthProvider";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -14,7 +14,8 @@ import Footer from "@/components/Footer";
  */
 export default function WebinarPaymentReturn() {
   const [params] = useSearchParams();
-  const { setUser } = useAuth();
+  const navigate = useNavigate();
+  const { applySession } = useAuth();
   const [state, setState] = useState<"loading" | "success" | "error">("loading");
   const [message, setMessage] = useState("Confirming your payment…");
   const [passCode, setPassCode] = useState<string | null>(null);
@@ -47,9 +48,7 @@ export default function WebinarPaymentReturn() {
         if (cancelled) return;
 
         if (data?.token && data?.user) {
-          const normalized = normalizeAuthUser(data.user);
-          saveAuthSession(data.token, normalized);
-          setUser(normalized as any);
+          await applySession(data.token, data.user);
         }
 
         setPassCode(data?.registrationCode || null);
@@ -58,7 +57,7 @@ export default function WebinarPaymentReturn() {
         toast.success("Payment successful");
 
         window.setTimeout(() => {
-          window.location.assign("/dashboard");
+          if (!cancelled) navigate("/dashboard", { replace: true });
         }, 1500);
       } catch (error: any) {
         if (cancelled) return;
@@ -75,7 +74,7 @@ export default function WebinarPaymentReturn() {
     return () => {
       cancelled = true;
     };
-  }, [params, setUser]);
+  }, [params, applySession, navigate]);
 
   return (
     <div className="min-h-screen bg-[#050609] text-white flex flex-col">

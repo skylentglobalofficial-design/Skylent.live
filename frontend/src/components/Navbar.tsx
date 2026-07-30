@@ -3,7 +3,6 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Menu, X, LogIn, LogOut } from "lucide-react";
 import { useAuth } from "@/hooks/AuthProvider";
-import { clearAuthSession } from "@/lib/api";
 import { getHomeRouteForRole } from "@/lib/roles";
 import DynamicLogo from "@/components/DynamicLogo";
 
@@ -23,7 +22,7 @@ const Navbar = () => {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, setUser } = useAuth();
+  const { user, logout } = useAuth();
   const role = (user as any)?.role ?? "guest";
 
   useEffect(() => setOpen(false), [location.pathname, location.hash]);
@@ -43,9 +42,8 @@ const Navbar = () => {
             : "Learning portal";
 
   const handleLogout = () => {
-    clearAuthSession();
-    setUser(null);
-    navigate("/");
+    logout();
+    navigate("/", { replace: true });
   };
 
   const isActive = (to: string) => {

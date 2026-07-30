@@ -52,6 +52,7 @@ export type SuperAdminDashboardData = {
     pendingPayment: number;
     feeStructureMaintained?: boolean;
   }>;
+  /** Kept for API compatibility; activity is shown on /platform/activity-logs only */
   recentActivity?: Array<{
     id: string;
     action: string;
@@ -67,7 +68,7 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
     return null;
   }
 
-  const { stats, colleges, recentActivity = [] } = data;
+  const { stats, colleges } = data;
 
   return (
     <div className="flex-1 space-y-6 p-4 sm:p-6 md:p-8 pt-4 sm:pt-6 bg-background min-h-screen">
@@ -77,7 +78,7 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
             Platform overview
           </h2>
           <p className="text-[#ff8068] font-medium mt-1">
-            Cross-tenant stats, billing health, and recent activity.
+            Cross-tenant stats and billing health.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -153,120 +154,85 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
         <MiniStat title="Courses" value={stats.totalCourses} icon={BookOpen} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-5">
-        <Card className="lg:col-span-3 border-[#ff6545]/15">
-          <CardHeader>
-            <CardTitle>Tenants</CardTitle>
-            <CardDescription>
-              Stats per institute — open a tenant to assign roles, view logs, or check billing.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="rounded-md border bg-background overflow-hidden">
-              <Table>
-                <TableHeader>
+      <Card className="border-[#ff6545]/15">
+        <CardHeader>
+          <CardTitle>Tenants</CardTitle>
+          <CardDescription>
+            Stats per institute — open a tenant to assign roles, view logs, or check billing.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="rounded-md border bg-background overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>College</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-center">Students</TableHead>
+                  <TableHead className="text-center">Faculty</TableHead>
+                  <TableHead>Fees setup</TableHead>
+                  <TableHead className="text-right">Pending</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {colleges.length === 0 ? (
                   <TableRow>
-                    <TableHead>College</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-center">Students</TableHead>
-                    <TableHead className="text-center">Faculty</TableHead>
-                    <TableHead>Fees setup</TableHead>
-                    <TableHead className="text-right">Pending</TableHead>
+                    <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                      No colleges are currently listed.
+                    </TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {colleges.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
-                        No colleges are currently listed.
+                ) : (
+                  colleges.map((college) => (
+                    <TableRow key={college.id}>
+                      <TableCell className="font-medium">
+                        <Link
+                          to={`/platform/colleges/${college.slug}`}
+                          className="text-[#ff8068] hover:underline font-semibold"
+                        >
+                          {college.name}
+                        </Link>
+                        <div className="text-xs text-muted-foreground">{college.slug}</div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col gap-1">
+                          <Badge variant={college.isActive ? "default" : "destructive"}>
+                            {college.isActive ? "Active" : "Off"}
+                          </Badge>
+                          <Badge variant="secondary" className="w-fit">
+                            {college.subscriptionStatus}
+                          </Badge>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-center">{college.students}</TableCell>
+                      <TableCell className="text-center">{college.faculty}</TableCell>
+                      <TableCell>
+                        {college.feeStructureMaintained ? (
+                          <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Maintained
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-xs text-orange-600 dark:text-orange-400">
+                            <AlertTriangle className="h-3.5 w-3.5" /> Missing
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right font-medium">
+                        {college.pendingPayment > 0 ? (
+                          <span className="text-orange-600 font-semibold">
+                            ₹{Number(college.pendingPayment).toLocaleString("en-IN")}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">₹0</span>
+                        )}
                       </TableCell>
                     </TableRow>
-                  ) : (
-                    colleges.map((college) => (
-                      <TableRow key={college.id}>
-                        <TableCell className="font-medium">
-                          <Link
-                            to={`/platform/colleges/${college.slug}`}
-                            className="text-[#ff8068] hover:underline font-semibold"
-                          >
-                            {college.name}
-                          </Link>
-                          <div className="text-xs text-muted-foreground">{college.slug}</div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col gap-1">
-                            <Badge variant={college.isActive ? "default" : "destructive"}>
-                              {college.isActive ? "Active" : "Off"}
-                            </Badge>
-                            <Badge variant="secondary" className="w-fit">
-                              {college.subscriptionStatus}
-                            </Badge>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-center">{college.students}</TableCell>
-                        <TableCell className="text-center">{college.faculty}</TableCell>
-                        <TableCell>
-                          {college.feeStructureMaintained ? (
-                            <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
-                              <CheckCircle2 className="h-3.5 w-3.5" /> Maintained
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-xs text-orange-600 dark:text-orange-400">
-                              <AlertTriangle className="h-3.5 w-3.5" /> Missing
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right font-medium">
-                          {college.pendingPayment > 0 ? (
-                            <span className="text-orange-600 font-semibold">
-                              ₹{Number(college.pendingPayment).toLocaleString("en-IN")}
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground">₹0</span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-2 border-[#ff6545]/15">
-          <CardHeader>
-            <CardTitle>Recent activity</CardTitle>
-            <CardDescription>Latest platform-wide events</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {recentActivity.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No recent activity.</p>
-            ) : (
-              recentActivity.map((log) => (
-                <div key={log.id} className="border-b pb-3 last:border-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <Badge variant="outline" className="text-[10px] border-[#ff6545]/30 text-[#ff8068]">
-                      {log.action}
-                    </Badge>
-                    <span className="text-[11px] text-muted-foreground">
-                      {new Date(log.createdAt).toLocaleString()}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-sm font-medium">{log.user?.name || "System"}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {log.organization?.name || "Platform"}
-                    {log.details ? ` · ${log.details}` : ""}
-                  </p>
-                </div>
-              ))
-            )}
-            <Button asChild variant="link" className="px-0 text-[#ff8068]">
-              <Link to="/platform/activity-logs">View all activity</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
