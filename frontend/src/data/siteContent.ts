@@ -169,12 +169,20 @@ export const siteContent = {
 
 
   contact: {
-    title: "Talk to Our Counsellor",
-    subtitle: "Interested in a program? Share your question and the admissions team can follow up using the details you provide.",
+    title: "We'd Love to Hear From You",
+    subtitle:
+      "Have a question, want to partner with us, or just want to say hello? Fill out the form and we'll get back within 24 hours.",
     email: "support@skylent.live",
-    phone: "",
-    formFields: { name: "Your Name", email: "Your Email", phone: "Your Phone Number", course: "Course Interest", institution: "Institution / Organization", message: "Your Message" },
-    submitLabel: "Submit Enquiry",
+    phone: "6370044001",
+    formFields: {
+      name: "Full Name",
+      email: "Email Address",
+      phone: "Contact Number",
+      course: "Course Interest",
+      institution: "Institution / Organization",
+      message: "Your Message / Query",
+    },
+    submitLabel: "Send Message",
   },
 
   footer: {
