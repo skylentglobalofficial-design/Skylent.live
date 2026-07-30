@@ -1,3 +1,4 @@
+import process from "node:process";
 import "../src/load-env.js";
 import bcrypt from "bcryptjs";
 import {
@@ -812,12 +813,12 @@ async function main() {
 
   // ── Public webinar acquisition funnel demo ──
   const webinar = await prisma.webinar.upsert({
-    where: { slug: "ai-cloud-architecture-masterclass-2026" },
+    where: { slug: "ai-marketing-launchpad-2026" },
     update: {
-      title: "AI & Next-Gen Cloud Architecture Masterclass 2026",
-      subtitle: "Live Tech Masterclass",
+      title: "AI Marketing Launchpad Masterclass 2026",
+      subtitle: "Live AI Marketing Masterclass",
       description:
-        "Learn how top engineering teams build resilient cloud systems, serverless backends, and enterprise Generative AI integrations.",
+        "Join growth leaders & AI marketing strategists for an exclusive hands-on session on leveraging GenAI for automated content, campaign optimization, and high-converting marketing funnels.",
       startsAt: new Date("2026-08-16T12:30:00.000Z"), // 6:00 PM IST
       durationMinutes: 90,
       priceInr: 99,
@@ -827,25 +828,25 @@ async function main() {
       zoomPasscode: "skylent",
       minAttendanceMinutes: 30,
       speakerName: "Dr. Satvik Sharma",
-      speakerTitle: "Chief Cloud Architect & Ex-Google Staff Engineer",
+      speakerTitle: "Chief Growth Strategist & AI Lead",
       speakerBio:
-        "14+ years building high-scale distributed systems and enterprise AI solutions.",
+        "14+ years building automated marketing funnels and high-performing AI campaigns.",
       speakerImageUrl:
         "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400",
       agenda: [
-        "Architecting High-Throughput Cloud Microservices",
-        "Deploying LLMs & Retrieval Augmented Generation (RAG)",
-        "Cost Optimization & Serverless Workflows",
-        "Live Q&A Session with Chief Architects",
+        "Automating Content Creation with GenAI Models",
+        "Building High-Converting AI Marketing Funnels",
+        "Data-Driven Campaign Optimization & Retargeting",
+        "Live Q&A Session with Growth Architects",
       ],
       createdById: superAdmin.id,
     },
     create: {
-      slug: "ai-cloud-architecture-masterclass-2026",
-      title: "AI & Next-Gen Cloud Architecture Masterclass 2026",
-      subtitle: "Live Tech Masterclass",
+      slug: "ai-marketing-launchpad-2026",
+      title: "AI Marketing Launchpad Masterclass 2026",
+      subtitle: "Live AI Marketing Masterclass",
       description:
-        "Learn how top engineering teams build resilient cloud systems, serverless backends, and enterprise Generative AI integrations.",
+        "Join growth leaders & AI marketing strategists for an exclusive hands-on session on leveraging GenAI for automated content, campaign optimization, and high-converting marketing funnels.",
       startsAt: new Date("2026-08-16T12:30:00.000Z"),
       durationMinutes: 90,
       priceInr: 99,

@@ -60,7 +60,9 @@ function generateRegistrationCode() {
 export async function listPublishedWebinars() {
   return prisma.webinar.findMany({
     where: {
-      status: { in: [WebinarStatus.PUBLISHED, WebinarStatus.LIVE] },
+      status: {
+        in: [WebinarStatus.PUBLISHED, WebinarStatus.LIVE, WebinarStatus.COMPLETED],
+      },
     },
     orderBy: { startsAt: "asc" },
     select: publicWebinarSelect(),
