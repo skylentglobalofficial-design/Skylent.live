@@ -92,6 +92,11 @@ export const sidebardata: { sections: NavSection[] } = {
           icon: Banknote,
         },
         {
+          title: "Programs",
+          url: "/platform/programs",
+          icon: BookOpen,
+        },
+        {
           title: "Webinars",
           url: "/platform/webinars",
           icon: Video,

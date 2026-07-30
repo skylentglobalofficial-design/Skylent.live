@@ -34,6 +34,22 @@ export interface DBCourse {
   dynamicStatus: "live" | "ready" | "draft";
 }
 
+interface PublicProgramApi {
+  id: string;
+  slug: string;
+  title: string;
+  shortDesc: string | null;
+  description: string | null;
+  icon: string;
+  duration: string | null;
+  projects: string | null;
+  skills: string[];
+  status: string;
+  category: string;
+  thumbnailUrl: string | null;
+  startingPrice: number | null;
+}
+
 export interface DBModule {
   id: string;
   course_id: string;
@@ -189,14 +205,41 @@ const DEFAULT_COURSES: DBCourse[] = [
 
 async function fetchCourses(): Promise<DBCourse[]> {
   try {
-    const res = await api.get("/course-offerings");
-    if (res.data && Array.isArray(res.data.offerings) && res.data.offerings.length > 0) {
-      return res.data.offerings;
+    const res = await api.get("/public/programs");
+    if (Array.isArray(res.data) && res.data.length > 0) {
+      return res.data.map(toCourse);
     }
   } catch {
     // Fallback to default public courses array
   }
   return DEFAULT_COURSES;
+}
+
+function toCourse(program: PublicProgramApi): DBCourse {
+  return {
+    id: program.id,
+    slug: program.slug,
+    title: program.title,
+    short_desc: program.shortDesc,
+    description: program.description,
+    icon: program.icon || "BookOpen",
+    price:
+      typeof program.startingPrice === "number"
+        ? `₹${program.startingPrice.toLocaleString("en-IN")}`
+        : "",
+    original_price: "",
+    duration: program.duration || "See details",
+    projects: program.projects || "",
+    skills: program.skills || [],
+    status: program.status,
+    thumbnail_url: program.thumbnailUrl,
+    category: program.category,
+    modules: [],
+    labs: [],
+    pricing_plans: [],
+    starting_price: program.startingPrice,
+    dynamicStatus: program.status === "published" ? "live" : "draft",
+  };
 }
 
 export function useCourses() {
