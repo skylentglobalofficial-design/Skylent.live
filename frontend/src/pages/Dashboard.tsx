@@ -126,7 +126,7 @@ export default function Dashboard() {
           <h2 className="text-3xl font-bold tracking-tight text-foreground">
             My learning
           </h2>
-          <p className="text-blue-600/80 font-medium mt-1">
+          <p className="text-[#ff8068] font-medium mt-1">
             Welcome, {user?.name}! These are the certificate courses you purchased.
           </p>
         </div>
@@ -204,10 +204,10 @@ export default function Dashboard() {
 
   return (
     <div className="flex-1 space-y-6 p-4 sm:p-6 md:p-8 pt-4 sm:pt-6 bg-background min-h-screen">
-      <div className="flex flex-col md:flex-row md:items-center justify-between space-y-4 md:space-y-0 p-4 sm:p-6 bg-card rounded-2xl border border-blue-500/20 shadow-sm">
+      <div className="flex flex-col md:flex-row md:items-center justify-between space-y-4 md:space-y-0 p-4 sm:p-6 bg-card rounded-2xl border border-[#ff6545]/25 shadow-sm">
         <div>
           <h2 className="text-3xl font-bold tracking-tight text-foreground">Dashboard</h2>
-          <p className="text-blue-600 dark:text-blue-400 font-medium mt-1">
+          <p className="text-[#ff8068] font-medium mt-1">
             Welcome back, {user?.name}!{" "}
             {isParent
               ? "Here is an overview of your linked students."
@@ -216,10 +216,10 @@ export default function Dashboard() {
         </div>
         <div className="flex items-center space-x-2">
           {isAdmin && (
-            <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => navigate("/users/students")}>Manage Students</Button>
+            <Button className="bg-[#ff6545] hover:bg-[#ed5638] text-white" onClick={() => navigate("/users/students")}>Manage Students</Button>
           )}
           {isFaculty && (
-            <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => navigate("/lms/exams")}>Create Quiz</Button>
+            <Button className="bg-[#ff6545] hover:bg-[#ed5638] text-white" onClick={() => navigate("/lms/exams")}>Create Quiz</Button>
           )}
         </div>
       </div>
@@ -243,7 +243,7 @@ export default function Dashboard() {
                       key={i}
                       className="flex items-start border-b pb-4 last:mb-0 last:border-0 last:pb-0"
                     >
-                      <CheckCircle2 className="mr-2 mt-1 h-4 w-4 text-blue-500" />
+                      <CheckCircle2 className="mr-2 mt-1 h-4 w-4 text-[#ff8068]" />
                       <p className="text-sm font-medium leading-none">{activity}</p>
                     </div>
                   ))}

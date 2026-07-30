@@ -71,33 +71,33 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
 
   return (
     <div className="flex-1 space-y-6 p-4 sm:p-6 md:p-8 pt-4 sm:pt-6 bg-background min-h-screen">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 sm:p-6 bg-card rounded-2xl border shadow-sm border-blue-500/20">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 sm:p-6 bg-card rounded-2xl border shadow-sm border-[#ff6545]/25">
         <div>
           <h2 className="text-3xl font-bold tracking-tight text-foreground">
             Platform overview
           </h2>
-          <p className="text-blue-600 dark:text-blue-400 font-medium mt-1">
+          <p className="text-[#ff8068] font-medium mt-1">
             Cross-tenant stats, billing health, and recent activity.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button asChild className="bg-blue-600 hover:bg-blue-700 text-white shadow-sm" size="sm">
+          <Button asChild className="bg-[#ff6545] hover:bg-[#ed5638] text-white shadow-sm" size="sm">
             <Link to="/platform/colleges">Manage tenants</Link>
           </Button>
-          <Button asChild variant="outline" size="sm" className="border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10">
+          <Button asChild variant="outline" size="sm" className="border-[#ff6545]/30 text-[#ff8068] hover:bg-[#ff6545]/10">
             <Link to="/platform/billing">Billing</Link>
           </Button>
-          <Button asChild variant="outline" size="sm" className="border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10">
+          <Button asChild variant="outline" size="sm" className="border-[#ff6545]/30 text-[#ff8068] hover:bg-[#ff6545]/10">
             <Link to="/platform/activity-logs">Activity logs</Link>
           </Button>
         </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <Card className="border-blue-500/10">
+        <Card className="border-[#ff6545]/15">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total tenants</CardTitle>
-            <Building className="h-4 w-4 text-blue-500" />
+            <Building className="h-4 w-4 text-[#ff8068]" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{stats.totalColleges}</div>
@@ -107,10 +107,10 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
           </CardContent>
         </Card>
 
-        <Card className="border-blue-500/10">
+        <Card className="border-[#ff6545]/15">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Pending revenue</CardTitle>
-            <IndianRupee className="h-4 w-4 text-blue-500" />
+            <IndianRupee className="h-4 w-4 text-[#ff8068]" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
@@ -120,10 +120,10 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
           </CardContent>
         </Card>
 
-        <Card className="border-blue-500/10">
+        <Card className="border-[#ff6545]/15">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Fee structure coverage</CardTitle>
-            <Activity className="h-4 w-4 text-blue-500" />
+            <Activity className="h-4 w-4 text-[#ff8068]" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
@@ -154,7 +154,7 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-5">
-        <Card className="lg:col-span-3 border-blue-500/10">
+        <Card className="lg:col-span-3 border-[#ff6545]/15">
           <CardHeader>
             <CardTitle>Tenants</CardTitle>
             <CardDescription>
@@ -187,7 +187,7 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
                         <TableCell className="font-medium">
                           <Link
                             to={`/platform/colleges/${college.slug}`}
-                            className="text-blue-600 dark:text-blue-400 hover:underline font-semibold"
+                            className="text-[#ff8068] hover:underline font-semibold"
                           >
                             {college.name}
                           </Link>
@@ -234,7 +234,7 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-2 border-blue-500/10">
+        <Card className="lg:col-span-2 border-[#ff6545]/15">
           <CardHeader>
             <CardTitle>Recent activity</CardTitle>
             <CardDescription>Latest platform-wide events</CardDescription>
@@ -246,7 +246,7 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
               recentActivity.map((log) => (
                 <div key={log.id} className="border-b pb-3 last:border-0">
                   <div className="flex items-center justify-between gap-2">
-                    <Badge variant="outline" className="text-[10px] border-blue-500/30 text-blue-600 dark:text-blue-400">
+                    <Badge variant="outline" className="text-[10px] border-[#ff6545]/30 text-[#ff8068]">
                       {log.action}
                     </Badge>
                     <span className="text-[11px] text-muted-foreground">
@@ -261,7 +261,7 @@ export function SuperAdminHome({ data }: { data?: SuperAdminDashboardData }) {
                 </div>
               ))
             )}
-            <Button asChild variant="link" className="px-0 text-blue-600 dark:text-blue-400">
+            <Button asChild variant="link" className="px-0 text-[#ff8068]">
               <Link to="/platform/activity-logs">View all activity</Link>
             </Button>
           </CardContent>
@@ -281,10 +281,10 @@ function MiniStat({
   icon: React.ComponentType<{ className?: string }>;
 }) {
   return (
-    <Card className="border-blue-500/10">
+    <Card className="border-[#ff6545]/15">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <Icon className="h-4 w-4 text-blue-500" />
+        <Icon className="h-4 w-4 text-[#ff8068]" />
       </CardHeader>
       <CardContent>
         <div className="text-2xl font-bold">{value}</div>
