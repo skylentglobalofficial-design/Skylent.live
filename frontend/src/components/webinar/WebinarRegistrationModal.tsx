@@ -94,8 +94,8 @@ function loadRazorpayScript(): Promise<boolean> {
 export default function WebinarRegistrationModal({
   open,
   onOpenChange,
-  webinarSlug = "ai-cloud-architecture-masterclass-2026",
-  webinarTitle = "AI & Next-Gen Cloud Architecture Masterclass 2026",
+  webinarSlug = "ai-marketing-launchpad-2026",
+  webinarTitle = "AI Marketing Launchpad Masterclass 2026",
   webinarDate = "Sunday, August 16, 2026 • 6:00 PM IST",
   priceInr = 99,
 }: Props) {

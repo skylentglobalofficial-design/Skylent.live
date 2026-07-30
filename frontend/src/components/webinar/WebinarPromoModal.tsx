@@ -15,23 +15,38 @@ export default function WebinarPromoModal() {
   const location = useLocation();
   const [open, setOpen] = useState<boolean>(false);
 
+  const isHomePage = location.pathname === "/";
   const isWebinarPage =
     location.pathname === "/webinars" ||
     location.pathname === "/webinar" ||
     location.pathname.startsWith("/webinar");
 
   useEffect(() => {
-    if (isWebinarPage) return;
+    if (isHomePage) {
+      // 1. Home Page Popup (only once per session)
+      const homeShown = sessionStorage.getItem("webinar_home_popup_shown");
+      if (!homeShown) {
+        const timer = setTimeout(() => {
+          setOpen(true);
+          sessionStorage.setItem("webinar_home_popup_shown", "done");
+        }, 1500);
+        return () => clearTimeout(timer);
+      }
+    } else if (isWebinarPage) {
+      // 2. Webinar Page Popup (only once per session)
+      const webinarShown = sessionStorage.getItem("webinar_page_popup_shown");
+      if (!webinarShown) {
+        const timer = setTimeout(() => {
+          setOpen(true);
+          sessionStorage.setItem("webinar_page_popup_shown", "done");
+        }, 800);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [isHomePage, isWebinarPage, location.pathname]);
 
-    // Show promo popup after 3 seconds on the page
-    const timer = setTimeout(() => {
-      setOpen(true);
-    }, 3000);
-
-    return () => clearTimeout(timer);
-  }, [isWebinarPage]);
-
-  if (isWebinarPage) {
+  // Do not render anything on any other pages
+  if (!isHomePage && !isWebinarPage) {
     return null;
   }
 
@@ -83,10 +98,10 @@ export default function WebinarPromoModal() {
             {/* Content */}
             <div className="mt-5 space-y-3">
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white leading-tight">
-                AI & Next-Gen Cloud Architecture
+                AI Marketing & Growth Launchpad
               </h2>
               <p className="text-sm text-white/70 leading-relaxed">
-                Join industry architects for an exclusive hands-on session on building enterprise GenAI pipelines and scalable serverless backends.
+                Join growth leaders & AI marketing strategists for an exclusive hands-on session on leveraging GenAI for automated content, campaign optimization, and high-converting marketing funnels.
               </p>
             </div>
 
@@ -151,7 +166,7 @@ export default function WebinarPromoModal() {
                 Upcoming Webinar
               </span>
               <span className="text-xs font-semibold text-white group-hover:text-white transition-colors">
-                AI Masterclass 2026
+                AI Marketing 2026
               </span>
             </div>
           </button>
