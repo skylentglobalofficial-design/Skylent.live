@@ -2,13 +2,112 @@ import { useState } from "react";
 import { BookOpen, CheckCircle2, ClipboardList, FileCheck2 } from "lucide-react";
 
 const activities = [
-  { icon: BookOpen, label: "Lesson content" },
-  { icon: ClipboardList, label: "Assignments" },
-  { icon: FileCheck2, label: "Assessments" },
+  {
+    icon: BookOpen,
+    label: "Lesson content",
+    file: "lesson_01_overview.tsx",
+    language: "TypeScript React",
+    statusTitle: "Lesson activity",
+    statusCopy: "Progress is saved automatically to your account",
+    lines: [
+      [
+        { text: "import", tone: "accent" },
+        { text: " { SkylentOS } ", tone: "default" },
+        { text: "from", tone: "accent" },
+        { text: ' "@skylent/core";', tone: "success" },
+      ],
+      [
+        { text: "export default function", tone: "accent" },
+        { text: " CourseModule", tone: "warning" },
+        { text: "() {" },
+      ],
+      [{ text: "  // Real-time progress and course activity", tone: "muted" }],
+      [
+        { text: "  return", tone: "accent" },
+        { text: " <" },
+        { text: "SkylentOS.Workspace", tone: "info" },
+        { text: " status", tone: "purple" },
+        { text: "=" },
+        { text: '"active"', tone: "success" },
+        { text: " />;" },
+      ],
+      [{ text: "}" }],
+    ],
+  },
+  {
+    icon: ClipboardList,
+    label: "Assignments",
+    file: "assignment_queue.json",
+    language: "Course Tasks",
+    statusTitle: "Assignment activity",
+    statusCopy: "Submissions, due dates, and faculty feedback stay linked",
+    lines: [
+      [{ text: "{" }],
+      [
+        { text: '  "pending"', tone: "accent" },
+        { text: ": " },
+        { text: '"Practical worksheet"', tone: "success" },
+        { text: "," },
+      ],
+      [
+        { text: '  "due"', tone: "accent" },
+        { text: ": " },
+        { text: '"Friday, 6 PM"', tone: "warning" },
+        { text: "," },
+      ],
+      [
+        { text: '  "feedback"', tone: "accent" },
+        { text: ": " },
+        { text: '"Faculty review enabled"', tone: "info" },
+      ],
+      [{ text: "}" }],
+    ],
+  },
+  {
+    icon: FileCheck2,
+    label: "Assessments",
+    file: "assessment_result.yaml",
+    language: "Quiz Engine",
+    statusTitle: "Assessment activity",
+    statusCopy: "Scores and completion status update the learner record",
+    lines: [
+      [
+        { text: "assessment", tone: "accent" },
+        { text: ": module_check" },
+      ],
+      [
+        { text: "questions", tone: "accent" },
+        { text: ": " },
+        { text: "12", tone: "warning" },
+      ],
+      [
+        { text: "passing_score", tone: "accent" },
+        { text: ": " },
+        { text: "70%", tone: "success" },
+      ],
+      [
+        { text: "certificate_ready", tone: "accent" },
+        { text: ": " },
+        { text: "after_completion", tone: "info" },
+      ],
+      [{ text: "status: synced", tone: "success" }],
+    ],
+  },
 ];
+
+const toneClass = {
+  accent: "text-[#ff8068]",
+  default: "text-white/80",
+  success: "text-green-400",
+  warning: "text-amber-300",
+  muted: "text-white/40",
+  info: "text-cyan-300",
+  purple: "text-purple-300",
+} as const;
 
 export default function PracticeSection() {
   const [activeTab, setActiveTab] = useState(0);
+  const active = activities[activeTab];
 
   return (
     <section className="bg-[#050609] py-20 text-white md:py-24 border-b border-white/[0.08]">
@@ -65,40 +164,35 @@ export default function PracticeSection() {
                     <span className="h-2.5 w-2.5 rounded-full bg-red-500/80" />
                     <span className="h-2.5 w-2.5 rounded-full bg-yellow-500/80" />
                     <span className="h-2.5 w-2.5 rounded-full bg-green-500/80" />
-                    <span className="ml-3 text-[11px] text-white/35 font-mono">lesson_01_overview.tsx</span>
+                    <span className="ml-3 text-[11px] text-white/35 font-mono">{active.file}</span>
                   </div>
                   <div className="space-y-2 py-3 font-mono text-[11px] text-white/60">
-                    <div className="flex gap-3">
-                      <span className="text-white/20 select-none">1</span>
-                      <span className="text-[#ff8068]">import</span> <span className="text-white/80">&#123; SkylentOS &#125;</span> <span className="text-[#ff8068]">from</span> <span className="text-green-400">"@skylent/core"</span>;
-                    </div>
-                    <div className="flex gap-3">
-                      <span className="text-white/20 select-none">2</span>
-                      <span className="text-[#ff8068]">export default function</span> <span className="text-amber-300">CourseModule</span>() &#123;
-                    </div>
-                    <div className="flex gap-3">
-                      <span className="text-white/20 select-none">3</span>
-                      <span className="pl-4 text-white/40">// Real-time progress & course activity</span>
-                    </div>
-                    <div className="flex gap-3">
-                      <span className="text-white/20 select-none">4</span>
-                      <span className="pl-4 text-[#ff8068]">return</span> &lt;<span className="text-cyan-300">SkylentOS.Workspace</span> <span className="text-purple-300">status</span>=<span className="text-green-400">"active"</span> /&gt;;
-                    </div>
-                    <div className="flex gap-3">
-                      <span className="text-white/20 select-none">5</span>
-                      &#125;
-                    </div>
+                    {active.lines.map((line, index) => (
+                      <div key={`${active.label}-${index}`} className="flex gap-3">
+                        <span className="text-white/20 select-none">{index + 1}</span>
+                        <span>
+                          {line.map((part, partIndex) => (
+                            <span
+                              key={`${part.text}-${partIndex}`}
+                              className={toneClass[(part.tone ?? "default") as keyof typeof toneClass]}
+                            >
+                              {part.text}
+                            </span>
+                          ))}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                   <div className="flex items-center justify-between text-[10px] text-white/30 border-t border-white/5 pt-2 font-mono">
                     <span>UTF-8</span>
-                    <span>TypeScript React</span>
+                    <span>{active.language}</span>
                   </div>
                 </div>
 
                 <div className="mt-5 flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] p-3.5 transition-colors hover:border-[#ff6545]/30">
                   <div>
-                    <p className="text-xs font-semibold text-white">Lesson activity</p>
-                    <p className="mt-1 text-[11px] text-white/50">Progress is saved automatically to your account</p>
+                    <p className="text-xs font-semibold text-white">{active.statusTitle}</p>
+                    <p className="mt-1 text-[11px] text-white/50">{active.statusCopy}</p>
                   </div>
                   <CheckCircle2 className="h-5 w-5 text-[#ff8068]" />
                 </div>
