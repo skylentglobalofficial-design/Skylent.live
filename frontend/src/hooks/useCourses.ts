@@ -216,6 +216,8 @@ async function fetchCourses(): Promise<DBCourse[]> {
 }
 
 function toCourse(program: PublicProgramApi): DBCourse {
+  const modules = modulesForProgram(program.slug, program.id);
+
   return {
     id: program.id,
     slug: program.slug,
@@ -234,12 +236,120 @@ function toCourse(program: PublicProgramApi): DBCourse {
     status: program.status,
     thumbnail_url: program.thumbnailUrl,
     category: program.category,
-    modules: [],
+    modules,
     labs: [],
     pricing_plans: [],
     starting_price: program.startingPrice,
     dynamicStatus: program.status === "published" ? "live" : "draft",
   };
+}
+
+function lesson(moduleId: string, id: string, title: string, sortOrder: number): DBLesson {
+  return {
+    id,
+    module_id: moduleId,
+    title,
+    video_url: null,
+    content: null,
+    ppt_url: null,
+    sort_order: sortOrder,
+    quizzes: [],
+  };
+}
+
+function moduleTemplate(
+  courseId: string,
+  slug: string,
+  sortOrder: number,
+  title: string,
+  lessons: string[]
+): DBModule {
+  const moduleId = `${courseId}-${slug}`;
+  return {
+    id: moduleId,
+    course_id: courseId,
+    title,
+    sort_order: sortOrder,
+    lessons: lessons.map((lessonTitle, index) =>
+      lesson(moduleId, `${moduleId}-lesson-${index + 1}`, lessonTitle, index + 1)
+    ),
+    quizzes: [],
+    assignments: [],
+  };
+}
+
+function modulesForProgram(slug: string, courseId: string): DBModule[] {
+  if (slug === "cloud-devops-engineering") {
+    return [
+      moduleTemplate(courseId, "cloud-foundations", 1, "Cloud Foundations & Linux Workflow", [
+        "Cloud computing models and deployment patterns",
+        "Linux command line and server access basics",
+        "Networking, DNS, ports and environment setup",
+      ]),
+      moduleTemplate(courseId, "containers", 2, "Docker & Containerization", [
+        "Docker images, containers and registries",
+        "Docker Compose for local service orchestration",
+        "Container logs, volumes and debugging workflow",
+      ]),
+      moduleTemplate(courseId, "ci-cd", 3, "CI/CD and Release Automation", [
+        "Git branching and pull request release flow",
+        "GitHub Actions pipelines for build and test",
+        "Environment variables and deployment secrets",
+      ]),
+      moduleTemplate(courseId, "kubernetes", 4, "Kubernetes & Infrastructure as Code", [
+        "Pods, services, deployments and scaling basics",
+        "Terraform fundamentals for cloud infrastructure",
+        "Monitoring, rollback and production readiness",
+      ]),
+    ];
+  }
+
+  if (slug === "data-science-machine-learning") {
+    return [
+      moduleTemplate(courseId, "python-data", 1, "Python, Data Cleaning & Analysis", [
+        "Python notebooks and data workflow setup",
+        "NumPy and Pandas for tabular data analysis",
+        "Cleaning missing values, outliers and messy datasets",
+      ]),
+      moduleTemplate(courseId, "visualization", 2, "Statistics & Data Visualization", [
+        "Descriptive statistics for real datasets",
+        "Charts, trends and exploratory analysis",
+        "Feature relationships and data storytelling",
+      ]),
+      moduleTemplate(courseId, "machine-learning", 3, "Machine Learning Models", [
+        "Regression and classification model basics",
+        "Training, validation and model evaluation",
+        "Scikit-Learn pipelines and practical tuning",
+      ]),
+      moduleTemplate(courseId, "applied-ml", 4, "Applied ML & Deployment Basics", [
+        "Model packaging and prediction APIs",
+        "Intro to neural networks and PyTorch workflow",
+        "Portfolio project and model documentation",
+      ]),
+    ];
+  }
+
+  if (slug === "full-stack-web-development") {
+    return [
+      moduleTemplate(courseId, "frontend", 1, "Frontend Foundations & Component Systems", [
+        "React component architecture and routing",
+        "TypeScript props, state and hooks",
+        "Reusable UI patterns for production apps",
+      ]),
+      moduleTemplate(courseId, "backend", 2, "Backend APIs & Database Architecture", [
+        "Express REST API structure",
+        "Prisma models, migrations and queries",
+        "Authentication, validation and error handling",
+      ]),
+      moduleTemplate(courseId, "deployment", 3, "Deployment & Project Delivery", [
+        "Dockerized local development workflow",
+        "Frontend and backend environment setup",
+        "Production deployment and release checklist",
+      ]),
+    ];
+  }
+
+  return [];
 }
 
 export function useCourses() {
