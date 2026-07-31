@@ -318,7 +318,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     [organizationName],
   );
 
-  const userRole = (user?.role || "student") as UserRole;
+  // Normalize API enums (SUPER_ADMIN) and UI roles (super_admin) for nav filters
+  const userRole = String(user?.role || "student")
+    .trim()
+    .toLowerCase()
+    .replace(/^org_admin$/, "admin")
+    .replace(/^faculty$/, "teacher") as UserRole;
 
   const filteredSections = useMemo(() => {
     return sidebardata.sections
@@ -354,15 +359,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <TeamSwitcher
           teams={teams}
           yearName={
-            user?.role === "super_admin" || user?.role === "SUPER_ADMIN"
+            userRole === "super_admin"
               ? "Super Admin"
-              : user?.role === "open_student"
+              : userRole === "open_student"
               ? "Certificate courses"
               : year?.name || "Academic year"
           }
         />
       </SidebarHeader>
-      <SidebarContent className="gap-0 px-2 py-3">
+      <SidebarContent className="gap-0 overflow-y-auto px-2 py-3">
         <NavMain sections={filteredSections} />
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border/60 gap-2">

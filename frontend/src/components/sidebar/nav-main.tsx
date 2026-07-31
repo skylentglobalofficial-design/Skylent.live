@@ -7,6 +7,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { Link } from "react-router";
 import { cn } from "@/lib/utils";
@@ -24,10 +25,16 @@ type NavSection = {
 };
 
 /**
- * Sectioned flat nav (Physics Wallah–style):
- * uppercase group labels + icon rows + soft active pill.
+ * Sectioned flat nav.
+ * On mobile, selecting a tab navigates and closes the drawer.
  */
 export function NavMain({ sections }: { sections: NavSection[] }) {
+  const { isMobile, setOpenMobile } = useSidebar();
+
+  const closeMobileNav = () => {
+    if (isMobile) setOpenMobile(false);
+  };
+
   return (
     <>
       {sections.map((section) => (
@@ -43,18 +50,21 @@ export function NavMain({ sections }: { sections: NavSection[] }) {
                   tooltip={item.title}
                   isActive={item.isActive}
                   className={cn(
-                    "h-9 rounded-lg px-2.5 transition-colors",
+                    "h-10 rounded-lg px-2.5 transition-colors md:h-9",
                     "hover:bg-primary/8 hover:text-foreground",
                     item.isActive &&
-                      "bg-primary/12 text-primary font-medium shadow-none hover:bg-primary/15 hover:text-primary",
+                      "bg-primary/12 text-primary font-medium shadow-none hover:bg-primary/15 hover:text-primary"
                   )}
                 >
-                  <Link to={item.url || "/dashboard"}>
+                  <Link
+                    to={item.url || "/dashboard"}
+                    onClick={closeMobileNav}
+                  >
                     {item.icon && (
                       <item.icon
                         className={cn(
                           "size-4 shrink-0",
-                          item.isActive ? "text-primary" : "text-muted-foreground",
+                          item.isActive ? "text-primary" : "text-muted-foreground"
                         )}
                       />
                     )}
