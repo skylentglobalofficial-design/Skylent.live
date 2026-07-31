@@ -206,13 +206,13 @@ const DEFAULT_COURSES: DBCourse[] = [
 async function fetchCourses(): Promise<DBCourse[]> {
   try {
     const res = await api.get("/public/programs");
-    if (Array.isArray(res.data) && res.data.length > 0) {
+    if (Array.isArray(res.data)) {
       return res.data.map(toCourse);
     }
   } catch {
-    // Fallback to default public courses array
+    return DEFAULT_COURSES;
   }
-  return DEFAULT_COURSES;
+  return [];
 }
 
 function toCourse(program: PublicProgramApi): DBCourse {
