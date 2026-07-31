@@ -10,9 +10,12 @@ interface FormData {
 
 type FormStatus = "idle" | "submitting" | "success" | "error";
 
+const fieldClass =
+  "mt-1.5 w-full rounded-xl border border-white/10 bg-black/25 px-4 py-3 text-sm text-white placeholder:text-white/35 transition-all focus:border-[#ff7558]/50 focus:outline-none focus:ring-2 focus:ring-[#ff7558]/30";
+
 /**
- * Mirrors Skylent-platform marketing contact form:
- * name, email, phone, message + success/error states.
+ * Contact form — name, email, phone, message.
+ * Theme: orange + black (site-wide).
  */
 export function ContactForm() {
   const [formData, setFormData] = useState<FormData>({
@@ -49,7 +52,7 @@ export function ContactForm() {
 
   if (status === "success") {
     return (
-      <div className="mt-6 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-6 text-center backdrop-blur-md">
+      <div className="mt-6 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-6 text-center">
         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -65,18 +68,18 @@ export function ContactForm() {
             />
           </svg>
         </div>
-        <h3 className="text-lg font-bold text-emerald-300">
-          Message Sent Successfully!
+        <h3 className="text-lg font-semibold text-emerald-300">
+          Message sent successfully!
         </h3>
-        <p className="mt-2 text-sm text-emerald-200/80">
+        <p className="mt-2 text-sm text-emerald-200/75">
           Thank you for reaching out. We&apos;ll get back to you within 24 hours.
         </p>
         <button
           type="button"
           onClick={() => setStatus("idle")}
-          className="mt-5 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition-all hover:bg-emerald-500"
+          className="mt-5 rounded-xl bg-[#ff6545] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_30px_rgba(255,101,69,0.25)] transition-all hover:bg-[#ed5638]"
         >
-          Send Another Message
+          Send another message
         </button>
       </div>
     );
@@ -85,8 +88,8 @@ export function ContactForm() {
   return (
     <form onSubmit={handleSubmit} className="mt-6 space-y-5">
       <div>
-        <label htmlFor="contact-name" className="block text-sm font-medium text-slate-200">
-          Full Name <span className="text-red-400">*</span>
+        <label htmlFor="contact-name" className="block text-sm font-medium text-white/75">
+          Full name <span className="text-[#ff8068]">*</span>
         </label>
         <input
           id="contact-name"
@@ -96,13 +99,13 @@ export function ContactForm() {
           value={formData.name}
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
           placeholder="Your full name"
-          className="mt-1.5 w-full rounded-xl border border-slate-700/80 bg-slate-950/60 px-4 py-3 text-sm text-white placeholder:text-slate-500 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+          className={fieldClass}
         />
       </div>
 
       <div>
-        <label htmlFor="contact-email" className="block text-sm font-medium text-slate-200">
-          Email Address <span className="text-red-400">*</span>
+        <label htmlFor="contact-email" className="block text-sm font-medium text-white/75">
+          Email address <span className="text-[#ff8068]">*</span>
         </label>
         <input
           id="contact-email"
@@ -112,13 +115,13 @@ export function ContactForm() {
           value={formData.email}
           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
           placeholder="you@example.com"
-          className="mt-1.5 w-full rounded-xl border border-slate-700/80 bg-slate-950/60 px-4 py-3 text-sm text-white placeholder:text-slate-500 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+          className={fieldClass}
         />
       </div>
 
       <div>
-        <label htmlFor="contact-phone" className="block text-sm font-medium text-slate-200">
-          Contact Number <span className="text-red-400">*</span>
+        <label htmlFor="contact-phone" className="block text-sm font-medium text-white/75">
+          Contact number <span className="text-[#ff8068]">*</span>
         </label>
         <input
           id="contact-phone"
@@ -128,13 +131,13 @@ export function ContactForm() {
           value={formData.phone}
           onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
           placeholder="+91 6370044001"
-          className="mt-1.5 w-full rounded-xl border border-slate-700/80 bg-slate-950/60 px-4 py-3 text-sm text-white placeholder:text-slate-500 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+          className={fieldClass}
         />
       </div>
 
       <div>
-        <label htmlFor="contact-message" className="block text-sm font-medium text-slate-200">
-          Your Message / Query <span className="text-red-400">*</span>
+        <label htmlFor="contact-message" className="block text-sm font-medium text-white/75">
+          Your message / query <span className="text-[#ff8068]">*</span>
         </label>
         <textarea
           id="contact-message"
@@ -144,12 +147,12 @@ export function ContactForm() {
           value={formData.message}
           onChange={(e) => setFormData({ ...formData, message: e.target.value })}
           placeholder="Tell us what you need help with..."
-          className="mt-1.5 w-full resize-none rounded-xl border border-slate-700/80 bg-slate-950/60 px-4 py-3 text-sm text-white placeholder:text-slate-500 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+          className={`${fieldClass} resize-none`}
         />
       </div>
 
       {status === "error" && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-sm text-red-300 backdrop-blur-md">
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-sm text-red-300">
           {errorMessage}
         </div>
       )}
@@ -157,7 +160,7 @@ export function ContactForm() {
       <button
         type="submit"
         disabled={status === "submitting"}
-        className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-3.5 text-base font-semibold text-white shadow-lg shadow-blue-600/20 transition-all hover:from-blue-500 hover:to-indigo-500 hover:shadow-blue-500/30 disabled:cursor-not-allowed disabled:opacity-60"
+        className="w-full rounded-xl bg-gradient-to-r from-[#ff6545] via-[#ff7558] to-[#ed5638] px-6 py-3.5 text-base font-semibold text-white shadow-[0_14px_40px_rgba(255,101,69,0.28)] transition-all hover:shadow-[0_16px_45px_rgba(255,101,69,0.4)] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {status === "submitting" ? (
           <span className="inline-flex items-center justify-center gap-2">
@@ -179,7 +182,7 @@ export function ContactForm() {
             Sending...
           </span>
         ) : (
-          "Send Message"
+          "Send message"
         )}
       </button>
     </form>
