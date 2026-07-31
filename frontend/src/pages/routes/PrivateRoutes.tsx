@@ -5,6 +5,7 @@ import { Navigate, Outlet, useLocation } from "react-router";
 import { Loader2 } from "lucide-react"; // Optional: for loading spinner
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/sidebar/AppSidebar";
+import { DashboardHeader } from "@/components/sidebar/DashboardHeader";
 
 const PrivateRoutes = () => {
   const { loading, user, year } = useAuth();
@@ -67,8 +68,11 @@ const PrivateRoutes = () => {
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset>
-        <Outlet />
+      <SidebarInset className="min-w-0 overflow-x-hidden">
+        <DashboardHeader />
+        <div className="min-w-0 flex-1">
+          <Outlet />
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );
