@@ -14,7 +14,6 @@ import {
   FlaskConical,
   GraduationCap,
   Play,
-  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Layout from "@/components/Layout";
@@ -435,17 +434,6 @@ const CourseDetail = () => {
               <p className="text-white/60 text-base mb-8">
                 When certificate issuance is enabled and the completion requirements are met, the credential receives a unique ID that can be validated on this site.
               </p>
-              <div className="rounded-xl border border-white/10 bg-[#0a0b10] p-6 text-left">
-                <div className="flex items-start gap-3">
-                  <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#ff8068]" />
-                  <div>
-                    <h3 className="text-sm font-semibold text-white">Public verification</h3>
-                    <p className="mt-1 text-sm leading-6 text-white/60">
-                      Issued certificates use a unique record that can be checked on the verification page.
-                    </p>
-                  </div>
-                </div>
-              </div>
             </div>
           )}
 
