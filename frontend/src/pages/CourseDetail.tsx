@@ -70,38 +70,51 @@ const CourseDetail = () => {
   const enrolled = enrollments?.some((e) => e.course_id === course.id);
   const plans = course.pricing_plans ?? [];
   const freePlan = plans.find((plan) => plan.price === 0);
-  const displayPlans = freePlan
-    ? []
-    : [
-        {
-          id: "basic-to-intermediate",
-          plan_name: "Basic to Intermediate",
-          price: 9999,
-          original_price: null,
-          is_popular: false,
-          features: [
-            "Foundation and intermediate curriculum",
-            "Guided assignments and assessments",
-            "Certificate after eligible completion",
-          ],
-        },
-        {
-          id: "basic-to-advanced",
-          plan_name: "Basic to Advanced",
-          price: 19999,
-          original_price: null,
-          is_popular: true,
-          features: [
-            "Complete advanced curriculum",
-            "Virtual labs and portfolio-ready work",
-            "Job-readiness and career opportunity support",
-          ],
-        },
-      ];
+  // Prefer Super Admin–configured plans; fall back to default marketing plans
+  const displayPlans =
+    freePlan
+      ? []
+      : plans.length > 0
+        ? plans.map((plan) => ({
+            id: plan.id,
+            plan_name: plan.plan_name,
+            price: plan.price,
+            original_price: plan.original_price,
+            is_popular: plan.is_popular,
+            features: plan.features ?? [],
+          }))
+        : [
+            {
+              id: "basic-to-intermediate",
+              plan_name: "Basic to Intermediate",
+              price: 9999,
+              original_price: null as number | null,
+              is_popular: false,
+              features: [
+                "Foundation and intermediate curriculum",
+                "Guided assignments and assessments",
+                "Certificate after eligible completion",
+              ],
+            },
+            {
+              id: "basic-to-advanced",
+              plan_name: "Basic to Advanced",
+              price: 19999,
+              original_price: null as number | null,
+              is_popular: true,
+              features: [
+                "Complete advanced curriculum",
+                "Virtual labs and portfolio-ready work",
+                "Job-readiness and career opportunity support",
+              ],
+            },
+          ];
   const skills = course.skills ?? [];
+  const highlights = course.highlights ?? [];
   const totalLessons = course.modules.reduce((s, m) => s + m.lessons.length, 0);
   const isProfessional = course.category === "professional";
   const publishedLabs = resolveSavedLabs(course, course.labs).filter((lab) => lab.status === "published");
+  const certificate = course.certificate;
 
   const handleFreeEnroll = async () => {
     if (role === "guest") { navigate("/login"); return; }
@@ -235,6 +248,22 @@ const CourseDetail = () => {
                 <p className="text-white/60 leading-relaxed mb-8 text-lg">
                   {course.description || course.short_desc}
                 </p>
+
+                {highlights.length > 0 && (
+                  <div className="mb-10">
+                    <h3 className="text-xl font-semibold text-white mb-4">
+                      {isProfessional ? "What you will learn" : "Highlights"}
+                    </h3>
+                    <ul className="space-y-3">
+                      {highlights.map((item) => (
+                        <li key={item} className="flex gap-3 text-sm text-white/70">
+                          <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#ff8068]" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
                 {/* Tools & Technologies */}
                 {skills.length > 0 && (
@@ -430,10 +459,23 @@ const CourseDetail = () => {
               <div className="w-14 h-14 rounded-xl bg-[#ff6545]/10 flex items-center justify-center mx-auto mb-5">
                 <Award className="w-6 h-6 text-[#ff8068]" />
               </div>
-              <h2 className="text-2xl md:text-3xl font-semibold text-white mb-3">Certificate of completion</h2>
+              <h2 className="text-2xl md:text-3xl font-semibold text-white mb-3">
+                {certificate?.title?.trim() || "Certificate of completion"}
+              </h2>
               <p className="text-white/60 text-base mb-8">
-                When certificate issuance is enabled and the completion requirements are met, the credential receives a unique ID that can be validated on this site.
+                {certificate?.description?.trim() ||
+                  "When certificate issuance is enabled and the completion requirements are met, the credential receives a unique ID that can be validated on this site."}
               </p>
+              {(certificate?.highlights?.length ?? 0) > 0 && (
+                <ul className="mx-auto max-w-md space-y-3 text-left">
+                  {certificate!.highlights!.map((item) => (
+                    <li key={item} className="flex gap-3 text-sm text-white/70">
+                      <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#ff8068]" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
 

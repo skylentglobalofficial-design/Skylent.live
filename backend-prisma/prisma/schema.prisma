@@ -1799,6 +1799,14 @@ model PublicProgram {
   thumbnailUrl  String?
   startingPrice Int?
   sortOrder     Int      @default(0)
+  /// Curriculum: [{ title, lessons: string[] }]
+  curriculum    Json?
+  /// Certificate tab: { title?, description?, highlights?: string[] }
+  certificate   Json?
+  /// Overview plans: [{ planName, price, originalPrice?, features: string[], isPopular? }]
+  pricingPlans  Json?
+  /// Overview "what you will learn" bullets
+  highlights    String[] @default([])
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
