@@ -207,28 +207,70 @@ export default function PlatformPrograms() {
     }
   };
 
+  const renderActions = (program: ProgramRow, fullWidth = false) => (
+    <div
+      className={
+        fullWidth
+          ? "grid grid-cols-1 gap-2 sm:grid-cols-2"
+          : "flex flex-wrap justify-end gap-2"
+      }
+    >
+      {program.status !== "published" ? (
+        <Button
+          size="sm"
+          className={fullWidth ? "w-full min-h-10" : undefined}
+          onClick={() => setStatus(program, "published")}
+        >
+          Publish
+        </Button>
+      ) : (
+        <Button
+          size="sm"
+          variant="outline"
+          className={fullWidth ? "w-full min-h-10" : undefined}
+          onClick={() => setStatus(program, "draft")}
+        >
+          Unpublish
+        </Button>
+      )}
+      <Button
+        size="sm"
+        variant="secondary"
+        className={fullWidth ? "w-full min-h-10 sm:col-span-2" : undefined}
+        onClick={() => openEdit(program)}
+      >
+        Edit
+      </Button>
+    </div>
+  );
+
   return (
-    <div className="space-y-6 p-6 md:p-8">
+    <div className="space-y-6 p-4 sm:p-6 md:p-8">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Programs</h1>
-          <p className="text-muted-foreground">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Programs</h1>
+          <p className="text-sm text-muted-foreground sm:text-base">
             Manage the public programs shown on the /programs page.
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={loadPrograms} disabled={loading}>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Button
+            variant="outline"
+            className="w-full min-h-10 sm:w-auto"
+            onClick={loadPrograms}
+            disabled={loading}
+          >
             <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </Button>
-          <Button onClick={openCreate}>
+          <Button className="w-full min-h-10 sm:w-auto" onClick={openCreate}>
             <Plus className="mr-2 h-4 w-4" />
             New program
           </Button>
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-3 grid-cols-1 xs:grid-cols-3 sm:grid-cols-3">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Total programs</CardTitle>
@@ -253,8 +295,8 @@ export default function PlatformPrograms() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <BookOpen className="h-5 w-5" /> Public catalog
+          <CardTitle className="flex items-center gap-2 text-lg sm:text-xl">
+            <BookOpen className="h-5 w-5 shrink-0" /> Public catalog
           </CardTitle>
           <CardDescription>
             Published rows appear on the public program catalogue. Drafts stay hidden.
@@ -266,69 +308,105 @@ export default function PlatformPrograms() {
               <Loader2 className="h-4 w-4 animate-spin" /> Loading programs
             </div>
           ) : programs.length === 0 ? (
-            <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+            <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground sm:p-8">
               No programs yet. Create one, fill the card details, then publish it.
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Program</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Duration</TableHead>
-                  <TableHead>Price</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              {/* Mobile: stacked cards so Publish / Unpublish never clip off-screen */}
+              <div className="space-y-3 md:hidden">
                 {programs.map((program) => (
-                  <TableRow key={program.id}>
-                    <TableCell>
-                      <div className="font-medium">{program.title}</div>
-                      <div className="text-xs text-muted-foreground">/{program.slug}</div>
-                    </TableCell>
-                    <TableCell className="capitalize">{program.category}</TableCell>
-                    <TableCell>{program.duration || "Not set"}</TableCell>
-                    <TableCell>
-                      {typeof program.startingPrice === "number"
-                        ? `₹${program.startingPrice.toLocaleString("en-IN")}`
-                        : "Enquire"}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={statusVariant(program.status)}>{program.status}</Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex flex-wrap justify-end gap-2">
-                        {program.status !== "published" && (
-                          <Button size="sm" onClick={() => setStatus(program, "published")}>
-                            Publish
-                          </Button>
-                        )}
-                        {program.status === "published" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setStatus(program, "draft")}
-                          >
-                            Unpublish
-                          </Button>
-                        )}
-                        <Button size="sm" variant="secondary" onClick={() => openEdit(program)}>
-                          Edit
-                        </Button>
+                  <div
+                    key={program.id}
+                    className="rounded-xl border border-border bg-card p-4 shadow-sm"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold leading-snug break-words">{program.title}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground break-all">
+                          /{program.slug}
+                        </p>
                       </div>
-                    </TableCell>
-                  </TableRow>
+                      <Badge variant={statusVariant(program.status)} className="shrink-0 capitalize">
+                        {program.status}
+                      </Badge>
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                      <div>
+                        <span className="block text-[11px] uppercase tracking-wide opacity-70">
+                          Category
+                        </span>
+                        <span className="capitalize text-foreground">{program.category}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[11px] uppercase tracking-wide opacity-70">
+                          Duration
+                        </span>
+                        <span className="text-foreground">{program.duration || "Not set"}</span>
+                      </div>
+                      <div className="col-span-2">
+                        <span className="block text-[11px] uppercase tracking-wide opacity-70">
+                          Price
+                        </span>
+                        <span className="text-foreground">
+                          {typeof program.startingPrice === "number"
+                            ? `₹${program.startingPrice.toLocaleString("en-IN")}`
+                            : "Enquire"}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="mt-4 border-t border-border pt-3">
+                      {renderActions(program, true)}
+                    </div>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+
+              {/* Desktop / tablet: table */}
+              <div className="hidden md:block overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Program</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Duration</TableHead>
+                      <TableHead>Price</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right min-w-[200px]">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {programs.map((program) => (
+                      <TableRow key={program.id}>
+                        <TableCell>
+                          <div className="font-medium">{program.title}</div>
+                          <div className="text-xs text-muted-foreground">/{program.slug}</div>
+                        </TableCell>
+                        <TableCell className="capitalize">{program.category}</TableCell>
+                        <TableCell>{program.duration || "Not set"}</TableCell>
+                        <TableCell>
+                          {typeof program.startingPrice === "number"
+                            ? `₹${program.startingPrice.toLocaleString("en-IN")}`
+                            : "Enquire"}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={statusVariant(program.status)}>{program.status}</Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {renderActions(program, false)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-2xl overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>{editing ? "Edit program" : "Create program"}</DialogTitle>
             <DialogDescription>
@@ -502,11 +580,15 @@ export default function PlatformPrograms() {
             </div>
           </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setFormOpen(false)}>
+          <DialogFooter className="flex-col gap-2 sm:flex-row">
+            <Button
+              variant="outline"
+              className="w-full min-h-10 sm:w-auto"
+              onClick={() => setFormOpen(false)}
+            >
               Cancel
             </Button>
-            <Button onClick={saveProgram} disabled={saving}>
+            <Button className="w-full min-h-10 sm:w-auto" onClick={saveProgram} disabled={saving}>
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
             </Button>
           </DialogFooter>
