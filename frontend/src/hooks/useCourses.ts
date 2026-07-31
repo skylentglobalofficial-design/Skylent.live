@@ -32,6 +32,13 @@ export interface DBCourse {
   pricing_plans: DBPricingPlan[];
   starting_price: number | null;
   dynamicStatus: "live" | "ready" | "draft";
+  /** Overview bullets from Super Admin */
+  highlights?: string[];
+  certificate?: {
+    title?: string;
+    description?: string;
+    highlights?: string[];
+  } | null;
 }
 
 interface PublicProgramApi {
@@ -48,6 +55,20 @@ interface PublicProgramApi {
   category: string;
   thumbnailUrl: string | null;
   startingPrice: number | null;
+  curriculum?: { title: string; lessons: string[] }[] | null;
+  certificate?: {
+    title?: string;
+    description?: string;
+    highlights?: string[];
+  } | null;
+  pricingPlans?: {
+    planName: string;
+    price: number;
+    originalPrice?: number | null;
+    features?: string[];
+    isPopular?: boolean;
+  }[] | null;
+  highlights?: string[];
 }
 
 export interface DBModule {
@@ -215,8 +236,45 @@ async function fetchCourses(): Promise<DBCourse[]> {
   return [];
 }
 
+function curriculumToModules(
+  courseId: string,
+  curriculum: { title: string; lessons: string[] }[] | null | undefined
+): DBModule[] | null {
+  if (!curriculum || !Array.isArray(curriculum) || curriculum.length === 0) {
+    return null;
+  }
+  return curriculum.map((mod, index) =>
+    moduleTemplate(
+      courseId,
+      `m${index + 1}`,
+      index + 1,
+      mod.title,
+      Array.isArray(mod.lessons) ? mod.lessons : []
+    )
+  );
+}
+
+function plansFromApi(
+  courseId: string,
+  plans: PublicProgramApi["pricingPlans"]
+): DBPricingPlan[] {
+  if (!plans || !Array.isArray(plans) || plans.length === 0) return [];
+  return plans.map((plan, index) => ({
+    id: `${courseId}-plan-${index + 1}`,
+    course_id: courseId,
+    plan_name: plan.planName,
+    price: plan.price,
+    original_price: plan.originalPrice ?? null,
+    features: plan.features ?? [],
+    is_popular: Boolean(plan.isPopular),
+    sort_order: index + 1,
+  }));
+}
+
 function toCourse(program: PublicProgramApi): DBCourse {
-  const modules = modulesForProgram(program.slug, program.id);
+  const fromDb = curriculumToModules(program.id, program.curriculum);
+  const modules = fromDb ?? modulesForProgram(program.slug, program.id);
+  const pricing_plans = plansFromApi(program.id, program.pricingPlans);
 
   return {
     id: program.id,
@@ -238,9 +296,11 @@ function toCourse(program: PublicProgramApi): DBCourse {
     category: program.category,
     modules,
     labs: [],
-    pricing_plans: [],
+    pricing_plans,
     starting_price: program.startingPrice,
     dynamicStatus: program.status === "published" ? "live" : "draft",
+    highlights: program.highlights ?? [],
+    certificate: program.certificate ?? null,
   };
 }
 

@@ -1,5 +1,25 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { ApiError } from "../lib/api-error.js";
+
+export type CurriculumModule = {
+  title: string;
+  lessons: string[];
+};
+
+export type CertificateInfo = {
+  title?: string;
+  description?: string;
+  highlights?: string[];
+};
+
+export type PricingPlanInfo = {
+  planName: string;
+  price: number;
+  originalPrice?: number | null;
+  features?: string[];
+  isPopular?: boolean;
+};
 
 type ProgramInput = {
   slug: string;
@@ -15,6 +35,10 @@ type ProgramInput = {
   thumbnailUrl?: string | null;
   startingPrice?: number | null;
   sortOrder?: number;
+  curriculum?: CurriculumModule[] | null;
+  certificate?: CertificateInfo | null;
+  pricingPlans?: PricingPlanInfo[] | null;
+  highlights?: string[];
 };
 
 const selectProgram = {
@@ -32,9 +56,82 @@ const selectProgram = {
   thumbnailUrl: true,
   startingPrice: true,
   sortOrder: true,
+  curriculum: true,
+  certificate: true,
+  pricingPlans: true,
+  highlights: true,
   createdAt: true,
   updatedAt: true,
 } as const;
+
+function cleanCurriculum(raw: unknown): CurriculumModule[] | null {
+  if (raw == null) return null;
+  if (!Array.isArray(raw)) return null;
+  const modules = raw
+    .map((item) => {
+      if (!item || typeof item !== "object") return null;
+      const row = item as Record<string, unknown>;
+      const title = String(row.title || "").trim();
+      if (!title) return null;
+      const lessons = Array.isArray(row.lessons)
+        ? row.lessons.map((l) => String(l || "").trim()).filter(Boolean)
+        : [];
+      return { title, lessons };
+    })
+    .filter(Boolean) as CurriculumModule[];
+  return modules;
+}
+
+function cleanCertificate(raw: unknown): CertificateInfo | null {
+  if (raw == null) return null;
+  if (typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const title = row.title != null ? String(row.title).trim() : undefined;
+  const description =
+    row.description != null ? String(row.description).trim() : undefined;
+  const highlights = Array.isArray(row.highlights)
+    ? row.highlights.map((h) => String(h || "").trim()).filter(Boolean)
+    : undefined;
+  if (!title && !description && (!highlights || highlights.length === 0)) {
+    return null;
+  }
+  return { title, description, highlights };
+}
+
+function cleanPricingPlans(raw: unknown): PricingPlanInfo[] | null {
+  if (raw == null) return null;
+  if (!Array.isArray(raw)) return null;
+  const plans = raw
+    .map((item) => {
+      if (!item || typeof item !== "object") return null;
+      const row = item as Record<string, unknown>;
+      const planName = String(row.planName || row.plan_name || "").trim();
+      if (!planName) return null;
+      const price = Number(row.price);
+      if (!Number.isFinite(price) || price < 0) return null;
+      const originalRaw = row.originalPrice ?? row.original_price;
+      const originalPrice =
+        originalRaw === null || originalRaw === undefined || originalRaw === ""
+          ? null
+          : Number(originalRaw);
+      const features = Array.isArray(row.features)
+        ? row.features.map((f) => String(f || "").trim()).filter(Boolean)
+        : [];
+      const isPopular = Boolean(row.isPopular ?? row.is_popular);
+      return {
+        planName,
+        price: Math.round(price),
+        originalPrice:
+          originalPrice != null && Number.isFinite(originalPrice)
+            ? Math.round(originalPrice)
+            : null,
+        features,
+        isPopular,
+      };
+    })
+    .filter(Boolean) as PricingPlanInfo[];
+  return plans;
+}
 
 function cleanProgramInput(input: ProgramInput) {
   return {
@@ -51,6 +148,10 @@ function cleanProgramInput(input: ProgramInput) {
     thumbnailUrl: input.thumbnailUrl?.trim() || null,
     startingPrice: input.startingPrice ?? null,
     sortOrder: input.sortOrder ?? 0,
+    curriculum: cleanCurriculum(input.curriculum),
+    certificate: cleanCertificate(input.certificate),
+    pricingPlans: cleanPricingPlans(input.pricingPlans),
+    highlights: (input.highlights ?? []).map((h) => h.trim()).filter(Boolean),
   };
 }
 
@@ -69,12 +170,40 @@ export function listAdminPrograms() {
   });
 }
 
+export async function getPublicProgramBySlug(slug: string) {
+  const program = await prisma.publicProgram.findFirst({
+    where: { slug, status: "published" },
+    select: selectProgram,
+  });
+  if (!program) throw ApiError.notFound("Program not found");
+  return program;
+}
+
 export async function createPublicProgram(input: ProgramInput) {
-  const data = cleanProgramInput(input);
-  const existing = await prisma.publicProgram.findUnique({ where: { slug: data.slug } });
+  const cleaned = cleanProgramInput(input);
+  const existing = await prisma.publicProgram.findUnique({ where: { slug: cleaned.slug } });
   if (existing) {
     throw ApiError.conflict("A program with this slug already exists", { field: "slug" });
   }
+  const data: Prisma.PublicProgramCreateInput = {
+    slug: cleaned.slug,
+    title: cleaned.title,
+    shortDesc: cleaned.shortDesc,
+    description: cleaned.description,
+    icon: cleaned.icon,
+    duration: cleaned.duration,
+    projects: cleaned.projects,
+    skills: cleaned.skills,
+    status: cleaned.status,
+    category: cleaned.category,
+    thumbnailUrl: cleaned.thumbnailUrl,
+    startingPrice: cleaned.startingPrice,
+    sortOrder: cleaned.sortOrder,
+    curriculum: cleaned.curriculum ?? undefined,
+    certificate: cleaned.certificate ?? undefined,
+    pricingPlans: cleaned.pricingPlans ?? undefined,
+    highlights: cleaned.highlights,
+  };
   return prisma.publicProgram.create({ data, select: selectProgram });
 }
 
@@ -105,6 +234,25 @@ export async function updatePublicProgram(id: string, input: Partial<ProgramInpu
   if (input.thumbnailUrl !== undefined) data.thumbnailUrl = input.thumbnailUrl?.trim() || null;
   if (input.startingPrice !== undefined) data.startingPrice = input.startingPrice;
   if (input.sortOrder !== undefined) data.sortOrder = input.sortOrder;
+  if (input.curriculum !== undefined) {
+    const curriculum = cleanCurriculum(input.curriculum);
+    data.curriculum = curriculum === null ? Prisma.DbNull : curriculum;
+  }
+  if (input.certificate !== undefined) {
+    const certificate = cleanCertificate(input.certificate);
+    data.certificate = certificate === null ? Prisma.DbNull : certificate;
+  }
+  if (input.pricingPlans !== undefined) {
+    const pricingPlans = cleanPricingPlans(input.pricingPlans);
+    data.pricingPlans = pricingPlans === null ? Prisma.DbNull : pricingPlans;
+  }
+  if (input.highlights !== undefined) {
+    data.highlights = input.highlights.map((h) => h.trim()).filter(Boolean);
+  }
 
-  return prisma.publicProgram.update({ where: { id }, data, select: selectProgram });
+  return prisma.publicProgram.update({
+    where: { id },
+    data: data as Prisma.PublicProgramUpdateInput,
+    select: selectProgram,
+  });
 }
