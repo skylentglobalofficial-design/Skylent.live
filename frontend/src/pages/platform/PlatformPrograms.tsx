@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { BookOpen, Loader2, Plus, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api";
@@ -91,6 +92,7 @@ function statusVariant(status: ProgramStatus): "default" | "secondary" | "outlin
 }
 
 export default function PlatformPrograms() {
+  const queryClient = useQueryClient();
   const [programs, setPrograms] = useState<ProgramRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
@@ -118,6 +120,11 @@ export default function PlatformPrograms() {
   useEffect(() => {
     loadPrograms();
   }, [loadPrograms]);
+
+  const refreshPrograms = useCallback(async () => {
+    await loadPrograms();
+    await queryClient.invalidateQueries({ queryKey: ["courses"] });
+  }, [loadPrograms, queryClient]);
 
   const openCreate = () => {
     setEditing(null);
@@ -182,7 +189,7 @@ export default function PlatformPrograms() {
         toast.success("Program created");
       }
       setFormOpen(false);
-      await loadPrograms();
+      await refreshPrograms();
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Save failed");
     } finally {
@@ -194,7 +201,7 @@ export default function PlatformPrograms() {
     try {
       await api.patch(`/admin/programs/${program.id}`, { status });
       toast.success(status === "published" ? "Program published" : "Program updated");
-      await loadPrograms();
+      await refreshPrograms();
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Status update failed");
     }
