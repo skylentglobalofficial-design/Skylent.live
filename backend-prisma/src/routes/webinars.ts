@@ -169,6 +169,8 @@ function emptyToNull<T extends Record<string, unknown>>(obj: T) {
 
 router.post(
   "/webinars/dev/reset-registration",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
   authRateLimiter,
   validate({
     body: z.object({
@@ -181,8 +183,8 @@ router.post(
   }),
   async (req, res, next) => {
     try {
-      if (process.env.STAGE === "production") {
-        res.status(403).json({ status: 403, message: "Not available in production" });
+      if (process.env.STAGE !== "development") {
+        res.status(403).json({ status: 403, message: "Not available outside development" });
         return;
       }
       const data = await devResetRegistration({
