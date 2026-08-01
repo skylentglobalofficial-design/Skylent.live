@@ -15,15 +15,17 @@ export default function LearnerSettings() {
   return (
     <div className="space-y-6 p-4 sm:p-6 md:p-8">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-        <p className="mt-1 text-muted-foreground">
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          Settings
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground sm:text-base">
           Your account profile on Skylent LMS
         </p>
       </div>
 
-      <Card className="max-w-xl">
+      <Card className="max-w-xl border-border bg-card shadow-sm">
         <CardHeader>
-          <CardTitle className="text-lg">Profile</CardTitle>
+          <CardTitle className="text-lg text-foreground">Profile</CardTitle>
           <CardDescription>
             Contact support if you need to change your email.
           </CardDescription>

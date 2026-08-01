@@ -145,8 +145,8 @@ export default function Dashboard() {
     const quote = quotes[new Date().getDate() % quotes.length];
 
     return (
-      <div className="flex-1 space-y-6 p-4 sm:p-6 md:p-8 pt-4 sm:pt-6 bg-background min-h-screen">
-        <div className="rounded-2xl border border-border/70 bg-card/80 px-5 py-7 sm:px-8 sm:py-9 shadow-sm">
+      <div className="flex-1 space-y-6 bg-background p-4 pt-4 sm:p-6 sm:pt-6 md:p-8 min-h-screen">
+        <div className="rounded-2xl border border-border bg-card px-5 py-7 shadow-sm sm:px-8 sm:py-9">
           <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             {personalGreeting(user?.name)}{" "}
             <span className="inline-block" aria-hidden>
@@ -158,7 +158,7 @@ export default function Dashboard() {
           </p>
         </div>
 
-        <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
             {
               label: "Courses Enrolled",
@@ -179,12 +179,12 @@ export default function Dashboard() {
           ].map((stat) => (
             <div
               key={stat.label}
-              className="rounded-2xl border border-border/70 bg-card/70 px-4 py-5 sm:px-5"
+              className="rounded-2xl border border-border bg-card px-4 py-5 shadow-sm sm:px-5"
             >
               <p className="text-xs font-medium text-muted-foreground sm:text-sm">
                 {stat.label}
               </p>
-              <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight">
+              <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight text-foreground">
                 {stat.value}
               </p>
             </div>
@@ -197,9 +197,9 @@ export default function Dashboard() {
               key={link.label}
               variant={link.primary ? "default" : "outline"}
               className={cn(
-                "h-10 rounded-xl",
+                "h-10 rounded-xl font-medium",
                 link.primary &&
-                  "bg-[#ff6545] text-white hover:bg-[#ed5638] border-transparent"
+                  "border-transparent bg-[#ff6545] text-white hover:bg-[#ed5638]"
               )}
               onClick={() => navigate(link.to)}
             >

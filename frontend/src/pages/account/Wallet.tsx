@@ -53,15 +53,17 @@ export default function SkylentWalletPage() {
   return (
     <div className="space-y-6 p-4 sm:p-6 md:p-8">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Skylent Wallet</h1>
-        <p className="mt-1 text-muted-foreground">
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          Skylent Wallet
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground sm:text-base">
           Credits earned from webinar payments and attendance
         </p>
       </div>
 
-      <Card className="border-border/70 bg-card/80">
+      <Card className="border-border bg-card shadow-sm">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
+          <CardTitle className="flex items-center gap-2 text-lg text-foreground">
             <Wallet className="h-5 w-5 text-[#ff8068]" />
             Wallet Balance
           </CardTitle>
@@ -106,9 +108,9 @@ export default function SkylentWalletPage() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/70">
+      <Card className="border-border bg-card shadow-sm">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
+          <CardTitle className="flex items-center gap-2 text-lg text-foreground">
             <Video className="h-5 w-5 text-[#ff8068]" />
             How credits work
           </CardTitle>

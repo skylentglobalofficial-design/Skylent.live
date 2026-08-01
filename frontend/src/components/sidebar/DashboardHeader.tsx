@@ -60,7 +60,7 @@ export function DashboardHeader() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-30 flex h-12 shrink-0 items-center gap-3 border-b border-border/70 bg-background/95 px-3 backdrop-blur-md supports-[backdrop-filter]:bg-background/85",
+        "sticky top-0 z-30 flex h-12 shrink-0 items-center gap-3 border-b border-border bg-background/95 px-3 backdrop-blur-md supports-[backdrop-filter]:bg-background/90",
         "sm:h-14 sm:gap-3 sm:px-4"
       )}
     >

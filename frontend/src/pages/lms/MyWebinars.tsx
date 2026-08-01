@@ -54,16 +54,18 @@ export default function MyWebinars() {
   return (
     <div className="space-y-6 p-4 sm:p-6 md:p-8">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">My Webinars</h1>
-        <p className="mt-1 text-muted-foreground">
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          My Webinars
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground sm:text-base">
           Webinars you&apos;ve registered for — recordings available for 30 days
           after the event
         </p>
       </div>
 
-      <Card className="border-border/70">
+      <Card className="border-border bg-card shadow-sm">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
+          <CardTitle className="flex items-center gap-2 text-lg text-foreground">
             <Video className="h-5 w-5 text-[#ff8068]" />
             Registered Webinars
           </CardTitle>
