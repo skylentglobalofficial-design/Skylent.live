@@ -47,6 +47,7 @@ import { useLocation, useNavigate } from "react-router";
 import { useAuth } from "@/hooks/AuthProvider";
 import { useMemo } from "react";
 import { toast } from "sonner";
+import { formatPersonName } from "@/lib/greeting";
 
 import { Button } from "@/components/ui/button";
 import { ThemeToogle } from "./ThemeToogle";
@@ -325,8 +326,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const isCollapsed = state === "collapsed";
   const navigate = useNavigate();
 
+  const isOpenStudent =
+    user?.role === "open_student" || user?.role === "OPEN_STUDENT";
+
   const userData = {
-    name: user?.name || "User",
+    name: formatPersonName(user?.name) || user?.name || "User",
     email: user?.email || "",
     avatar: "",
   };
@@ -334,18 +338,24 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const organizationName =
     user?.role === "super_admin" || user?.role === "SUPER_ADMIN"
       ? "Skylent Platform"
-      : user?.role === "open_student"
+      : isOpenStudent
       ? "Skylent LMS"
       : user?.organization?.name?.trim() || "Your Institute";
 
   const teams = useMemo(
     () => [
-      {
-        name: organizationName,
-        logo: School,
-      },
+      isOpenStudent
+        ? {
+            name: organizationName,
+            // Brand mark — same asset as site favicon/logo
+            logoSrc: "/favicon.png",
+          }
+        : {
+            name: organizationName,
+            logo: School,
+          },
     ],
-    [organizationName],
+    [organizationName, isOpenStudent],
   );
 
   // Normalize API enums (SUPER_ADMIN) and UI roles (super_admin) for nav filters

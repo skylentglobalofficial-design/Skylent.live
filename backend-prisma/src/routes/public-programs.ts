@@ -4,6 +4,7 @@ import { UserRole } from "@prisma/client";
 import { authenticate, requireRole, validate } from "../middleware/index.js";
 import {
   createPublicProgram,
+  deletePublicProgram,
   getPublicProgramBySlug,
   listAdminPrograms,
   listPublicPrograms,
@@ -12,9 +13,27 @@ import {
 
 const router = Router();
 
+const curriculumLinkSchema = z.object({
+  label: z.string().max(120).optional(),
+  url: z.string().min(1).max(2000),
+});
+
+const curriculumLessonSchema = z.union([
+  // Legacy: plain string titles
+  z.string().min(1).max(300),
+  z.object({
+    title: z.string().min(1).max(300),
+    description: z.string().max(5000).optional(),
+    videoUrl: z.string().max(2000).optional().or(z.literal("")),
+    resourceUrl: z.string().max(2000).optional().or(z.literal("")),
+    duration: z.string().max(80).optional(),
+    links: z.array(curriculumLinkSchema).max(20).optional(),
+  }),
+]);
+
 const curriculumModuleSchema = z.object({
   title: z.string().min(1).max(200),
-  lessons: z.array(z.string().min(1).max(300)).max(50).default([]),
+  lessons: z.array(curriculumLessonSchema).max(50).default([]),
   /** module | assignment | quiz — optional, for admin course builder */
   kind: z.enum(["module", "assignment", "quiz"]).optional(),
 });
@@ -123,6 +142,21 @@ router.patch(
     try {
       const { id } = req.params as { id: string };
       res.json({ status: "success", data: await updatePublicProgram(id, req.body) });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.delete(
+  "/admin/programs/:id",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  validate({ params: paramsSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      res.json({ status: "success", data: await deletePublicProgram(id) });
     } catch (error) {
       next(error);
     }

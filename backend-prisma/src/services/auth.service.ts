@@ -22,6 +22,34 @@ function signSession(user: {
   );
 }
 
+/** "satvik srivastava" → "Satvik Srivastava" (Google / free-text names) */
+function formatPersonName(fullName: string) {
+  const raw = fullName.trim().replace(/\s+/g, " ");
+  if (!raw) return raw;
+  return raw
+    .split(" ")
+    .map((word) =>
+      word
+        .split("-")
+        .map((part) => {
+          if (!part) return part;
+          if (part.includes("'")) {
+            return part
+              .split("'")
+              .map((seg) =>
+                seg
+                  ? seg.charAt(0).toUpperCase() + seg.slice(1).toLowerCase()
+                  : seg
+              )
+              .join("'");
+          }
+          return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
+        })
+        .join("-")
+    )
+    .join(" ");
+}
+
 async function toAuthResponse(user: {
   id: string;
   role: UserRole;
@@ -122,7 +150,9 @@ export async function loginWithGoogle(idToken: string) {
   const profile = await verifyGoogleIdToken(idToken);
   const email = profile.email!.trim().toLowerCase();
   const googleId = profile.sub;
-  const name = (profile.name || email.split("@")[0] || "Learner").trim();
+  const name = formatPersonName(
+    profile.name || email.split("@")[0] || "Learner"
+  );
   const picture = profile.picture || null;
 
   let user = await prisma.user.findFirst({
@@ -150,13 +180,14 @@ export async function loginWithGoogle(idToken: string) {
       throw ApiError.unauthorized("Account is not active");
     }
 
-    // Link googleId / refresh profile photo
+    // Link googleId / refresh profile photo; normalize display name
+    const nextName = formatPersonName(name || user.name || "Learner");
     user = await prisma.user.update({
       where: { id: user.id },
       data: {
         googleId: user.googleId || googleId,
         profilePicUrl: user.profilePicUrl || picture,
-        name: user.name || name,
+        name: nextName,
       },
       include: {
         organization: {

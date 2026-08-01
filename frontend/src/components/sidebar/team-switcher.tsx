@@ -7,6 +7,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
 
 export function TeamSwitcher({
   teams,
@@ -14,7 +15,10 @@ export function TeamSwitcher({
 }: {
   teams: {
     name: string;
-    logo: React.ElementType;
+    /** Lucide (or similar) icon component */
+    logo?: React.ElementType;
+    /** Image path/URL (e.g. /logo.png) — preferred when set */
+    logoSrc?: string;
   }[];
   yearName: string;
 }) {
@@ -25,13 +29,29 @@ export function TeamSwitcher({
   }
 
   const Logo = activeTeam.logo;
+  const logoSrc = activeTeam.logoSrc;
 
   return (
     <SidebarMenu>
       <SidebarMenuItem>
         <SidebarMenuButton size="lg" className="cursor-default hover:bg-transparent">
-          <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
-            <Logo className="size-4" />
+          <div
+            className={cn(
+              "flex aspect-square size-8 items-center justify-center overflow-hidden rounded-lg",
+              logoSrc
+                ? "bg-transparent"
+                : "bg-sidebar-primary text-sidebar-primary-foreground"
+            )}
+          >
+            {logoSrc ? (
+              <img
+                src={logoSrc}
+                alt=""
+                className="size-full object-contain"
+              />
+            ) : Logo ? (
+              <Logo className="size-4" />
+            ) : null}
           </div>
           <div className="grid flex-1 text-left text-sm leading-tight">
             <span className="truncate font-medium">{activeTeam.name}</span>
