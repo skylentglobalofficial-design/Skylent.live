@@ -28,6 +28,8 @@ export interface organization {
 
 export interface user {
   _id: string;
+  /** API may also return Prisma-style id (normalized to _id in api layer) */
+  id?: string;
   name: string;
   email: string;
   role: UserRole;
