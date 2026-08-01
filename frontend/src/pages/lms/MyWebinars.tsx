@@ -25,7 +25,7 @@ type MyRegistration = {
     startsAt: string;
     durationMinutes?: number;
     status?: string;
-    recordingUrl?: string | null;
+    zoomJoinUrl?: string | null;
   };
 };
 
@@ -123,22 +123,20 @@ export default function MyWebinars() {
                       {date}
                     </p>
                     <div className="mt-auto flex gap-2 pt-4">
-                      {w?.recordingUrl ? (
+                      {w?.zoomJoinUrl ? (
                         <Button asChild size="sm" className="flex-1">
                           <a
-                            href={w.recordingUrl}
+                            href={w.zoomJoinUrl}
                             target="_blank"
                             rel="noreferrer"
                           >
                             <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
-                            Watch recording
+                            Join / open link
                           </a>
                         </Button>
                       ) : (
                         <Button asChild size="sm" variant="outline" className="flex-1">
-                          <Link to={w?.slug ? `/webinars` : "/webinars"}>
-                            View details
-                          </Link>
+                          <Link to="/webinars">View details</Link>
                         </Button>
                       )}
                     </div>

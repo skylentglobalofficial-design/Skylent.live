@@ -825,7 +825,7 @@ export async function listMyWebinarRegistrations(input: {
           startsAt: true,
           durationMinutes: true,
           status: true,
-          recordingUrl: true,
+          zoomJoinUrl: true,
         },
       },
       attendance: true,
@@ -852,12 +852,12 @@ export async function listMyPurchases(input: {
       return {
         id: r.id,
         type: "webinar" as const,
-        title: r.webinar?.title || "Webinar",
+        title: r.webinar.title || "Webinar",
         amountInr: r.amountInr,
         status: r.status,
         paidAt: r.paidAt || payment?.paidAt || r.createdAt,
         reference: r.registrationCode,
-        webinarSlug: r.webinar?.slug,
+        webinarSlug: r.webinar.slug,
       };
     });
 }
