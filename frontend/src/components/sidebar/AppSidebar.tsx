@@ -26,6 +26,9 @@ import {
   Presentation,
   BadgeCheck,
   Video,
+  Wallet,
+  History,
+  Settings,
 } from "lucide-react";
 
 import { NavMain } from "@/components/sidebar/nav-main";
@@ -137,6 +140,12 @@ export const sidebardata: { sections: NavSection[] } = {
           roles: ["student", "open_student"],
         },
         {
+          title: "Webinars",
+          url: "/lms/webinars",
+          icon: Video,
+          roles: ["open_student"],
+        },
+        {
           title: "Assignments",
           url: "/lms/assignments",
           icon: ClipboardList,
@@ -231,6 +240,27 @@ export const sidebardata: { sections: NavSection[] } = {
       ],
     },
     {
+      label: "Account",
+      roles: ["open_student"],
+      items: [
+        {
+          title: "Skylent Wallet",
+          url: "/account/wallet",
+          icon: Wallet,
+        },
+        {
+          title: "Purchase History",
+          url: "/account/purchases",
+          icon: History,
+        },
+        {
+          title: "Settings",
+          url: "/account/settings",
+          icon: Settings,
+        },
+      ],
+    },
+    {
       label: "Career",
       roles: ["admin", "student"],
       items: [
@@ -305,7 +335,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     user?.role === "super_admin" || user?.role === "SUPER_ADMIN"
       ? "Skylent Platform"
       : user?.role === "open_student"
-      ? "Open learner"
+      ? "Skylent LMS"
       : user?.organization?.name?.trim() || "Your Institute";
 
   const teams = useMemo(
@@ -362,7 +392,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             userRole === "super_admin"
               ? "Super Admin"
               : userRole === "open_student"
-              ? "Certificate courses"
+              ? "My Learning"
               : year?.name || "Academic year"
           }
         />

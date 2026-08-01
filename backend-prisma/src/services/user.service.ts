@@ -3,6 +3,13 @@ import { AccountStatus, UserRole } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { ApiError } from "../lib/api-error.js";
 
+const ORG_REQUIRED_ROLES: UserRole[] = [
+  UserRole.ORG_ADMIN,
+  UserRole.FACULTY,
+  UserRole.STUDENT,
+  UserRole.PARENT,
+];
+
 export async function createUser(input: {
   name: string;
   email: string;
@@ -23,13 +30,20 @@ export async function createUser(input: {
     throw ApiError.conflict("A user with this email already exists", { field: "email" });
   }
 
+  const role = input.role ?? UserRole.STUDENT;
+  if (ORG_REQUIRED_ROLES.includes(role) && !input.organizationId) {
+    throw ApiError.badRequest(
+      "organizationId is required for college roles (admin, faculty, student, parent)"
+    );
+  }
+
   const password = await bcrypt.hash(input.password, 10);
 
   const user = await prisma.user.create({
     data: {
       ...input,
       password,
-      role: input.role ?? UserRole.STUDENT,
+      role,
       status: AccountStatus.ACTIVE,
     },
     include: {

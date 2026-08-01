@@ -40,7 +40,7 @@ const ASSIGNABLE_ROLES = [
   { value: "FACULTY", label: "Teacher" },
   { value: "STUDENT", label: "Student" },
   { value: "PARENT", label: "Parent" },
-  { value: "OPEN_STUDENT", label: "Open learner" },
+  { value: "OPEN_STUDENT", label: "Learner" },
 ] as const;
 
 type TenantUser = {

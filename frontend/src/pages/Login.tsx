@@ -98,7 +98,7 @@ export default function Login() {
               Sign in to Skylent
             </h1>
             <p className="mt-2 text-sm text-white/55">
-              Email/password or Google (open learners & webinar accounts).
+              Email/password or Google — for learners and webinar accounts.
             </p>
           </div>
 
@@ -174,7 +174,7 @@ export default function Login() {
             </Link>
             {" · "}
             <Link to="/register-open" className="font-medium text-white/60 hover:text-white">
-              Open learner signup
+              Create a free account
             </Link>
           </p>
           <p className="mt-2 text-[11px] leading-relaxed text-white/35">

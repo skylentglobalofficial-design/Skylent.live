@@ -67,7 +67,7 @@ export default function CertificateCourses() {
           <h1 className="text-3xl font-bold tracking-tight">Certificate Courses</h1>
           <p className="text-muted-foreground">
             {isOpenStudent
-              ? "Courses you purchased as an independent learner. Complete every required item to unlock your certificate."
+              ? "Courses you purchased. Complete every required item to unlock your certificate."
               : "Self-paced video playlists. Complete every required item to unlock your certificate."}
           </p>
         </div>
@@ -94,7 +94,7 @@ export default function CertificateCourses() {
               : user?.role === "teacher"
                 ? "No certificate courses assigned yet. Ask a college admin to create and assign one."
                 : isOpenStudent
-                  ? "No purchased courses yet. After purchase you will see them here."
+                  ? "No courses yet. After you enroll in a program they will show up here."
                   : "You are not enrolled in any certificate courses yet."}
           </CardContent>
         </Card>

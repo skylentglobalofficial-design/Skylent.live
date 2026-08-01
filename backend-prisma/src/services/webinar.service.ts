@@ -792,3 +792,72 @@ export async function adminListRegistrations(webinarId: string) {
     },
   });
 }
+
+/** Learner: webinars this user registered for (by userId or email match). */
+export async function listMyWebinarRegistrations(input: {
+  userId: string;
+  email?: string | null;
+}) {
+  const email = input.email?.trim().toLowerCase() || undefined;
+  return prisma.webinarRegistration.findMany({
+    where: {
+      OR: [
+        { userId: input.userId },
+        ...(email ? [{ email }] : []),
+      ],
+      status: {
+        in: [
+          WebinarRegistrationStatus.PENDING_PAYMENT,
+          WebinarRegistrationStatus.PAID,
+          WebinarRegistrationStatus.ATTENDED,
+          WebinarRegistrationStatus.CREDITS_UNLOCKED,
+        ],
+      },
+    },
+    orderBy: { createdAt: "desc" },
+    include: {
+      webinar: {
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          subtitle: true,
+          startsAt: true,
+          durationMinutes: true,
+          status: true,
+          recordingUrl: true,
+        },
+      },
+      attendance: true,
+      payments: { orderBy: { createdAt: "desc" }, take: 1 },
+    },
+  });
+}
+
+/** Learner purchase history from webinar payments + program enrollments later. */
+export async function listMyPurchases(input: {
+  userId: string;
+  email?: string | null;
+}) {
+  const regs = await listMyWebinarRegistrations(input);
+  return regs
+    .filter(
+      (r) =>
+        Boolean(r.paidAt) ||
+        r.payments.some((p) => p.status === "SUCCESS") ||
+        ACTIVE_PAID_STATUSES.includes(r.status)
+    )
+    .map((r) => {
+      const payment = r.payments[0];
+      return {
+        id: r.id,
+        type: "webinar" as const,
+        title: r.webinar?.title || "Webinar",
+        amountInr: r.amountInr,
+        status: r.status,
+        paidAt: r.paidAt || payment?.paidAt || r.createdAt,
+        reference: r.registrationCode,
+        webinarSlug: r.webinar?.slug,
+      };
+    });
+}
