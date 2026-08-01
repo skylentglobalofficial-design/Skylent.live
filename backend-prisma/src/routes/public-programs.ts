@@ -15,6 +15,8 @@ const router = Router();
 const curriculumModuleSchema = z.object({
   title: z.string().min(1).max(200),
   lessons: z.array(z.string().min(1).max(300)).max(50).default([]),
+  /** module | assignment | quiz — optional, for admin course builder */
+  kind: z.enum(["module", "assignment", "quiz"]).optional(),
 });
 
 const certificateSchema = z
@@ -22,6 +24,8 @@ const certificateSchema = z
     title: z.string().max(200).optional(),
     description: z.string().max(2000).optional(),
     highlights: z.array(z.string().min(1).max(300)).max(20).optional(),
+    brochureUrl: z.union([z.string().url(), z.literal(""), z.null()]).optional(),
+    templateUrl: z.union([z.string().url(), z.literal(""), z.null()]).optional(),
   })
   .nullable()
   .optional();

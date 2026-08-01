@@ -129,7 +129,7 @@ export default function VirtualLabsShowcase() {
 
           <div className="mt-9 flex flex-wrap gap-3">
             <Button asChild>
-              <Link to="/login">Open learner workspace</Link>
+              <Link to="/login">Open learning workspace</Link>
             </Button>
             <Button asChild variant="outline" className="border-white/12 bg-white/[0.025] text-white hover:bg-white/[0.07] hover:text-white">
               <Link to="/programs">Browse programs</Link>

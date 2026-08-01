@@ -51,7 +51,7 @@ export function getRoleDisplayName(role?: string | null) {
   if (r === "teacher" || r === "faculty") return "Teacher";
   if (r === "organization") return "Organization";
   if (r === "student") return "Student";
-  if (r === "open_student") return "Open learner";
+  if (r === "open_student") return "Learner";
   if (r === "parent") return "Parent";
   return "Unknown role";
 }

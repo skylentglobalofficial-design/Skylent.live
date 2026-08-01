@@ -70,7 +70,7 @@ const Footer = () => (
               Sign In
             </Link>
             <Link to="/register-open" className="text-sm text-white/60 hover:text-[#ff8068] transition-colors">
-              Open Learner Signup
+              Create free account
             </Link>
             <Link to="/contact" className="text-sm text-white/60 hover:text-[#ff8068] transition-colors">
               Contact Support

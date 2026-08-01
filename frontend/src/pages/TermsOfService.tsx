@@ -54,7 +54,7 @@ export default function TermsOfService() {
       <LegalSection title="3. Types of users">
         <LegalList
           items={[
-            "Open learners / webinar participants — self-serve consumer accounts",
+            "Self-serve learners / webinar participants — consumer accounts",
             "Institutional students, faculty and admins — provisioned under a college or organisation",
             "Platform operators (Skylent super admins)",
           ]}

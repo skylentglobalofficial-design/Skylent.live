@@ -34,7 +34,7 @@ export default function PrivacyPolicy() {
         <LegalList
           items={[
             "Website visitors and webinar registrants",
-            "Open learners and certificate course students",
+            "Self-serve learners and certificate course students",
             "College / institution users (students, faculty, admins) on our LMS",
             "People who contact us or sign in with Google",
           ]}

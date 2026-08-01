@@ -47,7 +47,12 @@ import PlatformActivityLogs from "@/pages/platform/PlatformActivityLogs";
 import PlatformBilling from "@/pages/platform/PlatformBilling";
 import PlatformWebinars from "@/pages/platform/PlatformWebinars";
 import PlatformPrograms from "@/pages/platform/PlatformPrograms";
+import PlatformProgramBuilder from "@/pages/platform/PlatformProgramBuilder";
 import WebinarPaymentReturn from "@/pages/WebinarPaymentReturn";
+import MyWebinars from "@/pages/lms/MyWebinars";
+import SkylentWalletPage from "@/pages/account/Wallet";
+import PurchaseHistory from "@/pages/account/PurchaseHistory";
+import LearnerSettings from "@/pages/account/LearnerSettings";
 
 export const router = createBrowserRouter([
   {
@@ -85,6 +90,10 @@ export const router = createBrowserRouter([
           { path: "platform/activity-logs", element: <PlatformActivityLogs /> },
           { path: "platform/billing", element: <PlatformBilling /> },
           { path: "platform/programs", element: <PlatformPrograms /> },
+          {
+            path: "platform/programs/:id/edit",
+            element: <PlatformProgramBuilder />,
+          },
           { path: "platform/webinars", element: <PlatformWebinars /> },
           { path: "activity-logs", element: <ActivityLogs /> },
           { path: "settings/academic-years", element: <AcademicYear /> },
@@ -174,6 +183,22 @@ export const router = createBrowserRouter([
           {
             path: "lms/my-certificates",
             element: <MyCertificates />,
+          },
+          {
+            path: "lms/webinars",
+            element: <MyWebinars />,
+          },
+          {
+            path: "account/wallet",
+            element: <SkylentWalletPage />,
+          },
+          {
+            path: "account/purchases",
+            element: <PurchaseHistory />,
+          },
+          {
+            path: "account/settings",
+            element: <LearnerSettings />,
           },
           {
             path: "lms/courses/:courseId/learn",

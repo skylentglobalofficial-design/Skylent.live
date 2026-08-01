@@ -5,12 +5,15 @@ import { ApiError } from "../lib/api-error.js";
 export type CurriculumModule = {
   title: string;
   lessons: string[];
+  kind?: "module" | "assignment" | "quiz";
 };
 
 export type CertificateInfo = {
   title?: string;
   description?: string;
   highlights?: string[];
+  brochureUrl?: string | null;
+  templateUrl?: string | null;
 };
 
 export type PricingPlanInfo = {
@@ -76,7 +79,12 @@ function cleanCurriculum(raw: unknown): CurriculumModule[] | null {
       const lessons = Array.isArray(row.lessons)
         ? row.lessons.map((l) => String(l || "").trim()).filter(Boolean)
         : [];
-      return { title, lessons };
+      const kindRaw = String(row.kind || "module").toLowerCase();
+      const kind =
+        kindRaw === "assignment" || kindRaw === "quiz" || kindRaw === "module"
+          ? (kindRaw as CurriculumModule["kind"])
+          : "module";
+      return { title, lessons, kind };
     })
     .filter(Boolean) as CurriculumModule[];
   return modules;
@@ -92,10 +100,24 @@ function cleanCertificate(raw: unknown): CertificateInfo | null {
   const highlights = Array.isArray(row.highlights)
     ? row.highlights.map((h) => String(h || "").trim()).filter(Boolean)
     : undefined;
-  if (!title && !description && (!highlights || highlights.length === 0)) {
+  const brochureUrl =
+    row.brochureUrl != null && String(row.brochureUrl).trim()
+      ? String(row.brochureUrl).trim()
+      : null;
+  const templateUrl =
+    row.templateUrl != null && String(row.templateUrl).trim()
+      ? String(row.templateUrl).trim()
+      : null;
+  if (
+    !title &&
+    !description &&
+    (!highlights || highlights.length === 0) &&
+    !brochureUrl &&
+    !templateUrl
+  ) {
     return null;
   }
-  return { title, description, highlights };
+  return { title, description, highlights, brochureUrl, templateUrl };
 }
 
 function cleanPricingPlans(raw: unknown): PricingPlanInfo[] | null {

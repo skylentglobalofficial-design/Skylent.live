@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Calendar, FileText, CheckCircle2, Users } from "lucide-react";
+import { Calendar, FileText, CheckCircle2, Users, ArrowRight } from "lucide-react";
 
 import { DashboardStats } from "@/components/dashboard/dashboard-stats";
 import {
@@ -21,6 +21,8 @@ import {
 } from "@/components/dashboard/StudentHome";
 // Import SuperAdminHome
 import { SuperAdminHome, type SuperAdminDashboardData } from "@/components/dashboard/SuperAdminHome";
+import { personalGreeting } from "@/lib/greeting";
+import { cn } from "@/lib/utils";
 
 type DashboardViewData = {
   totalStudents?: number;
@@ -114,73 +116,97 @@ export default function Dashboard() {
     return <SuperAdminHome data={statsData as unknown as SuperAdminDashboardData} />;
   }
 
-  // Independent certification learner — cert courses only
+  // Self-serve certificate learner dashboard (no "open learner" wording in UI)
   if (role === "open_student" || role === "OPEN_STUDENT") {
     const continueId =
       (statsData as any).continueCourseId ||
       (statsData as any).continueCourse?.courseOffering?.id ||
       (statsData as any).continueCourse?.courseOfferingId;
+
+    const quickLinks = [
+      { label: "My Courses", to: "/lms/certificate-courses", primary: true },
+      { label: "My Certificates", to: "/lms/my-certificates" },
+      { label: "Webinars", to: "/lms/webinars" },
+      { label: "Skylent Wallet", to: "/account/wallet" },
+      {
+        label: "Continue Learning",
+        to: continueId
+          ? `/lms/courses/${continueId}/learn`
+          : "/lms/certificate-courses",
+        arrow: true,
+      },
+    ];
+
+    const quotes = [
+      "The best investment you can make is in yourself.",
+      "Small steps every day lead to big results.",
+      "Learn something new today — future you will thank you.",
+    ];
+    const quote = quotes[new Date().getDate() % quotes.length];
+
     return (
       <div className="flex-1 space-y-6 p-4 sm:p-6 md:p-8 pt-4 sm:pt-6 bg-background min-h-screen">
-        <div className="p-4 sm:p-6 bg-card rounded-2xl border border-border shadow-sm">
-          <h2 className="text-3xl font-bold tracking-tight text-foreground">
-            My learning
+        <div className="rounded-2xl border border-border/70 bg-card/80 px-5 py-7 sm:px-8 sm:py-9 shadow-sm">
+          <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+            {personalGreeting(user?.name)}{" "}
+            <span className="inline-block" aria-hidden>
+              👋
+            </span>
           </h2>
-          <p className="text-[#ff8068] font-medium mt-1">
-            Welcome, {user?.name}! These are the certificate courses you purchased.
+          <p className="mt-2 text-sm italic text-muted-foreground sm:text-base">
+            &ldquo;{quote}&rdquo;
           </p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardDescription>Certificate courses</CardDescription>
-              <CardTitle className="text-3xl">
-                {statsData.registeredCourses ?? 0}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardDescription>Average progress</CardDescription>
-              <CardTitle className="text-3xl">
-                {statsData.averageProgress ?? 0}%
-              </CardTitle>
-            </CardHeader>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardDescription>Completed</CardDescription>
-              <CardTitle className="text-3xl">
-                {(statsData as any).completedCourses ?? 0}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardDescription>Certificates earned</CardDescription>
-              <CardTitle className="text-3xl">
-                {(statsData as any).certificatesEarned ?? 0}
-              </CardTitle>
-            </CardHeader>
-          </Card>
+        <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+          {[
+            {
+              label: "Courses Enrolled",
+              value: String(statsData.registeredCourses ?? 0),
+            },
+            {
+              label: "Progress",
+              value: `${statsData.averageProgress ?? 0}%`,
+            },
+            {
+              label: "Completed",
+              value: String((statsData as any).completedCourses ?? 0),
+            },
+            {
+              label: "Certificates",
+              value: String((statsData as any).certificatesEarned ?? 0),
+            },
+          ].map((stat) => (
+            <div
+              key={stat.label}
+              className="rounded-2xl border border-border/70 bg-card/70 px-4 py-5 sm:px-5"
+            >
+              <p className="text-xs font-medium text-muted-foreground sm:text-sm">
+                {stat.label}
+              </p>
+              <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight">
+                {stat.value}
+              </p>
+            </div>
+          ))}
         </div>
 
-        <div className="flex flex-wrap gap-3">
-          <Button onClick={() => navigate("/lms/certificate-courses")}>
-            Browse my courses
-          </Button>
-          <Button variant="outline" onClick={() => navigate("/lms/my-certificates")}>
-            My certificates
-          </Button>
-          {continueId && (
+        <div className="flex flex-wrap gap-2 sm:gap-3">
+          {quickLinks.map((link) => (
             <Button
-              variant="secondary"
-              onClick={() => navigate(`/lms/courses/${continueId}/learn`)}
+              key={link.label}
+              variant={link.primary ? "default" : "outline"}
+              className={cn(
+                "h-10 rounded-xl",
+                link.primary &&
+                  "bg-[#ff6545] text-white hover:bg-[#ed5638] border-transparent"
+              )}
+              onClick={() => navigate(link.to)}
             >
-              Continue learning
+              {link.label}
+              {link.arrow && <ArrowRight className="ml-1.5 h-4 w-4" />}
             </Button>
-          )}
+          ))}
         </div>
       </div>
     );

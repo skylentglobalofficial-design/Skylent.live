@@ -22,6 +22,8 @@ import {
   getRegistrationJoinAccess,
   listPublishedWebinars,
   markAttendance,
+  listMyWebinarRegistrations,
+  listMyPurchases,
 } from "../services/webinar.service.js";
 import {
   confirmMockPayment,
@@ -32,6 +34,7 @@ import {
   verifyRazorpayPayment,
 } from "../services/webinar-payment.service.js";
 import { getWalletByUserId } from "../services/wallet.service.js";
+import { getUserProfile } from "../services/user.service.js";
 
 const router = Router();
 
@@ -443,7 +446,7 @@ router.get(
   }
 );
 
-// ─── Authenticated learner wallet ────────────────────────────
+// ─── Authenticated learner wallet + my webinars / purchases ──
 
 router.get(
   "/wallet/me",
@@ -452,6 +455,42 @@ router.get(
   async (req, res, next) => {
     try {
       const data = await getWalletByUserId(req.user!.id);
+      res.json({ status: "success", data });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/webinars/me",
+  authenticate,
+  requireRole(UserRole.OPEN_STUDENT, UserRole.STUDENT, UserRole.SUPER_ADMIN),
+  async (req, res, next) => {
+    try {
+      const profile = await getUserProfile(req.user!.id);
+      const data = await listMyWebinarRegistrations({
+        userId: req.user!.id,
+        email: profile.email,
+      });
+      res.json({ status: "success", data });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/purchases/me",
+  authenticate,
+  requireRole(UserRole.OPEN_STUDENT, UserRole.STUDENT, UserRole.SUPER_ADMIN),
+  async (req, res, next) => {
+    try {
+      const profile = await getUserProfile(req.user!.id);
+      const data = await listMyPurchases({
+        userId: req.user!.id,
+        email: profile.email,
+      });
       res.json({ status: "success", data });
     } catch (error) {
       next(error);
