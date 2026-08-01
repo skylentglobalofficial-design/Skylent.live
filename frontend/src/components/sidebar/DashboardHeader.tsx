@@ -55,7 +55,7 @@ export function DashboardHeader() {
     return () => {
       cancelled = true;
     };
-  }, [isOpenStudent, user?.id, user?._id]);
+  }, [isOpenStudent, user?._id]);
 
   return (
     <header
