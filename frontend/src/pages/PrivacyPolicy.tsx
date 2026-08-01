@@ -2,217 +2,253 @@ import LegalDocument, { LegalList, LegalSection } from "@/components/LegalDocume
 import { siteContent } from "@/data/siteContent";
 
 const SUPPORT = siteContent.brand.email || "support@skylent.live";
-const COMPANY = siteContent.brand.companyName || "Skylent Global Pvt. Ltd.";
+const PRIVACY_EMAIL = "privacy@skylent.live";
+const COMPANY = "Skylent Global Private Limited";
+const CIN = "U85500OD2026PTC054165";
+const ADDRESS =
+  siteContent.brand.address?.trim() ||
+  "Registered office: Odisha, India (full address available on request via support)";
 
 export default function PrivacyPolicy() {
   return (
     <LegalDocument
       title="Privacy Policy"
-      description="How Skylent Education collects, uses and protects personal information for accounts, learning and Google Sign-In."
+      description="How Skylent Global Private Limited collects, uses, stores and protects personal data on Skylent.live."
       path="/privacy"
-      lastUpdated="28 July 2026"
+      lastUpdated="31 July 2026"
     >
       <p>
-        This Privacy Policy explains how <strong className="text-white/90">{COMPANY}</strong>{" "}
-        (&quot;Skylent&quot;, &quot;we&quot;, &quot;us&quot;) collects, uses, stores and shares
-        personal information when you use{" "}
-        <a href="https://www.skylent.live" className="text-[#ff8068] hover:text-white">
-          www.skylent.live
-        </a>
-        , related subdomains, and our learning products (the &quot;Services&quot;).
+        This Privacy Policy explains how{" "}
+        <strong className="text-white/90">{COMPANY}</strong> (&quot;Skylent&quot;,
+        &quot;we&quot;, &quot;us&quot; or &quot;our&quot;) collects, uses, stores, discloses
+        and protects personal data when a person visits Skylent.live, creates an account,
+        purchases or accesses a course, attends a class, takes an assessment, applies for a
+        programme, communicates with us, or otherwise uses our learning platform and related
+        services (collectively, the &quot;Services&quot;).
       </p>
       <p>
-        By using the Services you agree to this policy. If you do not agree, please do not use
-        the Services. For questions, contact{" "}
-        <a href={`mailto:${SUPPORT}`} className="text-[#ff8068] hover:text-white">
-          {SUPPORT}
-        </a>
-        .
+        By using the Services, you acknowledge this Privacy Policy. Where consent is the legal
+        basis for processing, we will seek consent through a clear affirmative action and allow
+        it to be withdrawn, subject to legal and contractual consequences explained at the time.
       </p>
 
-      <LegalSection title="1. Who this policy applies to">
-        <LegalList
-          items={[
-            "Website visitors and webinar registrants",
-            "Self-serve learners and certificate course students",
-            "College / institution users (students, faculty, admins) on our LMS",
-            "People who contact us or sign in with Google",
-          ]}
-        />
-      </LegalSection>
-
-      <LegalSection title="2. Information we collect">
+      <LegalSection title="1. Scope">
         <p>
-          <strong className="text-white/90">Account & identity:</strong> name, email address,
-          phone number, password (stored as a secure hash), role, organisation or college
-          affiliation when applicable.
-        </p>
-        <p>
-          <strong className="text-white/90">Google Sign-In:</strong> when you choose Google, we
-          receive a verified Google ID, email, name and profile picture from Google (as permitted
-          by your Google account and Google&apos;s policies). We store a Google account identifier
-          to recognise you on later visits. We do not receive your Google password.
-        </p>
-        <p>
-          <strong className="text-white/90">Webinar & registration:</strong> college name,
-          graduation year, current status, and marketing/UTM parameters if present in the URL.
-        </p>
-        <p>
-          <strong className="text-white/90">OTP verification:</strong> mobile number and email used
-          to send one-time codes via SMS and/or email providers.
-        </p>
-        <p>
-          <strong className="text-white/90">Payments:</strong> amount, currency, payment status,
-          provider reference IDs (e.g. Instamojo / Razorpay). Card or UPI details are processed by
-          the payment provider; we do not store full card numbers.
-        </p>
-        <p>
-          <strong className="text-white/90">Learning & platform data:</strong> course progress,
-          assignments, attendance, certificates, wallet credits related to webinars, and support
-          messages you send us.
-        </p>
-        <p>
-          <strong className="text-white/90">Technical data:</strong> IP address, browser type,
-          device information, cookies or local storage tokens needed for login sessions, and
-          basic server logs for security and reliability.
-        </p>
-      </LegalSection>
-
-      <LegalSection title="3. How we use information">
-        <LegalList
-          items={[
-            "Create and secure your account (including Google Sign-In)",
-            "Register you for webinars and deliver join links after payment",
-            "Verify phone/email with OTP",
-            "Process payments and issue receipts/references",
-            "Provide LMS learning, certificates and organisation admin tools",
-            "Credit and unlock wallet balances linked to webinar attendance rules",
-            "Send transactional messages (OTP, payment, enrolment, important service notices)",
-            "Prevent fraud, abuse and unauthorised access",
-            "Improve the product and measure reliability (aggregated/analytics where used)",
-            "Comply with law and enforce our Terms",
-          ]}
-        />
-      </LegalSection>
-
-      <LegalSection title="4. Legal bases (where applicable)">
-        <p>
-          Depending on your location, we process data based on: contract performance (providing
-          the Services you request), legitimate interests (security, product improvement),
-          consent (e.g. optional marketing if we offer it), and legal obligations.
-        </p>
-      </LegalSection>
-
-      <LegalSection title="5. Google user data">
-        <p>
-          Our use of information received from Google APIs adheres to the{" "}
+          This Policy applies to personal data processed in connection with{" "}
           <a
-            href="https://developers.google.com/terms/api-services-user-data-policy"
+            href="https://www.skylent.live"
             className="text-[#ff8068] hover:text-white"
-            target="_blank"
-            rel="noreferrer"
           >
-            Google API Services User Data Policy
+            Skylent.live
           </a>
-          , including the Limited Use requirements.
-        </p>
-        <p>
-          We use Google Sign-In data only to authenticate you, create or link your Skylent
-          account, personalise your profile, and keep you signed in. We do not sell Google user
-          data. We do not use Google user data for advertising. We do not allow humans to read
-          Google user data except with your consent, for security/compliance, or as required by
-          law.
+          , related subdomains, learner accounts, programmes, webinars, assessments,
+          certificates and support channels operated by Skylent.
         </p>
       </LegalSection>
 
-      <LegalSection title="6. Sharing of information">
-        <p>We may share data with:</p>
+      <LegalSection title="2. Personal data we may collect">
+        <p>Depending on how you use the Services, we may collect:</p>
         <LegalList
           items={[
-            "Infrastructure providers (hosting, database) that process data on our instructions",
-            "Email providers (e.g. Resend) to deliver OTPs and transactional mail",
-            "SMS providers (e.g. MSG91) to deliver OTP SMS",
-            "Payment gateways (e.g. Instamojo, Razorpay) to complete transactions",
-            "Your institution or organisation admins if you use a college LMS account",
-            "Professional advisors or authorities when required by law",
+            "Identity and profile data: name, photograph, date of birth or age, gender where voluntarily provided, student or applicant ID, educational background, institution, course, batch and career interests.",
+            "Contact data: email address, mobile number, postal address and emergency or parent/guardian contact where applicable.",
+            "Account and authentication data: username, encrypted or hashed credentials, login records, device identifiers, session information, account status and security events.",
+            "Learning and performance data: enrolments, attendance, class participation, progress, watch history, assignments, projects, quiz and examination responses, scores, certificates, feedback and instructor interactions.",
+            "Application and verification data: resume, academic records, identity or eligibility documents and information submitted for admissions, internships, placements, scholarships or certificates.",
+            "Payment and transaction data: order details, amount, payment status, invoices, refunds and limited payment references. Card, bank or UPI credentials may be collected and processed directly by authorised payment providers; we do not intentionally store complete card details, CVV or UPI PIN.",
+            "Communications: support tickets, emails, calls, chat messages, survey responses, complaints and grievance records.",
+            "Technical and usage data: IP address, browser, operating system, device type, approximate location derived from IP, pages viewed, clicks, referral source, cookies, crash reports and diagnostic logs.",
+            "Integrity and anti-piracy data: concurrent sessions, device changes, unusual download or streaming activity, watermark identifiers, shared links, unauthorised distribution reports and investigation records.",
+            "Information from partners: training partners, colleges, universities, instructors, employers, assessment providers or referral partners, where permitted by law and relevant to the Services.",
           ]}
         />
-        <p>We do not sell your personal information.</p>
-      </LegalSection>
-
-      <LegalSection title="7. Cookies and local storage">
-        <p>
-          We use essential cookies/local storage for authentication tokens and session
-          continuity. These are required for login and security. We may use similar technologies
-          for basic site preferences. You can clear storage in your browser; doing so will sign
-          you out.
+        <p className="mt-3">
+          Please do not submit highly sensitive or unnecessary information in free-text fields.
         </p>
       </LegalSection>
 
-      <LegalSection title="8. Data retention">
-        <p>
-          We keep account and learning records while your account is active and as needed for
-          legal, tax, dispute and security purposes. OTP codes are short-lived. Payment records
-          are retained as required for financial and compliance reasons. You may request
-          deletion of account data subject to legal holds and institutional requirements.
+      <LegalSection title="3. How we use personal data">
+        <p>We may use personal data to:</p>
+        <LegalList
+          items={[
+            "create, authenticate, administer and secure accounts;",
+            "process enrolments, applications, payments, refunds and invoices;",
+            "deliver live and recorded classes, course materials, assessments, feedback, certificates and learner support;",
+            "track attendance, progress, academic integrity and eligibility for certificates or opportunities;",
+            "communicate service notices, schedules, updates, security alerts and support responses;",
+            "provide relevant course, event or programme communications where permitted, and honour opt-out choices for promotional messages;",
+            "operate placements, internships, mentorships or partner programmes when the learner has applied, requested participation or otherwise been properly informed;",
+            "personalise learning, improve content, analyse platform performance and develop new features;",
+            "detect, investigate and prevent fraud, account sharing, cheating, piracy, abuse, security incidents and violations of our Terms;",
+            "enforce our agreements, protect learners, instructors, partners and our intellectual property, and establish or defend legal claims;",
+            "comply with applicable laws, lawful requests, audits, accounting and regulatory obligations; and",
+            "create aggregated or de-identified analytics that do not reasonably identify an individual.",
+          ]}
+        />
+        <p className="mt-3">
+          We will not use personal data for a new incompatible purpose without providing
+          appropriate notice and, where required, obtaining consent.
         </p>
       </LegalSection>
 
-      <LegalSection title="9. Security">
+      <LegalSection title="4. Cookies and similar technologies">
         <p>
-          We use industry-standard measures such as HTTPS, hashed passwords, access controls and
-          server-side session tokens. No method of transmission or storage is 100% secure; please
-          use a strong unique password and protect your devices.
+          We may use essential cookies for login, security, preferences and core platform
+          functionality. With appropriate notice or choice where required, we may also use
+          analytics or marketing technologies to understand usage and measure campaigns. You may
+          control non-essential cookies through available consent controls or browser settings,
+          but blocking essential cookies may prevent parts of the Services from working.
         </p>
       </LegalSection>
 
-      <LegalSection title="10. Children">
-        <p>
-          The Services are directed to learners and institutions. If you believe a child has
-          provided personal data without appropriate consent, contact us and we will take
-          reasonable steps to delete it where required.
+      <LegalSection title="5. How we share personal data">
+        <p>We may share the minimum necessary data with:</p>
+        <LegalList
+          items={[
+            "cloud hosting, content-delivery, communications, customer-support, analytics, security and software service providers acting under contractual restrictions;",
+            "payment gateways, banks and billing providers to process transactions and prevent fraud;",
+            "instructors, evaluators and authorised team members who need access to deliver the Services;",
+            "colleges, universities, certification bodies, training partners or employers when necessary for a programme, certificate, placement or opportunity for which the learner has enrolled, applied or been properly informed;",
+            "professional advisers, auditors, insurers and authorities where legally required or reasonably necessary to protect rights and safety;",
+            "a successor entity in a merger, financing, acquisition, restructuring or sale, subject to applicable safeguards; and",
+            "other parties when the learner gives specific consent.",
+          ]}
+        />
+        <p className="mt-3">
+          We do not sell personal data for money. We do not permit service providers to use
+          learner data for their own unrelated marketing.
         </p>
       </LegalSection>
 
-      <LegalSection title="11. Your rights">
+      <LegalSection title="6. International processing">
         <p>
-          Subject to applicable law, you may request access, correction, deletion, or restriction
-          of your personal data, or object to certain processing. Contact{" "}
-          <a href={`mailto:${SUPPORT}`} className="text-[#ff8068] hover:text-white">
-            {SUPPORT}
-          </a>
-          . You may also close your account where the product allows, or ask us to deactivate it.
+          Some service providers may process data outside India. Where this occurs, we will take
+          reasonable steps to use contractual and security safeguards and comply with restrictions
+          or requirements applicable under Indian law.
         </p>
       </LegalSection>
 
-      <LegalSection title="12. International transfers">
+      <LegalSection title="7. Retention">
         <p>
-          Our infrastructure may process data in India and/or other countries where our providers
-          operate. Where required, we use appropriate safeguards for cross-border transfers.
+          We retain personal data only for as long as reasonably necessary for the stated
+          purposes, including delivery of Services, maintenance of academic and certificate
+          records, fraud and piracy prevention, dispute resolution, accounting and legal
+          compliance. Retention periods may vary by data type. When data is no longer required, we
+          will delete, anonymise or securely isolate it, unless retention is required by law or
+          necessary for a legal claim.
+        </p>
+        <p>
+          Closing an account does not necessarily require immediate deletion of transaction,
+          certificate, security, anti-piracy or legal records. We will explain any material
+          retention that applies when responding to a valid deletion request.
         </p>
       </LegalSection>
 
-      <LegalSection title="13. Changes">
+      <LegalSection title="8. Security">
         <p>
-          We may update this policy from time to time. The &quot;Last updated&quot; date at the
-          top will change. Continued use of the Services after changes means you accept the
-          updated policy where permitted by law.
+          We use reasonable administrative, technical and organisational safeguards appropriate
+          to the nature of the data, such as access controls, authentication, encryption in
+          transit where supported, logging, backups, vendor controls and incident-response
+          procedures. No online system is completely secure. Users must keep credentials
+          confidential, use secure devices and notify us promptly of suspected unauthorised
+          access.
+        </p>
+        <p>
+          If a personal-data breach occurs, we will assess and respond to it and provide
+          notifications to affected individuals and authorities when required by applicable law.
         </p>
       </LegalSection>
 
-      <LegalSection title="14. Contact">
+      <LegalSection title="9. Your choices and rights">
         <p>
-          {COMPANY}
-          <br />
-          Email:{" "}
-          <a href={`mailto:${SUPPORT}`} className="text-[#ff8068] hover:text-white">
-            {SUPPORT}
-          </a>
-          <br />
-          Website:{" "}
-          <a href="https://www.skylent.live/contact" className="text-[#ff8068] hover:text-white">
-            Contact form
-          </a>
+          Subject to applicable law and verification of identity, you may request:
+        </p>
+        <LegalList
+          items={[
+            "information about the personal data being processed and relevant sharing;",
+            "correction, completion or updating of inaccurate or incomplete data;",
+            "erasure of data that is no longer required, subject to lawful retention;",
+            "withdrawal of consent where processing is based on consent;",
+            "cessation of optional promotional communications; and",
+            "grievance redressal concerning our handling of personal data.",
+          ]}
+        />
+        <p className="mt-3">
+          Withdrawal of consent does not affect processing already lawfully completed and may
+          prevent us from providing a feature that requires the relevant data. To make a request,
+          contact the Grievance Officer using the details below. We may ask for reasonable
+          verification and will respond within the period required by applicable law.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="10. Children and learners under 18">
+        <p>
+          If a learner is under 18, a parent or lawful guardian must review and accept the
+          applicable terms and provide verifiable consent where required before the child&apos;s
+          personal data is processed. We will not knowingly undertake tracking or behavioural
+          monitoring of children or targeted advertising directed at children where prohibited by
+          applicable law. Parents or guardians may contact us to exercise applicable rights on
+          behalf of the child.
+        </p>
+        <p>
+          If we learn that a child&apos;s personal data was collected without required
+          authorisation, we will take reasonable steps to restrict or delete it, subject to law
+          and safety requirements.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="11. Third-party links and integrations">
+        <p>
+          The Services may contain links to or integrations with third-party websites,
+          video-conferencing tools, payment providers or learning resources. Their privacy
+          practices are governed by their own policies. Skylent is not responsible for a third
+          party&apos;s independent processing, and users should review the relevant notices before
+          providing data.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="12. Changes to this Privacy Policy">
+        <p>
+          We may update this Policy to reflect changes in law, technology or our Services. The
+          revised version will be posted with a new &quot;Last updated&quot; date. Where a change
+          materially affects users&apos; rights or our use of personal data, we will provide
+          additional notice or seek consent when required.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="13. Contact and grievance redressal">
+        <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-white/75">
+          <p>
+            <strong className="text-white/90">Company:</strong> {COMPANY}
+          </p>
+          <p>
+            <strong className="text-white/90">CIN:</strong> {CIN}
+          </p>
+          <p>
+            <strong className="text-white/90">Grievance Officer / Data Protection Contact:</strong>{" "}
+            Data Protection Desk
+          </p>
+          <p>
+            <strong className="text-white/90">Email:</strong>{" "}
+            <a href={`mailto:${PRIVACY_EMAIL}`} className="text-[#ff8068] hover:text-white">
+              {PRIVACY_EMAIL}
+            </a>
+          </p>
+          <p>
+            <strong className="text-white/90">Support:</strong>{" "}
+            <a href={`mailto:${SUPPORT}`} className="text-[#ff8068] hover:text-white">
+              {SUPPORT}
+            </a>
+          </p>
+          <p>
+            <strong className="text-white/90">Postal address:</strong> {ADDRESS}
+          </p>
+        </div>
+        <p className="mt-3">
+          Please use the subject line{" "}
+          <strong className="text-white/90">&quot;Privacy Request - Skylent.live&quot;</strong>{" "}
+          and describe the account and request without sending passwords, OTPs, CVV, UPI PINs or
+          unnecessary identity documents.
         </p>
       </LegalSection>
     </LegalDocument>
