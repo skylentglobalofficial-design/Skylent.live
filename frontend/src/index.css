@@ -2,24 +2,25 @@
 @import "tw-animate-css";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f8fafc;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --card-foreground: #171717;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #525252;
+  --popover-foreground: #0f172a;
   --primary: #ff6545;
   --primary-foreground: #ffffff;
-  --secondary: #f3f4f6;
-  --secondary-foreground: #171717;
-  --muted: #f3f4f6;
-  --muted-foreground: #525252;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  /* Darker muted text for readable light mode */
+  --muted-foreground: #475569;
   --accent: #fff7ed;
-  --accent-foreground: #171717;
+  --accent-foreground: #0f172a;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
-  --border: #e5e7eb;
-  --input: #f3f4f6;
+  --border: #cbd5e1;
+  --input: #e2e8f0;
   --ring: #ff7558;
   --chart-1: #ff6545;
   --chart-2: #f97316;
@@ -27,12 +28,12 @@
   --chart-4: #f59e0b;
   --chart-5: #10b981;
   --sidebar: #ffffff;
-  --sidebar-foreground: #171717;
+  --sidebar-foreground: #0f172a;
   --sidebar-primary: #ff6545;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f3f4f6;
-  --sidebar-accent-foreground: #171717;
-  --sidebar-border: #e5e7eb;
+  --sidebar-accent: #f1f5f9;
+  --sidebar-accent-foreground: #0f172a;
+  --sidebar-border: #e2e8f0;
   --sidebar-ring: #ff7558;
   --font-sans: 'Plus Jakarta Sans', sans-serif;
   --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
@@ -100,24 +101,24 @@
 }
 
 .force-light {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f8fafc;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --card-foreground: #171717;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #525252;
+  --popover-foreground: #0f172a;
   --primary: #ff6545;
   --primary-foreground: #ffffff;
-  --secondary: #f3f4f6;
-  --secondary-foreground: #171717;
-  --muted: #f3f4f6;
-  --muted-foreground: #525252;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
   --accent: #fff7ed;
-  --accent-foreground: #171717;
+  --accent-foreground: #0f172a;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
-  --border: #e5e7eb;
-  --input: #e5e7eb;
+  --border: #cbd5e1;
+  --input: #e2e8f0;
   --ring: #ff7558;
 }
 
@@ -192,6 +193,12 @@ body {
   }
   body {
     @apply bg-background text-foreground;
+  }
+  /* Ensure page titles stay readable in light mode */
+  h1,
+  h2,
+  h3 {
+    @apply text-foreground;
   }
 }
 

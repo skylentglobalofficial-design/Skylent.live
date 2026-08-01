@@ -61,18 +61,20 @@ export default function CertificateCourses() {
   }, [user, isLearner]);
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6 md:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Certificate Courses</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+            Certificate Courses
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground sm:text-base">
             {isOpenStudent
               ? "Courses you purchased. Complete every required item to unlock your certificate."
               : "Self-paced video playlists. Complete every required item to unlock your certificate."}
           </p>
         </div>
         {isLearner && (
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" className="shrink-0">
             <Link to="/lms/my-certificates">
               <Award className="mr-2 h-4 w-4" /> My certificates
             </Link>

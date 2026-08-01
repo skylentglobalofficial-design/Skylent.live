@@ -8,7 +8,12 @@ export const ThemeToogle = () => {
   const { setTheme, theme } = useTheme();
   const { state } = useSidebar();
   const isCollapsed = state === "collapsed";
-  const isDark = theme !== "light";
+  // Resolve "system" against OS preference so light mode UI matches reality
+  const isDark =
+    theme === "dark" ||
+    (theme === "system" &&
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches);
 
   const toggleTheme = () => {
     setTheme(isDark ? "light" : "dark");

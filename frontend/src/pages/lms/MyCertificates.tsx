@@ -63,25 +63,27 @@ export default function MyCertificates() {
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6 md:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">My Certificates</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+            My Certificates
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground sm:text-base">
             Certificates earned by completing certificate courses at 100%.
           </p>
         </div>
-        <Button asChild variant="outline">
+        <Button asChild variant="outline" className="shrink-0">
           <Link to="/lms/certificate-courses">Browse courses</Link>
         </Button>
       </div>
 
-      <Card>
+      <Card className="border-border bg-card shadow-sm">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Award className="h-4 w-4" /> Earned certificates
+          <CardTitle className="flex items-center gap-2 text-foreground">
+            <Award className="h-4 w-4 text-[#ff8068]" /> Earned certificates
           </CardTitle>
-          <CardDescription>
+          <CardDescription className="text-muted-foreground">
             Download your official Skylent PDF certificate (name and date filled automatically).
           </CardDescription>
         </CardHeader>
