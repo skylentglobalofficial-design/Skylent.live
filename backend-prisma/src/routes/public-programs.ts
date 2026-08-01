@@ -13,6 +13,11 @@ import {
 
 const router = Router();
 
+/** Optional URL-ish field — allow empty / null / any string while typing (auto-save). */
+const optionalUrlString = z
+  .union([z.string().max(2000), z.literal(""), z.null()])
+  .optional();
+
 const curriculumLinkSchema = z.object({
   label: z.string().max(120).optional(),
   url: z.string().min(1).max(2000),
@@ -24,8 +29,8 @@ const curriculumLessonSchema = z.union([
   z.object({
     title: z.string().min(1).max(300),
     description: z.string().max(5000).optional(),
-    videoUrl: z.string().max(2000).optional().or(z.literal("")),
-    resourceUrl: z.string().max(2000).optional().or(z.literal("")),
+    videoUrl: optionalUrlString,
+    resourceUrl: optionalUrlString,
     duration: z.string().max(80).optional(),
     links: z.array(curriculumLinkSchema).max(20).optional(),
   }),
@@ -43,8 +48,8 @@ const certificateSchema = z
     title: z.string().max(200).optional(),
     description: z.string().max(2000).optional(),
     highlights: z.array(z.string().min(1).max(300)).max(20).optional(),
-    brochureUrl: z.union([z.string().url(), z.literal(""), z.null()]).optional(),
-    templateUrl: z.union([z.string().url(), z.literal(""), z.null()]).optional(),
+    brochureUrl: optionalUrlString,
+    templateUrl: optionalUrlString,
   })
   .nullable()
   .optional();
@@ -68,7 +73,8 @@ const programSchema = z.object({
   skills: z.array(z.string().min(1).max(50)).max(30).optional(),
   status: z.enum(["draft", "published", "archived"]).optional(),
   category: z.enum(["skill", "professional"]).optional(),
-  thumbnailUrl: z.union([z.string().url(), z.literal(""), z.null()]).optional(),
+  // Not strict .url() — auto-save fires while typing incomplete values like "yayya"
+  thumbnailUrl: optionalUrlString,
   startingPrice: z.coerce.number().int().min(0).nullable().optional(),
   sortOrder: z.coerce.number().int().min(0).optional(),
   curriculum: z.array(curriculumModuleSchema).max(40).nullable().optional(),

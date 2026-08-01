@@ -35,8 +35,29 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import type { ProgramRow } from "./PlatformPrograms";
+
+type ConfirmState =
+  | { kind: "publish" }
+  | { kind: "unpublish" }
+  | { kind: "delete-item"; index: number; title: string }
+  | {
+      kind: "delete-lesson";
+      itemIndex: number;
+      lessonIndex: number;
+      title: string;
+    };
 
 type ProgramStatus = "draft" | "published" | "archived";
 /** Stored as skill | professional; UI shows Certification | Professional */
@@ -237,6 +258,7 @@ export default function PlatformProgramBuilder() {
   const [uploading, setUploading] = useState<"brochure" | "template" | null>(
     null
   );
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hydrated = useRef(false);
   const formRef = useRef(form);
@@ -294,7 +316,13 @@ export default function PlatformProgramBuilder() {
       skills: state.skills.map((s) => s.trim()).filter(Boolean),
       status: state.status,
       category: state.category,
-      thumbnailUrl: state.thumbnailUrl.trim() || null,
+      // Only send a real http(s) URL; incomplete text while typing is stored as null
+      thumbnailUrl: (() => {
+        const t = state.thumbnailUrl.trim();
+        if (!t) return null;
+        if (/^https?:\/\//i.test(t)) return t;
+        return null;
+      })(),
       // Catalogue “from” price = cheapest pricing plan (no separate price field)
       startingPrice: (() => {
         const prices = state.plans
@@ -386,7 +414,23 @@ export default function PlatformProgramBuilder() {
         if (!opts?.silent) toast.success("Program saved");
         await queryClient.invalidateQueries({ queryKey: ["courses"] });
       } catch (error: any) {
-        toast.error(error.response?.data?.message || "Save failed");
+        const data = error.response?.data;
+        const details = data?.details;
+        let detailMsg = "";
+        if (Array.isArray(details) && details.length) {
+          detailMsg = details
+            .map((d: any) => d?.message || d?.path?.join(".") || String(d))
+            .filter(Boolean)
+            .slice(0, 3)
+            .join("; ");
+        } else if (details && typeof details === "object") {
+          detailMsg = JSON.stringify(details).slice(0, 180);
+        }
+        toast.error(
+          detailMsg
+            ? `${data?.message || "Validation failed"}: ${detailMsg}`
+            : data?.message || "Save failed"
+        );
       } finally {
         setSaving(false);
       }
@@ -457,6 +501,41 @@ export default function PlatformProgramBuilder() {
       return { ...c, items };
     });
     setSelection({ type: "item", index: itemIndex });
+  };
+
+  const requestStatusChange = (next: ProgramStatus) => {
+    if (next === form.status) return;
+    if (next === "published") {
+      if (moduleCountOf(form.items) === 0) {
+        toast.error("Add at least one module before publishing");
+        return;
+      }
+      if (form.plans.filter((p) => p.planName.trim()).length === 0) {
+        toast.error("Add at least one pricing plan before publishing");
+        return;
+      }
+      setConfirm({ kind: "publish" });
+      return;
+    }
+    if (form.status === "published" && next === "draft") {
+      setConfirm({ kind: "unpublish" });
+      return;
+    }
+    setForm((c) => ({ ...c, status: next }));
+  };
+
+  const runConfirmedAction = () => {
+    if (!confirm) return;
+    if (confirm.kind === "publish") {
+      setForm((c) => ({ ...c, status: "published" }));
+    } else if (confirm.kind === "unpublish") {
+      setForm((c) => ({ ...c, status: "draft" }));
+    } else if (confirm.kind === "delete-item") {
+      removeItem(confirm.index);
+    } else if (confirm.kind === "delete-lesson") {
+      removeLesson(confirm.itemIndex, confirm.lessonIndex);
+    }
+    setConfirm(null);
   };
 
   const uploadFile = async (
@@ -649,15 +728,13 @@ export default function PlatformProgramBuilder() {
                     <button
                       type="button"
                       className="shrink-0 rounded p-1 opacity-0 text-muted-foreground hover:text-destructive group-hover:opacity-100"
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            `Delete “${item.title || "this item"}”? Lectures inside will be removed too.`
-                          )
-                        ) {
-                          removeItem(index);
-                        }
-                      }}
+                      onClick={() =>
+                        setConfirm({
+                          kind: "delete-item",
+                          index,
+                          title: item.title || "this item",
+                        })
+                      }
                       title="Remove"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -700,15 +777,14 @@ export default function PlatformProgramBuilder() {
                             <button
                               type="button"
                               className="opacity-0 group-hover/lesson:opacity-100"
-                              onClick={() => {
-                                if (
-                                  window.confirm(
-                                    `Delete lecture “${lesson.title || "Untitled"}”?`
-                                  )
-                                ) {
-                                  removeLesson(index, li);
-                                }
-                              }}
+                              onClick={() =>
+                                setConfirm({
+                                  kind: "delete-lesson",
+                                  itemIndex: index,
+                                  lessonIndex: li,
+                                  title: lesson.title || "Untitled",
+                                })
+                              }
                             >
                               <Trash2 className="h-3 w-3" />
                             </button>
@@ -739,6 +815,7 @@ export default function PlatformProgramBuilder() {
                 setForm={setForm}
                 uploading={uploading}
                 onUpload={uploadFile}
+                onStatusChange={requestStatusChange}
               />
             )}
 
@@ -756,7 +833,13 @@ export default function PlatformProgramBuilder() {
                   })
                 }
                 onAddLecture={() => addLecture(selection.index)}
-                onRemove={() => removeItem(selection.index)}
+                onRemove={() =>
+                  setConfirm({
+                    kind: "delete-item",
+                    index: selection.index,
+                    title: form.items[selection.index]?.title || "this item",
+                  })
+                }
               />
             )}
 
@@ -786,7 +869,15 @@ export default function PlatformProgramBuilder() {
                     })
                   }
                   onRemove={() =>
-                    removeLesson(selection.itemIndex, selection.lessonIndex)
+                    setConfirm({
+                      kind: "delete-lesson",
+                      itemIndex: selection.itemIndex,
+                      lessonIndex: selection.lessonIndex,
+                      title:
+                        form.items[selection.itemIndex]?.lessons[
+                          selection.lessonIndex
+                        ]?.title || "Untitled",
+                    })
                   }
                 />
               )}
@@ -798,6 +889,86 @@ export default function PlatformProgramBuilder() {
           </div>
         </main>
       </div>
+
+      <AlertDialog
+        open={!!confirm}
+        onOpenChange={(open) => {
+          if (!open) setConfirm(null);
+        }}
+      >
+        <AlertDialogContent className="border-border bg-card text-foreground sm:max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-foreground">
+              {confirm?.kind === "publish" && "Publish this program?"}
+              {confirm?.kind === "unpublish" && "Unpublish this program?"}
+              {confirm?.kind === "delete-item" && "Delete from curriculum?"}
+              {confirm?.kind === "delete-lesson" && "Delete this lecture?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
+              {confirm?.kind === "publish" && (
+                <>
+                  <span className="font-medium text-foreground">
+                    {form.title || "This program"}
+                  </span>{" "}
+                  will appear on the public /programs page for visitors.
+                </>
+              )}
+              {confirm?.kind === "unpublish" && (
+                <>
+                  <span className="font-medium text-foreground">
+                    {form.title || "This program"}
+                  </span>{" "}
+                  will be hidden from the public catalogue. You can publish it
+                  again later.
+                </>
+              )}
+              {confirm?.kind === "delete-item" && (
+                <>
+                  Delete{" "}
+                  <span className="font-medium text-foreground">
+                    “{confirm.title}”
+                  </span>
+                  ? Lectures inside will be removed too. Auto-save will apply
+                  this change.
+                </>
+              )}
+              {confirm?.kind === "delete-lesson" && (
+                <>
+                  Delete lecture{" "}
+                  <span className="font-medium text-foreground">
+                    “{confirm.title}”
+                  </span>
+                  ? Auto-save will apply this change.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-border">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className={cn(
+                confirm?.kind === "publish" &&
+                  "bg-[#ff6545] text-white hover:bg-[#ed5638]",
+                (confirm?.kind === "delete-item" ||
+                  confirm?.kind === "delete-lesson") &&
+                  "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              )}
+              onClick={(e) => {
+                e.preventDefault();
+                runConfirmedAction();
+              }}
+            >
+              {confirm?.kind === "publish" && "Yes, publish"}
+              {confirm?.kind === "unpublish" && "Yes, unpublish"}
+              {(confirm?.kind === "delete-item" ||
+                confirm?.kind === "delete-lesson") &&
+                "Yes, delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -823,11 +994,13 @@ function ProgramSettingsPanel({
   setForm,
   uploading,
   onUpload,
+  onStatusChange,
 }: {
   form: FormState;
   setForm: React.Dispatch<React.SetStateAction<FormState>>;
   uploading: "brochure" | "template" | null;
   onUpload: (file: File, field: "brochureUrl" | "templateUrl") => void;
+  onStatusChange: (next: ProgramStatus) => void;
 }) {
   return (
     <section className="space-y-6">
@@ -886,41 +1059,7 @@ function ProgramSettingsPanel({
         <Field label="Status">
           <Select
             value={form.status}
-            onValueChange={(v) => {
-              const next = v as ProgramStatus;
-              if (next === form.status) return;
-              if (next === "published") {
-                if (moduleCountOf(form.items) === 0) {
-                  toast.error("Add at least one module before publishing");
-                  return;
-                }
-                if (
-                  form.plans.filter((p) => p.planName.trim()).length === 0
-                ) {
-                  toast.error(
-                    "Add at least one pricing plan before publishing"
-                  );
-                  return;
-                }
-                if (
-                  !window.confirm(
-                    `Publish “${form.title || "this program"}”? It will appear on the public /programs page.`
-                  )
-                ) {
-                  return;
-                }
-              }
-              if (form.status === "published" && next === "draft") {
-                if (
-                  !window.confirm(
-                    `Unpublish “${form.title || "this program"}”? It will be hidden from the public catalogue.`
-                  )
-                ) {
-                  return;
-                }
-              }
-              setForm((c) => ({ ...c, status: next }));
-            }}
+            onValueChange={(v) => onStatusChange(v as ProgramStatus)}
           >
             <SelectTrigger>
               <SelectValue />
@@ -1002,7 +1141,11 @@ function ProgramSettingsPanel({
             onChange={(e) =>
               setForm((c) => ({ ...c, thumbnailUrl: e.target.value }))
             }
+            placeholder="https://…"
           />
+          <p className="text-xs text-muted-foreground">
+            Use a full image URL starting with https:// (saved only when valid).
+          </p>
         </Field>
         <Field label="Sort order">
           <Input
@@ -1229,15 +1372,7 @@ function ItemEditor({
           variant="ghost"
           size="sm"
           className="text-destructive"
-          onClick={() => {
-            if (
-              window.confirm(
-                `Delete “${item.title || kindLabel}”? This removes it from the curriculum.`
-              )
-            ) {
-              onRemove();
-            }
-          }}
+          onClick={onRemove}
         >
           <Trash2 className="mr-1 h-4 w-4" /> Remove
         </Button>
@@ -1356,15 +1491,7 @@ function LessonEditor({
           variant="outline"
           size="sm"
           className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
-          onClick={() => {
-            if (
-              window.confirm(
-                `Delete lecture “${lesson.title || "Untitled"}”? This cannot be undone from here.`
-              )
-            ) {
-              onRemove();
-            }
-          }}
+          onClick={onRemove}
           title="Delete lecture"
         >
           <Trash2 className="mr-1.5 h-4 w-4" />
