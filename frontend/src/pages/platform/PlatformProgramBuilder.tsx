@@ -3,15 +3,18 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
+  BookOpen,
   ChevronDown,
   ChevronRight,
   ClipboardList,
+  ExternalLink,
   FileText,
   HelpCircle,
   Loader2,
   Plus,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -36,16 +39,76 @@ import { cn } from "@/lib/utils";
 import type { ProgramRow } from "./PlatformPrograms";
 
 type ProgramStatus = "draft" | "published" | "archived";
+/** Stored as skill | professional; UI shows Certification | Professional */
 type ProgramCategory = "skill" | "professional";
 type ItemKind = "module" | "assignment" | "quiz";
+
+type LessonLink = { label: string; url: string };
+
+type LessonForm = {
+  title: string;
+  description: string;
+  videoUrl: string;
+  resourceUrl: string;
+  duration: string;
+  links: LessonLink[];
+};
 
 type CurriculumItem = {
   key: string;
   kind: ItemKind;
   title: string;
-  lessons: string[];
+  lessons: LessonForm[];
   open: boolean;
 };
+
+function emptyLesson(title = "Lecture 1"): LessonForm {
+  return {
+    title,
+    description: "",
+    videoUrl: "",
+    resourceUrl: "",
+    duration: "",
+    links: [],
+  };
+}
+
+function normalizeLesson(raw: unknown): LessonForm {
+  if (typeof raw === "string") {
+    return emptyLesson(raw.trim() || "Lecture");
+  }
+  if (!raw || typeof raw !== "object") return emptyLesson("Lecture");
+  const row = raw as Record<string, unknown>;
+  const linksRaw = Array.isArray(row.links) ? row.links : [];
+  const links = linksRaw
+    .map((link) => {
+      if (!link || typeof link !== "object") {
+        if (typeof link === "string" && link.trim()) {
+          return { label: "", url: link.trim() };
+        }
+        return null;
+      }
+      const lr = link as Record<string, unknown>;
+      return {
+        label: String(lr.label || ""),
+        url: String(lr.url || ""),
+      };
+    })
+    .filter(Boolean) as LessonLink[];
+  return {
+    title: String(row.title || "").trim() || "Lecture",
+    description: String(row.description || ""),
+    videoUrl: String(row.videoUrl || ""),
+    resourceUrl: String(row.resourceUrl || ""),
+    duration: String(row.duration || ""),
+    links,
+  };
+}
+
+function moduleCountOf(items: CurriculumItem[]) {
+  // Treat missing kind as module (legacy curriculum)
+  return items.filter((i) => !i.kind || i.kind === "module").length;
+}
 
 type FormState = {
   title: string;
@@ -55,7 +118,7 @@ type FormState = {
   icon: string;
   duration: string;
   projects: string;
-  skills: string;
+  skills: string[];
   status: ProgramStatus;
   category: ProgramCategory;
   thumbnailUrl: string;
@@ -105,7 +168,7 @@ function emptyForm(): FormState {
     icon: "BookOpen",
     duration: "",
     projects: "",
-    skills: "",
+    skills: [],
     status: "draft",
     category: "skill",
     thumbnailUrl: "",
@@ -131,7 +194,7 @@ function programToForm(program: ProgramRow): FormState {
     icon: program.icon || "BookOpen",
     duration: program.duration || "",
     projects: program.projects || "",
-    skills: (program.skills || []).join(", "),
+    skills: [...(program.skills || [])],
     status: program.status,
     category: program.category,
     thumbnailUrl: program.thumbnailUrl || "",
@@ -145,7 +208,7 @@ function programToForm(program: ProgramRow): FormState {
       key: newKey(),
       kind: (m.kind as ItemKind) || "module",
       title: m.title,
-      lessons: [...(m.lessons || [])],
+      lessons: (m.lessons || []).map(normalizeLesson),
       open: true,
     })),
     plans: (program.pricingPlans || []).map((p) => ({
@@ -222,21 +285,24 @@ export default function PlatformProgramBuilder() {
   const buildPayload = useCallback((state: FormState) => {
     return {
       title: state.title.trim(),
-      slug: state.slug.trim(),
+      slug: state.slug.trim() || slugify(state.title) || `program-${Date.now().toString(36)}`,
       shortDesc: state.shortDesc.trim() || null,
       description: state.description.trim() || null,
       icon: state.icon.trim() || "BookOpen",
       duration: state.duration.trim() || null,
-      projects: state.projects.trim() || null,
-      skills: state.skills
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
+      projects: state.projects.trim() || null, // kept in API for legacy; not shown in admin UI
+      skills: state.skills.map((s) => s.trim()).filter(Boolean),
       status: state.status,
       category: state.category,
       thumbnailUrl: state.thumbnailUrl.trim() || null,
-      startingPrice:
-        state.startingPrice === "" ? null : Number(state.startingPrice),
+      // Catalogue “from” price = cheapest pricing plan (no separate price field)
+      startingPrice: (() => {
+        const prices = state.plans
+          .filter((p) => p.planName.trim())
+          .map((p) => Number(p.price))
+          .filter((n) => Number.isFinite(n) && n >= 0);
+        return prices.length ? Math.min(...prices) : null;
+      })(),
       sortOrder: Number(state.sortOrder) || 0,
       highlights: state.highlightsText
         .split("\n")
@@ -245,7 +311,21 @@ export default function PlatformProgramBuilder() {
       curriculum: state.items
         .map((item) => ({
           title: item.title.trim(),
-          lessons: item.lessons.map((l) => l.trim()).filter(Boolean),
+          lessons: item.lessons
+            .map((l) => ({
+              title: l.title.trim(),
+              description: l.description.trim() || undefined,
+              videoUrl: l.videoUrl.trim() || undefined,
+              resourceUrl: l.resourceUrl.trim() || undefined,
+              duration: l.duration.trim() || undefined,
+              links: l.links
+                .map((link) => ({
+                  label: link.label.trim() || undefined,
+                  url: link.url.trim(),
+                }))
+                .filter((link) => link.url),
+            }))
+            .filter((l) => l.title),
           kind: item.kind,
         }))
         .filter((m) => m.title),
@@ -282,6 +362,23 @@ export default function PlatformProgramBuilder() {
       if (!state.title.trim() || !state.slug.trim()) {
         if (!opts?.silent) toast.error("Title and slug are required");
         return;
+      }
+      const validPlans = state.plans.filter((p) => p.planName.trim());
+      if (state.status === "published") {
+        if (moduleCountOf(state.items) === 0) {
+          if (!opts?.silent) {
+            toast.error("Add at least one module before publishing");
+          }
+          if (opts?.silent) setForm((c) => ({ ...c, status: "draft" }));
+          return;
+        }
+        if (validPlans.length === 0) {
+          if (!opts?.silent) {
+            toast.error("Add at least one pricing plan before publishing");
+          }
+          if (opts?.silent) setForm((c) => ({ ...c, status: "draft" }));
+          return;
+        }
       }
       setSaving(true);
       try {
@@ -330,7 +427,8 @@ export default function PlatformProgramBuilder() {
     setForm((c) => {
       const items = [...c.items];
       const item = { ...items[itemIndex] };
-      item.lessons = [...item.lessons, `Lecture ${item.lessons.length + 1}`];
+      const n = item.lessons.length + 1;
+      item.lessons = [...item.lessons, emptyLesson(`Lecture ${n}`)];
       item.open = true;
       items[itemIndex] = item;
       return { ...c, items };
@@ -393,7 +491,7 @@ export default function PlatformProgramBuilder() {
     }
     const item = form.items[selection.itemIndex];
     const lesson = item?.lessons[selection.lessonIndex];
-    return `${form.title || "Program"} › ${item?.title || "Module"} › ${lesson || "Lecture"}`;
+    return `${form.title || "Program"} › ${item?.title || "Module"} › ${lesson?.title || "Lecture"}`;
   }, [form.items, form.title, selection]);
 
   if (loading) {
@@ -551,7 +649,15 @@ export default function PlatformProgramBuilder() {
                     <button
                       type="button"
                       className="shrink-0 rounded p-1 opacity-0 text-muted-foreground hover:text-destructive group-hover:opacity-100"
-                      onClick={() => removeItem(index)}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            `Delete “${item.title || "this item"}”? Lectures inside will be removed too.`
+                          )
+                        ) {
+                          removeItem(index);
+                        }
+                      }}
                       title="Remove"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -577,7 +683,7 @@ export default function PlatformProgramBuilder() {
                           >
                             <button
                               type="button"
-                              className="min-w-0 flex-1 truncate text-left"
+                              className="flex min-w-0 flex-1 items-center gap-1.5 truncate text-left"
                               onClick={() =>
                                 setSelection({
                                   type: "lesson",
@@ -586,12 +692,23 @@ export default function PlatformProgramBuilder() {
                                 })
                               }
                             >
-                              {lesson || `Lecture ${li + 1}`}
+                              <BookOpen className="h-3 w-3 shrink-0 text-sky-400/80" />
+                              <span className="truncate">
+                                {lesson.title || `Lecture ${li + 1}`}
+                              </span>
                             </button>
                             <button
                               type="button"
                               className="opacity-0 group-hover/lesson:opacity-100"
-                              onClick={() => removeLesson(index, li)}
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    `Delete lecture “${lesson.title || "Untitled"}”?`
+                                  )
+                                ) {
+                                  removeLesson(index, li);
+                                }
+                              }}
                             >
                               <Trash2 className="h-3 w-3" />
                             </button>
@@ -644,20 +761,25 @@ export default function PlatformProgramBuilder() {
             )}
 
             {selection.type === "lesson" &&
-              form.items[selection.itemIndex] && (
+              form.items[selection.itemIndex]?.lessons[
+                selection.lessonIndex
+              ] && (
                 <LessonEditor
-                  title={
+                  lesson={
                     form.items[selection.itemIndex].lessons[
                       selection.lessonIndex
-                    ] || ""
+                    ]
                   }
                   moduleTitle={form.items[selection.itemIndex].title}
-                  onChange={(title) =>
+                  onChange={(patch) =>
                     setForm((c) => {
                       const items = [...c.items];
                       const item = { ...items[selection.itemIndex] };
                       const lessons = [...item.lessons];
-                      lessons[selection.lessonIndex] = title;
+                      lessons[selection.lessonIndex] = {
+                        ...lessons[selection.lessonIndex],
+                        ...patch,
+                      };
                       item.lessons = lessons;
                       items[selection.itemIndex] = item;
                       return { ...c, items };
@@ -727,21 +849,15 @@ function ProgramSettingsPanel({
               setForm((c) => ({
                 ...c,
                 title,
-                // keep slug stable once set by user edits; only auto on empty-ish untitled
+                // URL slug is auto-generated (not shown) — public path is /courses/{slug}
                 slug:
-                  c.slug.startsWith("program-") || !c.slug
+                  !c.slug ||
+                  c.slug.startsWith("program-") ||
+                  c.slug === slugify(c.title)
                     ? slugify(title) || c.slug
                     : c.slug,
               }));
             }}
-          />
-        </Field>
-        <Field label="Slug">
-          <Input
-            value={form.slug}
-            onChange={(e) =>
-              setForm((c) => ({ ...c, slug: slugify(e.target.value) }))
-            }
           />
         </Field>
         <Field label="Category">
@@ -755,7 +871,7 @@ function ProgramSettingsPanel({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="skill">Skill</SelectItem>
+              <SelectItem value="skill">Certification</SelectItem>
               <SelectItem value="professional">Professional</SelectItem>
             </SelectContent>
           </Select>
@@ -767,22 +883,44 @@ function ProgramSettingsPanel({
             onChange={(e) => setForm((c) => ({ ...c, duration: e.target.value }))}
           />
         </Field>
-        <Field label="Price (₹)">
-          <Input
-            type="number"
-            placeholder="9999"
-            value={form.startingPrice}
-            onChange={(e) =>
-              setForm((c) => ({ ...c, startingPrice: e.target.value }))
-            }
-          />
-        </Field>
         <Field label="Status">
           <Select
             value={form.status}
-            onValueChange={(v) =>
-              setForm((c) => ({ ...c, status: v as ProgramStatus }))
-            }
+            onValueChange={(v) => {
+              const next = v as ProgramStatus;
+              if (next === form.status) return;
+              if (next === "published") {
+                if (moduleCountOf(form.items) === 0) {
+                  toast.error("Add at least one module before publishing");
+                  return;
+                }
+                if (
+                  form.plans.filter((p) => p.planName.trim()).length === 0
+                ) {
+                  toast.error(
+                    "Add at least one pricing plan before publishing"
+                  );
+                  return;
+                }
+                if (
+                  !window.confirm(
+                    `Publish “${form.title || "this program"}”? It will appear on the public /programs page.`
+                  )
+                ) {
+                  return;
+                }
+              }
+              if (form.status === "published" && next === "draft") {
+                if (
+                  !window.confirm(
+                    `Unpublish “${form.title || "this program"}”? It will be hidden from the public catalogue.`
+                  )
+                ) {
+                  return;
+                }
+              }
+              setForm((c) => ({ ...c, status: next }));
+            }}
           >
             <SelectTrigger>
               <SelectValue />
@@ -793,6 +931,12 @@ function ProgramSettingsPanel({
               <SelectItem value="archived">Archived</SelectItem>
             </SelectContent>
           </Select>
+          {(moduleCountOf(form.items) === 0 ||
+            form.plans.filter((p) => p.planName.trim()).length === 0) && (
+            <p className="text-xs text-amber-500">
+              Publishing requires modules and at least one pricing plan (below).
+            </p>
+          )}
         </Field>
       </div>
 
@@ -814,22 +958,12 @@ function ProgramSettingsPanel({
         />
       </Field>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Skills (comma separated)">
-          <Input
-            placeholder="React, Node.js, SQL"
-            value={form.skills}
-            onChange={(e) => setForm((c) => ({ ...c, skills: e.target.value }))}
-          />
-        </Field>
-        <Field label="Projects">
-          <Input
-            placeholder="4 projects"
-            value={form.projects}
-            onChange={(e) => setForm((c) => ({ ...c, projects: e.target.value }))}
-          />
-        </Field>
-      </div>
+      <Field label="Skills">
+        <SkillsChipInput
+          skills={form.skills}
+          onChange={(skills) => setForm((c) => ({ ...c, skills }))}
+        />
+      </Field>
 
       <Field label="What you will learn (one per line)">
         <Textarea
@@ -927,7 +1061,9 @@ function PricingSection({
         <div>
           <h2 className="text-lg font-semibold">Pricing plans</h2>
           <p className="text-sm text-muted-foreground">
-            Optional plans shown on the public program page.
+            Required before publish. These are the Learning Plans cards on the
+            public program page. The lowest plan price is shown as “from” on the
+            programs catalogue.
           </p>
         </div>
         <Button
@@ -1093,15 +1229,25 @@ function ItemEditor({
           variant="ghost"
           size="sm"
           className="text-destructive"
-          onClick={onRemove}
+          onClick={() => {
+            if (
+              window.confirm(
+                `Delete “${item.title || kindLabel}”? This removes it from the curriculum.`
+              )
+            ) {
+              onRemove();
+            }
+          }}
         >
           <Trash2 className="mr-1 h-4 w-4" /> Remove
         </Button>
       </div>
-      <Field label="Title">
+      <Field label={`${kindLabel} title`}>
         <Input
           value={item.title}
           onChange={(e) => onChange({ title: e.target.value })}
+          placeholder={`${kindLabel} title`}
+          className="h-11"
         />
       </Field>
       {item.kind === "module" && (
@@ -1125,7 +1271,7 @@ function ItemEditor({
                   key={i}
                   className="rounded-lg border border-border/50 px-3 py-2 text-sm"
                 >
-                  {l || `Lecture ${i + 1}`}
+                  {l.title || `Lecture ${i + 1}`}
                 </li>
               ))}
             </ul>
@@ -1137,40 +1283,281 @@ function ItemEditor({
 }
 
 function LessonEditor({
-  title,
+  lesson,
   moduleTitle,
   onChange,
   onRemove,
 }: {
-  title: string;
+  lesson: LessonForm;
   moduleTitle: string;
-  onChange: (title: string) => void;
+  onChange: (patch: Partial<LessonForm>) => void;
   onRemove: () => void;
 }) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploadingPdf, setUploadingPdf] = useState(false);
+
+  const uploadPdf = async (file: File) => {
+    try {
+      setUploadingPdf(true);
+      const body = new FormData();
+      body.append("file", file);
+      const { data } = await api.post("/upload", body, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      const url = data?.url || data?.data?.url || "";
+      if (!url) throw new Error("No URL returned");
+      onChange({ resourceUrl: url });
+      toast.success("PDF / document uploaded");
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Upload failed");
+    } finally {
+      setUploadingPdf(false);
+    }
+  };
+
   return (
     <section className="space-y-6">
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">
-            {moduleTitle}
-          </p>
-          <h1 className="text-2xl font-semibold tracking-tight">Lecture</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Rename this lecture. Video / material linking can be added next.
-          </p>
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/30 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+              <BookOpen className="h-3.5 w-3.5 text-sky-400" />
+              Lecture
+            </span>
+            {moduleTitle && (
+              <span className="text-xs text-muted-foreground">
+                in {moduleTitle}
+              </span>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="lecture-title"
+              className="text-sm font-medium text-foreground"
+            >
+              Lecture title
+            </Label>
+            <Input
+              id="lecture-title"
+              value={lesson.title}
+              onChange={(e) => onChange({ title: e.target.value })}
+              placeholder="e.g. Introduction to React Hooks"
+              className="h-12 text-base font-semibold sm:text-lg"
+              autoFocus
+            />
+            <p className="text-xs text-muted-foreground">
+              This name appears in the curriculum sidebar and on the public
+              course page.
+            </p>
+          </div>
         </div>
         <Button
-          variant="ghost"
+          type="button"
+          variant="outline"
           size="sm"
-          className="text-destructive"
-          onClick={onRemove}
+          className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+          onClick={() => {
+            if (
+              window.confirm(
+                `Delete lecture “${lesson.title || "Untitled"}”? This cannot be undone from here.`
+              )
+            ) {
+              onRemove();
+            }
+          }}
+          title="Delete lecture"
         >
-          <Trash2 className="mr-1 h-4 w-4" /> Remove
+          <Trash2 className="mr-1.5 h-4 w-4" />
+          Delete
         </Button>
       </div>
-      <Field label="Lecture title">
-        <Input value={title} onChange={(e) => onChange(e.target.value)} />
-      </Field>
+
+      <div className="h-px bg-border/60" />
+
+      <div className="space-y-1.5">
+        <Label className="text-sm font-medium text-foreground">
+          YouTube Video URL
+        </Label>
+        <Input
+          value={lesson.videoUrl}
+          onChange={(e) => onChange({ videoUrl: e.target.value })}
+          placeholder="https://youtube.com/watch?v=..."
+          className="h-11"
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label className="text-sm font-medium text-foreground">
+          Notes / PDF Upload
+        </Label>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".pdf,.doc,.docx,.ppt,.pptx,application/pdf,image/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void uploadPdf(f);
+            e.target.value = "";
+          }}
+        />
+        {lesson.resourceUrl ? (
+          <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-muted/15 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">Document attached</p>
+              <a
+                href={lesson.resourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-0.5 flex items-center gap-1 truncate text-xs text-primary underline"
+              >
+                <ExternalLink className="h-3 w-3 shrink-0" />
+                {lesson.resourceUrl}
+              </a>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={uploadingPdf}
+                onClick={() => fileRef.current?.click()}
+              >
+                {uploadingPdf ? (
+                  <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Upload className="mr-1 h-3.5 w-3.5" />
+                )}
+                Replace
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="text-destructive"
+                onClick={() => onChange({ resourceUrl: "" })}
+              >
+                Remove
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={uploadingPdf}
+            onClick={() => fileRef.current?.click()}
+            className="flex min-h-[140px] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border/80 bg-muted/10 px-4 py-8 text-center transition-colors hover:border-primary/40 hover:bg-muted/20"
+          >
+            {uploadingPdf ? (
+              <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" />
+            ) : (
+              <Upload className="h-7 w-7 text-muted-foreground" />
+            )}
+            <span className="text-sm text-muted-foreground">
+              {uploadingPdf
+                ? "Uploading…"
+                : "Click to upload PDF / document"}
+            </span>
+            <span className="text-xs text-muted-foreground/70">
+              PDF, DOC, PPT, or images
+            </span>
+          </button>
+        )}
+        {/* Optional paste URL if upload is not preferred */}
+        <Input
+          value={lesson.resourceUrl}
+          onChange={(e) => onChange({ resourceUrl: e.target.value })}
+          placeholder="Or paste a document URL…"
+          className="h-10 text-sm"
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label className="text-sm font-medium text-foreground">Text Notes</Label>
+        <Textarea
+          rows={5}
+          value={lesson.description}
+          onChange={(e) => onChange({ description: e.target.value })}
+          placeholder="Additional notes for this lecture..."
+          className="min-h-[120px] resize-y"
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label className="text-sm font-medium text-muted-foreground">
+          Duration (optional)
+        </Label>
+        <Input
+          value={lesson.duration}
+          onChange={(e) => onChange({ duration: e.target.value })}
+          placeholder="e.g. 12 min"
+          className="h-10 max-w-xs"
+        />
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-border/60 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-sm font-semibold">Extra links</p>
+            <p className="text-xs text-muted-foreground">
+              Docs, repos, labs, or reading lists
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              onChange({
+                links: [...lesson.links, { label: "", url: "" }],
+              })
+            }
+          >
+            <Plus className="mr-1 h-3.5 w-3.5" /> Link
+          </Button>
+        </div>
+        {lesson.links.length === 0 && (
+          <p className="text-sm text-muted-foreground">No extra links yet.</p>
+        )}
+        {lesson.links.map((link, index) => (
+          <div
+            key={index}
+            className="grid gap-2 rounded-lg border border-border/50 p-3 sm:grid-cols-[1fr_1.4fr_auto]"
+          >
+            <Input
+              placeholder="Label (e.g. GitHub)"
+              value={link.label}
+              onChange={(e) => {
+                const links = [...lesson.links];
+                links[index] = { ...links[index], label: e.target.value };
+                onChange({ links });
+              }}
+            />
+            <Input
+              placeholder="https://…"
+              value={link.url}
+              onChange={(e) => {
+                const links = [...lesson.links];
+                links[index] = { ...links[index], url: e.target.value };
+                onChange({ links });
+              }}
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="text-destructive"
+              onClick={() =>
+                onChange({
+                  links: lesson.links.filter((_, i) => i !== index),
+                })
+              }
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
@@ -1186,6 +1573,88 @@ function Field({
     <div className="space-y-1.5">
       <Label className="text-muted-foreground">{label}</Label>
       {children}
+    </div>
+  );
+}
+
+/** Type a skill → OK / Enter → chip below with × to remove */
+function SkillsChipInput({
+  skills,
+  onChange,
+}: {
+  skills: string[];
+  onChange: (skills: string[]) => void;
+}) {
+  const [draft, setDraft] = useState("");
+
+  const addSkill = () => {
+    const next = draft.trim();
+    if (!next) return;
+    const exists = skills.some(
+      (s) => s.toLowerCase() === next.toLowerCase()
+    );
+    if (exists) {
+      toast.error("That skill is already added");
+      return;
+    }
+    onChange([...skills, next]);
+    setDraft("");
+  };
+
+  const removeSkill = (index: number) => {
+    onChange(skills.filter((_, i) => i !== index));
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        <Input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="Type a skill (e.g. React)"
+          className="h-10"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              addSkill();
+            }
+          }}
+        />
+        <Button
+          type="button"
+          className="h-10 shrink-0 px-4"
+          onClick={addSkill}
+          disabled={!draft.trim()}
+        >
+          OK
+        </Button>
+      </div>
+
+      {skills.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {skills.map((skill, index) => (
+            <span
+              key={`${skill}-${index}`}
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 py-1 pl-3 pr-1.5 text-sm"
+            >
+              <span className="truncate">{skill}</span>
+              <button
+                type="button"
+                onClick={() => removeSkill(index)}
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
+                aria-label={`Remove ${skill}`}
+                title="Remove"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          No skills yet. Type one and press OK or Enter.
+        </p>
+      )}
     </div>
   );
 }

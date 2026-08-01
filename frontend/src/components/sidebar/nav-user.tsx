@@ -1,3 +1,5 @@
+import { formatPersonName } from "@/lib/greeting";
+
 export function NavUser({
   user,
 }: {
@@ -7,6 +9,8 @@ export function NavUser({
     avatar: string;
   };
 }) {
+  const name = formatPersonName(user.name) || user.name || "User";
+
   return (
     <div
       className="rounded-2xl border border-sidebar-border/60 bg-sidebar-accent/25 px-3 py-2.5 group-data-[collapsible=icon]:hidden"
@@ -14,7 +18,7 @@ export function NavUser({
     >
       <div className="grid text-left text-sm leading-tight">
         <span className="truncate font-semibold text-sidebar-foreground">
-          {user.name}
+          {name}
         </span>
         <span className="truncate text-xs text-sidebar-foreground/70">
           {user.email}

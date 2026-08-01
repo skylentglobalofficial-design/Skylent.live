@@ -69,46 +69,16 @@ const CourseDetail = () => {
 
   const enrolled = enrollments?.some((e) => e.course_id === course.id);
   const plans = course.pricing_plans ?? [];
-  const freePlan = plans.find((plan) => plan.price === 0);
-  // Prefer Super Admin–configured plans; fall back to default marketing plans
-  const displayPlans =
-    freePlan
-      ? []
-      : plans.length > 0
-        ? plans.map((plan) => ({
-            id: plan.id,
-            plan_name: plan.plan_name,
-            price: plan.price,
-            original_price: plan.original_price,
-            is_popular: plan.is_popular,
-            features: plan.features ?? [],
-          }))
-        : [
-            {
-              id: "basic-to-intermediate",
-              plan_name: "Basic to Intermediate",
-              price: 9999,
-              original_price: null as number | null,
-              is_popular: false,
-              features: [
-                "Foundation and intermediate curriculum",
-                "Guided assignments and assessments",
-                "Certificate after eligible completion",
-              ],
-            },
-            {
-              id: "basic-to-advanced",
-              plan_name: "Basic to Advanced",
-              price: 19999,
-              original_price: null as number | null,
-              is_popular: true,
-              features: [
-                "Complete advanced curriculum",
-                "Virtual labs and portfolio-ready work",
-                "Job-readiness and career opportunity support",
-              ],
-            },
-          ];
+  // Only show plans configured in Super Admin — no hardcoded fallbacks
+  const displayPlans = plans.map((plan) => ({
+    id: plan.id,
+    plan_name: plan.plan_name,
+    price: plan.price,
+    original_price: plan.original_price,
+    is_popular: plan.is_popular,
+    features: plan.features ?? [],
+  }));
+  const freePlan = displayPlans.find((plan) => plan.price === 0);
   const skills = course.skills ?? [];
   const highlights = course.highlights ?? [];
   const totalLessons = course.modules.reduce((s, m) => s + m.lessons.length, 0);

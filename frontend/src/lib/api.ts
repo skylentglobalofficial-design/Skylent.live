@@ -261,11 +261,45 @@ function normalizeIds(value: unknown): unknown {
   return next;
 }
 
+function formatPersonNameLite(fullName: unknown) {
+  const raw = String(fullName || "")
+    .trim()
+    .replace(/\s+/g, " ");
+  if (!raw) return "";
+  return raw
+    .split(" ")
+    .map((word) =>
+      word
+        .split("-")
+        .map((part) => {
+          if (!part) return part;
+          if (part.includes("'")) {
+            return part
+              .split("'")
+              .map((seg) =>
+                seg
+                  ? seg.charAt(0).toUpperCase() + seg.slice(1).toLowerCase()
+                  : seg
+              )
+              .join("'");
+          }
+          return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
+        })
+        .join("-")
+    )
+    .join(" ");
+}
+
 function normalizeUser(user: unknown): unknown {
   if (!user || typeof user !== "object") return user;
 
   const normalized = normalizeIds(user) as Record<string, unknown>;
   normalized.role = toUiRole(normalized.role as string);
+
+  if (typeof normalized.name === "string") {
+    const pretty = formatPersonNameLite(normalized.name);
+    if (pretty) normalized.name = pretty;
+  }
 
   if (normalized.batch) {
     normalized.studentClass = normalizeBatch(normalized.batch);

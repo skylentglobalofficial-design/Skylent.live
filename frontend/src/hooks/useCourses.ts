@@ -55,7 +55,18 @@ interface PublicProgramApi {
   category: string;
   thumbnailUrl: string | null;
   startingPrice: number | null;
-  curriculum?: { title: string; lessons: string[] }[] | null;
+  curriculum?: {
+    title: string;
+    lessons?: Array<string | {
+      title?: string;
+      description?: string;
+      videoUrl?: string;
+      resourceUrl?: string;
+      duration?: string;
+      links?: { label?: string; url: string }[];
+    }>;
+    kind?: string;
+  }[] | null;
   certificate?: {
     title?: string;
     description?: string;
@@ -238,20 +249,54 @@ async function fetchCourses(): Promise<DBCourse[]> {
 
 function curriculumToModules(
   courseId: string,
-  curriculum: { title: string; lessons: string[] }[] | null | undefined
+  curriculum: PublicProgramApi["curriculum"]
 ): DBModule[] | null {
   if (!curriculum || !Array.isArray(curriculum) || curriculum.length === 0) {
     return null;
   }
-  return curriculum.map((mod, index) =>
-    moduleTemplate(
-      courseId,
-      `m${index + 1}`,
-      index + 1,
-      mod.title,
-      Array.isArray(mod.lessons) ? mod.lessons : []
-    )
+  // Only map module-kind (or legacy without kind) for public curriculum list
+  const modules = curriculum.filter(
+    (mod) => !mod.kind || mod.kind === "module"
   );
+  if (modules.length === 0) return null;
+
+  return modules.map((mod, index) => {
+    const moduleId = `${courseId}-m${index + 1}`;
+    const rawLessons = Array.isArray(mod.lessons) ? mod.lessons : [];
+    const lessons: DBLesson[] = rawLessons.map((raw, lessonIndex) => {
+      if (typeof raw === "string") {
+        return lesson(
+          moduleId,
+          `${moduleId}-lesson-${lessonIndex + 1}`,
+          raw,
+          lessonIndex + 1
+        );
+      }
+      const title = String(raw?.title || `Lesson ${lessonIndex + 1}`);
+      const base = lesson(
+        moduleId,
+        `${moduleId}-lesson-${lessonIndex + 1}`,
+        title,
+        lessonIndex + 1
+      );
+      return {
+        ...base,
+        video_url: raw?.videoUrl?.trim() || null,
+        content: raw?.description?.trim() || null,
+        ppt_url: raw?.resourceUrl?.trim() || null,
+      };
+    });
+
+    return {
+      id: moduleId,
+      course_id: courseId,
+      title: mod.title,
+      sort_order: index + 1,
+      lessons,
+      quizzes: [],
+      assignments: [],
+    };
+  });
 }
 
 function plansFromApi(

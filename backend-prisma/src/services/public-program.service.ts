@@ -2,9 +2,19 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { ApiError } from "../lib/api-error.js";
 
+export type CurriculumLesson = {
+  title: string;
+  description?: string;
+  videoUrl?: string;
+  resourceUrl?: string;
+  duration?: string;
+  /** Extra resource links (docs, repos, etc.) */
+  links?: { label?: string; url: string }[];
+};
+
 export type CurriculumModule = {
   title: string;
-  lessons: string[];
+  lessons: CurriculumLesson[];
   kind?: "module" | "assignment" | "quiz";
 };
 
@@ -67,6 +77,62 @@ const selectProgram = {
   updatedAt: true,
 } as const;
 
+function cleanLesson(raw: unknown): CurriculumLesson | null {
+  if (raw == null) return null;
+  // Legacy curriculum stored plain strings as lesson titles
+  if (typeof raw === "string") {
+    const title = raw.trim();
+    return title ? { title } : null;
+  }
+  if (typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const title = String(row.title || "").trim();
+  if (!title) return null;
+
+  const linksRaw = Array.isArray(row.links) ? row.links : [];
+  const links = linksRaw
+    .map((link) => {
+      if (!link || typeof link !== "object") {
+        if (typeof link === "string" && link.trim()) {
+          return { url: link.trim() };
+        }
+        return null;
+      }
+      const lr = link as Record<string, unknown>;
+      const url = String(lr.url || "").trim();
+      if (!url) return null;
+      const label = lr.label != null ? String(lr.label).trim() : undefined;
+      return { label: label || undefined, url };
+    })
+    .filter(Boolean) as { label?: string; url: string }[];
+
+  const videoUrl =
+    row.videoUrl != null && String(row.videoUrl).trim()
+      ? String(row.videoUrl).trim()
+      : undefined;
+  const resourceUrl =
+    row.resourceUrl != null && String(row.resourceUrl).trim()
+      ? String(row.resourceUrl).trim()
+      : undefined;
+  const description =
+    row.description != null && String(row.description).trim()
+      ? String(row.description).trim()
+      : undefined;
+  const duration =
+    row.duration != null && String(row.duration).trim()
+      ? String(row.duration).trim()
+      : undefined;
+
+  return {
+    title,
+    description,
+    videoUrl,
+    resourceUrl,
+    duration,
+    links: links.length ? links : undefined,
+  };
+}
+
 function cleanCurriculum(raw: unknown): CurriculumModule[] | null {
   if (raw == null) return null;
   if (!Array.isArray(raw)) return null;
@@ -77,7 +143,7 @@ function cleanCurriculum(raw: unknown): CurriculumModule[] | null {
       const title = String(row.title || "").trim();
       if (!title) return null;
       const lessons = Array.isArray(row.lessons)
-        ? row.lessons.map((l) => String(l || "").trim()).filter(Boolean)
+        ? (row.lessons.map(cleanLesson).filter(Boolean) as CurriculumLesson[])
         : [];
       const kindRaw = String(row.kind || "module").toLowerCase();
       const kind =
@@ -88,6 +154,31 @@ function cleanCurriculum(raw: unknown): CurriculumModule[] | null {
     })
     .filter(Boolean) as CurriculumModule[];
   return modules;
+}
+
+/** At least one curriculum module (kind module or unset) with a title. */
+export function hasPublishableCurriculum(curriculum: unknown): boolean {
+  const cleaned = cleanCurriculum(curriculum);
+  if (!cleaned || cleaned.length === 0) return false;
+  return cleaned.some(
+    (m) => m.title && (m.kind === "module" || m.kind === undefined || !m.kind)
+  );
+}
+
+/** At least one named pricing plan (Learning Plans on the public page). */
+export function hasPublishablePricingPlans(plans: unknown): boolean {
+  const cleaned = cleanPricingPlans(plans);
+  return Boolean(cleaned && cleaned.length > 0);
+}
+
+/** Lowest plan price for program list/card “from” price. */
+function startingPriceFromPlans(
+  plans: PricingPlanInfo[] | null | undefined
+): number | null {
+  if (!plans || plans.length === 0) return null;
+  const prices = plans.map((p) => p.price).filter((n) => Number.isFinite(n));
+  if (prices.length === 0) return null;
+  return Math.min(...prices);
 }
 
 function cleanCertificate(raw: unknown): CertificateInfo | null {
@@ -156,6 +247,8 @@ function cleanPricingPlans(raw: unknown): PricingPlanInfo[] | null {
 }
 
 function cleanProgramInput(input: ProgramInput) {
+  const pricingPlans = cleanPricingPlans(input.pricingPlans);
+  const fromPlans = startingPriceFromPlans(pricingPlans);
   return {
     slug: input.slug.trim(),
     title: input.title.trim(),
@@ -168,11 +261,12 @@ function cleanProgramInput(input: ProgramInput) {
     status: input.status ?? "draft",
     category: input.category ?? "skill",
     thumbnailUrl: input.thumbnailUrl?.trim() || null,
-    startingPrice: input.startingPrice ?? null,
+    // Prefer lowest pricing-plan amount for catalogue “from” price
+    startingPrice: fromPlans ?? input.startingPrice ?? null,
     sortOrder: input.sortOrder ?? 0,
     curriculum: cleanCurriculum(input.curriculum),
     certificate: cleanCertificate(input.certificate),
-    pricingPlans: cleanPricingPlans(input.pricingPlans),
+    pricingPlans,
     highlights: (input.highlights ?? []).map((h) => h.trim()).filter(Boolean),
   };
 }
@@ -206,6 +300,18 @@ export async function createPublicProgram(input: ProgramInput) {
   const existing = await prisma.publicProgram.findUnique({ where: { slug: cleaned.slug } });
   if (existing) {
     throw ApiError.conflict("A program with this slug already exists", { field: "slug" });
+  }
+  if (cleaned.status === "published") {
+    if (!hasPublishableCurriculum(cleaned.curriculum)) {
+      throw ApiError.badRequest(
+        "Add at least one module before publishing this program"
+      );
+    }
+    if (!hasPublishablePricingPlans(cleaned.pricingPlans)) {
+      throw ApiError.badRequest(
+        "Add at least one pricing plan before publishing this program"
+      );
+    }
   }
   const data: Prisma.PublicProgramCreateInput = {
     slug: cleaned.slug,
@@ -267,9 +373,36 @@ export async function updatePublicProgram(id: string, input: Partial<ProgramInpu
   if (input.pricingPlans !== undefined) {
     const pricingPlans = cleanPricingPlans(input.pricingPlans);
     data.pricingPlans = pricingPlans === null ? Prisma.DbNull : pricingPlans;
+    // Keep catalogue price in sync with plans
+    const fromPlans = startingPriceFromPlans(pricingPlans);
+    if (fromPlans != null) data.startingPrice = fromPlans;
   }
   if (input.highlights !== undefined) {
     data.highlights = input.highlights.map((h) => h.trim()).filter(Boolean);
+  }
+
+  const nextStatus =
+    input.status !== undefined ? String(input.status) : existing.status;
+  const nextCurriculum =
+    input.curriculum !== undefined
+      ? cleanCurriculum(input.curriculum)
+      : (existing.curriculum as unknown);
+  const nextPlans =
+    input.pricingPlans !== undefined
+      ? cleanPricingPlans(input.pricingPlans)
+      : (existing.pricingPlans as unknown);
+
+  if (nextStatus === "published") {
+    if (!hasPublishableCurriculum(nextCurriculum)) {
+      throw ApiError.badRequest(
+        "Add at least one module before publishing this program"
+      );
+    }
+    if (!hasPublishablePricingPlans(nextPlans)) {
+      throw ApiError.badRequest(
+        "Add at least one pricing plan before publishing this program"
+      );
+    }
   }
 
   return prisma.publicProgram.update({
@@ -277,4 +410,13 @@ export async function updatePublicProgram(id: string, input: Partial<ProgramInpu
     data: data as Prisma.PublicProgramUpdateInput,
     select: selectProgram,
   });
+}
+
+export async function deletePublicProgram(id: string) {
+  const existing = await prisma.publicProgram.findUnique({ where: { id } });
+  if (!existing) {
+    throw ApiError.notFound("Program not found");
+  }
+  await prisma.publicProgram.delete({ where: { id } });
+  return { id };
 }

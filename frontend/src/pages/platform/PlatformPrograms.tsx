@@ -9,11 +9,22 @@ import {
   Loader2,
   Plus,
   RefreshCw,
+  Trash2,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 type ProgramStatus = "draft" | "published" | "archived";
 type ProgramCategory = "skill" | "professional";
@@ -33,7 +44,11 @@ export type ProgramRow = {
   thumbnailUrl: string | null;
   startingPrice: number | null;
   sortOrder: number;
-  curriculum?: { title: string; lessons: string[]; kind?: string }[] | null;
+  curriculum?: {
+    title: string;
+    lessons?: unknown[];
+    kind?: string;
+  }[] | null;
   certificate?: {
     title?: string;
     description?: string;
@@ -63,6 +78,33 @@ function curriculumStats(program: ProgramRow) {
   return { moduleCount, lessonCount };
 }
 
+function canPublish(program: ProgramRow) {
+  const { moduleCount } = curriculumStats(program);
+  const planCount = (program.pricingPlans || []).filter(
+    (p) => p.planName?.trim()
+  ).length;
+  return moduleCount > 0 && planCount > 0;
+}
+
+function publishBlockReason(program: ProgramRow): string | null {
+  const { moduleCount } = curriculumStats(program);
+  const planCount = (program.pricingPlans || []).filter(
+    (p) => p.planName?.trim()
+  ).length;
+  if (moduleCount === 0 && planCount === 0) {
+    return "Add at least one module and one pricing plan before publishing";
+  }
+  if (moduleCount === 0) return "Add at least one module before publishing";
+  if (planCount === 0) return "Add at least one pricing plan before publishing";
+  return null;
+}
+
+function categoryLabel(category: ProgramCategory | string) {
+  if (category === "professional") return "Professional";
+  // stored value is still "skill"
+  return "Certification";
+}
+
 export default function PlatformPrograms() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -70,6 +112,10 @@ export default function PlatformPrograms() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [confirm, setConfirm] = useState<{
+    type: "publish" | "unpublish" | "delete";
+    program: ProgramRow;
+  } | null>(null);
 
   const publishedCount = useMemo(
     () => programs.filter((p) => p.status === "published").length,
@@ -98,6 +144,13 @@ export default function PlatformPrograms() {
   }, [loadPrograms, queryClient]);
 
   const setStatus = async (program: ProgramRow, status: ProgramStatus) => {
+    if (status === "published" && !canPublish(program)) {
+      toast.error(
+        publishBlockReason(program) ||
+          "Complete modules and pricing plans before publishing"
+      );
+      return;
+    }
     try {
       setBusyId(program.id);
       await api.patch(`/admin/programs/${program.id}`, { status });
@@ -110,6 +163,39 @@ export default function PlatformPrograms() {
     } finally {
       setBusyId(null);
     }
+  };
+
+  const deleteProgram = async (program: ProgramRow) => {
+    try {
+      setBusyId(program.id);
+      await api.delete(`/admin/programs/${program.id}`);
+      toast.success("Program deleted");
+      await refreshPrograms();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Delete failed");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const runConfirmedAction = async () => {
+    if (!confirm) return;
+    const { type, program } = confirm;
+    setConfirm(null);
+    if (type === "publish") await setStatus(program, "published");
+    else if (type === "unpublish") await setStatus(program, "draft");
+    else await deleteProgram(program);
+  };
+
+  const requestPublish = (program: ProgramRow) => {
+    if (!canPublish(program)) {
+      toast.error(
+        publishBlockReason(program) ||
+          "Complete modules and pricing plans before publishing"
+      );
+      return;
+    }
+    setConfirm({ type: "publish", program });
   };
 
   const createAndOpen = async () => {
@@ -222,9 +308,6 @@ export default function PlatformPrograms() {
                     <h2 className="truncate text-lg font-semibold leading-snug">
                       {program.title}
                     </h2>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      /{program.slug}
-                    </p>
                   </div>
                 </div>
 
@@ -240,7 +323,7 @@ export default function PlatformPrograms() {
                     {isPublished ? "Published" : "Draft"}
                   </Badge>
                   <Badge variant="outline" className="capitalize">
-                    {program.category === "skill" ? "Skill" : "Professional"}
+                    {categoryLabel(program.category)}
                   </Badge>
                   {program.status === "archived" && (
                     <Badge variant="secondary">Archived</Badge>
@@ -278,48 +361,163 @@ export default function PlatformPrograms() {
                   </div>
                 </div>
 
-                <div className="mt-auto flex gap-2 pt-4">
-                  <Button
-                    variant="outline"
-                    className="h-10 flex-1"
-                    onClick={() =>
-                      navigate(`/platform/programs/${program.id}/edit`)
-                    }
-                  >
-                    Edit
-                  </Button>
-                  {isPublished ? (
-                    <Button
-                      variant="secondary"
-                      className="h-10 flex-1"
-                      disabled={busy}
-                      onClick={() => setStatus(program, "draft")}
-                    >
-                      {busy ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        "Unpublish"
+                <div className="mt-auto flex flex-col gap-2 pt-4">
+                  {!isPublished && !canPublish(program) && (
+                    <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-center text-[11px] leading-snug text-amber-200/90">
+                      {publishBlockReason(program)}
+                      {(program.pricingPlans || []).length === 0 && (
+                        <>
+                          {" "}
+                          Open{" "}
+                          <button
+                            type="button"
+                            className="underline underline-offset-2 hover:text-amber-100"
+                            onClick={() =>
+                              navigate(
+                                `/platform/programs/${program.id}/edit`
+                              )
+                            }
+                          >
+                            Edit
+                          </button>{" "}
+                          → add a Pricing plan, then publish.
+                        </>
                       )}
-                    </Button>
-                  ) : (
-                    <Button
-                      className="h-10 flex-1 bg-orange-500 text-white hover:bg-orange-600"
-                      disabled={busy}
-                      onClick={() => setStatus(program, "published")}
-                    >
-                      {busy ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        "Publish"
-                      )}
-                    </Button>
+                    </p>
                   )}
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      className="h-10 flex-1"
+                      onClick={() =>
+                        navigate(`/platform/programs/${program.id}/edit`)
+                      }
+                    >
+                      Edit
+                    </Button>
+                    {isPublished ? (
+                      <Button
+                        variant="secondary"
+                        className="h-10 flex-1"
+                        disabled={busy}
+                        onClick={() =>
+                          setConfirm({ type: "unpublish", program })
+                        }
+                      >
+                        {busy ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          "Unpublish"
+                        )}
+                      </Button>
+                    ) : (
+                      <Button
+                        className="h-10 flex-1 bg-orange-500 text-white hover:bg-orange-600 disabled:opacity-50"
+                        disabled={busy || !canPublish(program)}
+                        title={
+                          canPublish(program)
+                            ? "Publish program"
+                            : publishBlockReason(program) || "Cannot publish yet"
+                        }
+                        onClick={() => requestPublish(program)}
+                      >
+                        {busy ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          "Publish"
+                        )}
+                      </Button>
+                    )}
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 w-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    disabled={busy}
+                    onClick={() => setConfirm({ type: "delete", program })}
+                  >
+                    <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                    Delete
+                  </Button>
                 </div>
               </article>
             );
           })}
         </div>
       )}
+
+      <AlertDialog
+        open={!!confirm}
+        onOpenChange={(open) => {
+          if (!open) setConfirm(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirm?.type === "publish" && "Publish this program?"}
+              {confirm?.type === "unpublish" && "Unpublish this program?"}
+              {confirm?.type === "delete" && "Delete this program?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirm?.type === "publish" && (
+                <>
+                  <strong className="text-foreground">
+                    {confirm.program.title}
+                  </strong>{" "}
+                  will appear on the public /programs catalogue for visitors.
+                </>
+              )}
+              {confirm?.type === "unpublish" && (
+                <>
+                  <strong className="text-foreground">
+                    {confirm.program.title}
+                  </strong>{" "}
+                  will be hidden from the public catalogue. You can publish it
+                  again later.
+                </>
+              )}
+              {confirm?.type === "delete" && (
+                <>
+                  This will permanently delete{" "}
+                  <strong className="text-foreground">
+                    {confirm.program.title}
+                  </strong>
+                  , including curriculum and pricing plans. This cannot be
+                  undone.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={!!busyId}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className={
+                confirm?.type === "delete"
+                  ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  : confirm?.type === "publish"
+                    ? "bg-orange-500 text-white hover:bg-orange-600"
+                    : undefined
+              }
+              disabled={!!busyId}
+              onClick={(e) => {
+                e.preventDefault();
+                void runConfirmedAction();
+              }}
+            >
+              {busyId ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : confirm?.type === "publish" ? (
+                "Yes, publish"
+              ) : confirm?.type === "unpublish" ? (
+                "Yes, unpublish"
+              ) : (
+                "Yes, delete"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

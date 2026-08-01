@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { toast } from "sonner";
-import { Wallet, Lock, Unlock } from "lucide-react";
+import { Wallet, Lock, Unlock, Video } from "lucide-react";
 import { api } from "@/lib/api";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -46,13 +48,14 @@ export default function SkylentWalletPage() {
   const total = wallet?.balanceCredits ?? 0;
   const locked = wallet?.lockedCredits ?? 0;
   const available = wallet?.unlockedCredits ?? 0;
+  const isEmpty = !loading && total === 0 && locked === 0 && available === 0;
 
   return (
     <div className="space-y-6 p-4 sm:p-6 md:p-8">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Skylent Wallet</h1>
         <p className="mt-1 text-muted-foreground">
-          Your earned credits from webinar attendance
+          Credits earned from webinar payments and attendance
         </p>
       </div>
 
@@ -105,16 +108,19 @@ export default function SkylentWalletPage() {
 
       <Card className="border-border/70">
         <CardHeader>
-          <CardTitle className="text-lg">How it works</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <Video className="h-5 w-5 text-[#ff8068]" />
+            How credits work
+          </CardTitle>
           <CardDescription>Earn credits by attending webinars</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <ol className="space-y-4">
             {[
-              "Register for a webinar and pay ₹99",
-              "₹99 is credited to your wallet (locked)",
+              "Register for a webinar and complete payment",
+              "Fee is credited to your wallet as locked credits",
               "Attend the webinar for the required duration",
-              "Credits get unlocked — use them toward program enrollment!",
+              "Credits unlock and become available",
             ].map((step, i) => (
               <li key={step} className="flex items-start gap-3">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#ff6545] text-xs font-bold text-white">
@@ -124,6 +130,22 @@ export default function SkylentWalletPage() {
               </li>
             ))}
           </ol>
+          {isEmpty && (
+            <div className="rounded-xl border border-border/60 bg-muted/15 px-4 py-3 text-sm text-muted-foreground">
+              Your wallet is empty. Join a webinar to earn credits.
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button asChild className="bg-[#ff6545] hover:bg-[#ed5638]">
+              <Link to="/webinars">Browse webinars</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/lms/webinars">My webinars</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/account/purchases">Purchase history</Link>
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
