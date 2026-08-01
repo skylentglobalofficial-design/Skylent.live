@@ -75,12 +75,27 @@ type LessonForm = {
   links: LessonLink[];
 };
 
+type QuizQuestionForm = {
+  prompt: string;
+  optionsText: string; // one option per line
+  correctAnswer: string;
+};
+
 type CurriculumItem = {
   key: string;
   kind: ItemKind;
   title: string;
   lessons: LessonForm[];
   open: boolean;
+  /** Assignment / quiz content */
+  description: string;
+  instructions: string;
+  resourceUrl: string;
+  videoUrl: string;
+  duration: string;
+  maxMarks: string;
+  links: LessonLink[];
+  questions: QuizQuestionForm[];
 };
 
 function emptyLesson(title = "Lecture 1"): LessonForm {
@@ -94,14 +109,26 @@ function emptyLesson(title = "Lecture 1"): LessonForm {
   };
 }
 
-function normalizeLesson(raw: unknown): LessonForm {
-  if (typeof raw === "string") {
-    return emptyLesson(raw.trim() || "Lecture");
-  }
-  if (!raw || typeof raw !== "object") return emptyLesson("Lecture");
-  const row = raw as Record<string, unknown>;
-  const linksRaw = Array.isArray(row.links) ? row.links : [];
-  const links = linksRaw
+function emptyQuestion(prompt = ""): QuizQuestionForm {
+  return { prompt, optionsText: "", correctAnswer: "" };
+}
+
+function emptyItemContent() {
+  return {
+    description: "",
+    instructions: "",
+    resourceUrl: "",
+    videoUrl: "",
+    duration: "",
+    maxMarks: "",
+    links: [] as LessonLink[],
+    questions: [] as QuizQuestionForm[],
+  };
+}
+
+function normalizeLinks(raw: unknown): LessonLink[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
     .map((link) => {
       if (!link || typeof link !== "object") {
         if (typeof link === "string" && link.trim()) {
@@ -116,13 +143,44 @@ function normalizeLesson(raw: unknown): LessonForm {
       };
     })
     .filter(Boolean) as LessonLink[];
+}
+
+function normalizeQuestions(raw: unknown): QuizQuestionForm[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((q) => {
+      if (typeof q === "string") {
+        return emptyQuestion(q.trim());
+      }
+      if (!q || typeof q !== "object") return null;
+      const row = q as Record<string, unknown>;
+      const prompt = String(row.prompt || row.question || "").trim();
+      if (!prompt) return null;
+      const options = Array.isArray(row.options)
+        ? row.options.map((o) => String(o || "").trim()).filter(Boolean)
+        : [];
+      return {
+        prompt,
+        optionsText: options.join("\n"),
+        correctAnswer: String(row.correctAnswer || ""),
+      };
+    })
+    .filter(Boolean) as QuizQuestionForm[];
+}
+
+function normalizeLesson(raw: unknown): LessonForm {
+  if (typeof raw === "string") {
+    return emptyLesson(raw.trim() || "Lecture");
+  }
+  if (!raw || typeof raw !== "object") return emptyLesson("Lecture");
+  const row = raw as Record<string, unknown>;
   return {
     title: String(row.title || "").trim() || "Lecture",
     description: String(row.description || ""),
     videoUrl: String(row.videoUrl || ""),
     resourceUrl: String(row.resourceUrl || ""),
     duration: String(row.duration || ""),
-    links,
+    links: normalizeLinks(row.links),
   };
 }
 
@@ -225,13 +283,27 @@ function programToForm(program: ProgramRow): FormState {
         : "",
     sortOrder: String(program.sortOrder ?? 0),
     highlightsText: (program.highlights || []).join("\n"),
-    items: (program.curriculum || []).map((m) => ({
-      key: newKey(),
-      kind: (m.kind as ItemKind) || "module",
-      title: m.title,
-      lessons: (m.lessons || []).map(normalizeLesson),
-      open: true,
-    })),
+    items: (program.curriculum || []).map((m) => {
+      const row = m as Record<string, unknown>;
+      return {
+        key: newKey(),
+        kind: (m.kind as ItemKind) || "module",
+        title: m.title,
+        lessons: (m.lessons || []).map(normalizeLesson),
+        open: true,
+        description: String(row.description || ""),
+        instructions: String(row.instructions || ""),
+        resourceUrl: String(row.resourceUrl || ""),
+        videoUrl: String(row.videoUrl || ""),
+        duration: String(row.duration || ""),
+        maxMarks:
+          row.maxMarks != null && row.maxMarks !== ""
+            ? String(row.maxMarks)
+            : "",
+        links: normalizeLinks(row.links),
+        questions: normalizeQuestions(row.questions),
+      };
+    }),
     plans: (program.pricingPlans || []).map((p) => ({
       planName: p.planName,
       price: String(p.price ?? ""),
@@ -337,25 +409,63 @@ export default function PlatformProgramBuilder() {
         .map((l) => l.trim())
         .filter(Boolean),
       curriculum: state.items
-        .map((item) => ({
-          title: item.title.trim(),
-          lessons: item.lessons
-            .map((l) => ({
-              title: l.title.trim(),
-              description: l.description.trim() || undefined,
-              videoUrl: l.videoUrl.trim() || undefined,
-              resourceUrl: l.resourceUrl.trim() || undefined,
-              duration: l.duration.trim() || undefined,
-              links: l.links
-                .map((link) => ({
-                  label: link.label.trim() || undefined,
-                  url: link.url.trim(),
-                }))
-                .filter((link) => link.url),
+        .map((item) => {
+          const links = item.links
+            .map((link) => ({
+              label: link.label.trim() || undefined,
+              url: link.url.trim(),
             }))
-            .filter((l) => l.title),
-          kind: item.kind,
-        }))
+            .filter((link) => link.url);
+          const base = {
+            title: item.title.trim(),
+            kind: item.kind,
+            lessons:
+              item.kind === "module"
+                ? item.lessons
+                    .map((l) => ({
+                      title: l.title.trim(),
+                      description: l.description.trim() || undefined,
+                      videoUrl: l.videoUrl.trim() || undefined,
+                      resourceUrl: l.resourceUrl.trim() || undefined,
+                      duration: l.duration.trim() || undefined,
+                      links: l.links
+                        .map((link) => ({
+                          label: link.label.trim() || undefined,
+                          url: link.url.trim(),
+                        }))
+                        .filter((link) => link.url),
+                    }))
+                    .filter((l) => l.title)
+                : [],
+          };
+          if (item.kind === "module") return base;
+          return {
+            ...base,
+            description: item.description.trim() || undefined,
+            instructions: item.instructions.trim() || undefined,
+            resourceUrl: item.resourceUrl.trim() || undefined,
+            videoUrl: item.videoUrl.trim() || undefined,
+            duration: item.duration.trim() || undefined,
+            maxMarks:
+              item.maxMarks.trim() === ""
+                ? undefined
+                : Number(item.maxMarks) || 0,
+            links: links.length ? links : undefined,
+            questions:
+              item.kind === "quiz"
+                ? item.questions
+                    .map((q) => ({
+                      prompt: q.prompt.trim(),
+                      options: q.optionsText
+                        .split("\n")
+                        .map((o) => o.trim())
+                        .filter(Boolean),
+                      correctAnswer: q.correctAnswer.trim() || undefined,
+                    }))
+                    .filter((q) => q.prompt)
+                : undefined,
+          };
+        })
         .filter((m) => m.title),
       pricingPlans: state.plans
         .map((p) => ({
@@ -462,6 +572,8 @@ export default function PlatformProgramBuilder() {
       title: defaults[kind],
       lessons: [],
       open: true,
+      ...emptyItemContent(),
+      questions: kind === "quiz" ? [emptyQuestion("Question 1")] : [],
     };
     setForm((c) => ({ ...c, items: [...c.items, next] }));
     setSelection({ type: "item", index: form.items.length });
@@ -1348,6 +1460,8 @@ function ItemEditor({
   onAddLecture: () => void;
   onRemove: () => void;
 }) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
   const kindLabel =
     item.kind === "assignment"
       ? "Assignment"
@@ -1355,17 +1469,38 @@ function ItemEditor({
         ? "Quiz"
         : "Module";
 
+  const uploadResource = async (file: File) => {
+    try {
+      setUploading(true);
+      const body = new FormData();
+      body.append("file", file);
+      const { data } = await api.post("/upload", body, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      const url = data?.url || data?.data?.url || "";
+      if (!url) throw new Error("No URL returned");
+      onChange({ resourceUrl: url });
+      toast.success("File uploaded");
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  };
+
   return (
     <section className="space-y-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             {kindLabel} settings
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {item.kind === "module"
               ? "Rename the module and manage lectures from the left panel."
-              : "Rename this item. Content details can be expanded later."}
+              : item.kind === "assignment"
+                ? "Title, instructions, files, and marks for this assignment."
+                : "Title, questions, and optional resources for this quiz."}
           </p>
         </div>
         <Button
@@ -1377,6 +1512,7 @@ function ItemEditor({
           <Trash2 className="mr-1 h-4 w-4" /> Remove
         </Button>
       </div>
+
       <Field label={`${kindLabel} title`}>
         <Input
           value={item.title}
@@ -1385,10 +1521,11 @@ function ItemEditor({
           className="h-11"
         />
       </Field>
+
       {item.kind === "module" && (
-        <div className="rounded-xl border border-border/70 p-4">
+        <div className="rounded-xl border border-border p-4">
           <div className="mb-3 flex items-center justify-between">
-            <p className="text-sm font-medium">
+            <p className="text-sm font-medium text-foreground">
               Lectures ({item.lessons.length})
             </p>
             <Button size="sm" variant="outline" onClick={onAddLecture}>
@@ -1404,7 +1541,7 @@ function ItemEditor({
               {item.lessons.map((l, i) => (
                 <li
                   key={i}
-                  className="rounded-lg border border-border/50 px-3 py-2 text-sm"
+                  className="rounded-lg border border-border/50 px-3 py-2 text-sm text-foreground"
                 >
                   {l.title || `Lecture ${i + 1}`}
                 </li>
@@ -1412,6 +1549,309 @@ function ItemEditor({
             </ul>
           )}
         </div>
+      )}
+
+      {(item.kind === "assignment" || item.kind === "quiz") && (
+        <>
+          <Field label="Short description">
+            <Textarea
+              rows={3}
+              value={item.description}
+              onChange={(e) => onChange({ description: e.target.value })}
+              placeholder={
+                item.kind === "assignment"
+                  ? "What this assignment covers…"
+                  : "What this quiz assesses…"
+              }
+            />
+          </Field>
+
+          <Field
+            label={
+              item.kind === "assignment"
+                ? "Instructions"
+                : "Instructions for learners"
+            }
+          >
+            <Textarea
+              rows={5}
+              value={item.instructions}
+              onChange={(e) => onChange({ instructions: e.target.value })}
+              placeholder={
+                item.kind === "assignment"
+                  ? "Steps, submission format, rubrics…"
+                  : "Time limit, rules, how to attempt…"
+              }
+            />
+          </Field>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Duration / deadline note">
+              <Input
+                value={item.duration}
+                onChange={(e) => onChange({ duration: e.target.value })}
+                placeholder={
+                  item.kind === "assignment" ? "Due in 7 days" : "20 min"
+                }
+              />
+            </Field>
+            <Field label="Max marks (optional)">
+              <Input
+                type="number"
+                min={0}
+                value={item.maxMarks}
+                onChange={(e) => onChange({ maxMarks: e.target.value })}
+                placeholder="100"
+              />
+            </Field>
+          </div>
+
+          <Field label="Reference video URL (optional)">
+            <Input
+              value={item.videoUrl}
+              onChange={(e) => onChange({ videoUrl: e.target.value })}
+              placeholder="https://youtube.com/watch?v=..."
+            />
+          </Field>
+
+          <div className="space-y-1.5">
+            <Label className="text-muted-foreground">
+              Attachment / PDF / brief
+            </Label>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".pdf,.doc,.docx,.ppt,.pptx,application/pdf,image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void uploadResource(f);
+                e.target.value = "";
+              }}
+            />
+            {item.resourceUrl ? (
+              <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/15 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <a
+                  href={item.resourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="truncate text-sm text-primary underline"
+                >
+                  {item.resourceUrl}
+                </a>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={uploading}
+                    onClick={() => fileRef.current?.click()}
+                  >
+                    {uploading ? (
+                      <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="mr-1 h-3.5 w-3.5" />
+                    )}
+                    Replace
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="text-destructive"
+                    onClick={() => onChange({ resourceUrl: "" })}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => fileRef.current?.click()}
+                className="flex min-h-[110px] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/10 px-4 py-6 text-sm text-muted-foreground hover:border-primary/40"
+              >
+                {uploading ? (
+                  <Loader2 className="h-6 w-6 animate-spin" />
+                ) : (
+                  <Upload className="h-6 w-6" />
+                )}
+                Click to upload PDF / document
+              </button>
+            )}
+            <Input
+              value={item.resourceUrl}
+              onChange={(e) => onChange({ resourceUrl: e.target.value })}
+              placeholder="Or paste a document URL…"
+              className="h-10 text-sm"
+            />
+          </div>
+
+          {item.kind === "quiz" && (
+            <div className="space-y-3 rounded-xl border border-border p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold text-foreground">
+                    Questions
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Add questions; options optional (one per line). Mark the
+                    correct answer if known.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    onChange({
+                      questions: [
+                        ...item.questions,
+                        emptyQuestion(
+                          `Question ${item.questions.length + 1}`
+                        ),
+                      ],
+                    })
+                  }
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" /> Question
+                </Button>
+              </div>
+              {item.questions.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  No questions yet. Click + Question to add one.
+                </p>
+              )}
+              {item.questions.map((q, qi) => (
+                <div
+                  key={qi}
+                  className="space-y-2 rounded-lg border border-border/70 bg-muted/10 p-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <Label className="text-foreground">
+                      Question {qi + 1}
+                    </Label>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive"
+                      onClick={() =>
+                        onChange({
+                          questions: item.questions.filter((_, i) => i !== qi),
+                        })
+                      }
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                  <Textarea
+                    rows={2}
+                    value={q.prompt}
+                    onChange={(e) => {
+                      const questions = [...item.questions];
+                      questions[qi] = {
+                        ...questions[qi],
+                        prompt: e.target.value,
+                      };
+                      onChange({ questions });
+                    }}
+                    placeholder="Question text…"
+                  />
+                  <Textarea
+                    rows={3}
+                    value={q.optionsText}
+                    onChange={(e) => {
+                      const questions = [...item.questions];
+                      questions[qi] = {
+                        ...questions[qi],
+                        optionsText: e.target.value,
+                      };
+                      onChange({ questions });
+                    }}
+                    placeholder={"Option A\nOption B\nOption C\nOption D"}
+                  />
+                  <Input
+                    value={q.correctAnswer}
+                    onChange={(e) => {
+                      const questions = [...item.questions];
+                      questions[qi] = {
+                        ...questions[qi],
+                        correctAnswer: e.target.value,
+                      };
+                      onChange({ questions });
+                    }}
+                    placeholder="Correct answer (optional)"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="space-y-3 rounded-xl border border-border p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold text-foreground">
+                  Extra links
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Docs, repos, samples
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  onChange({
+                    links: [...item.links, { label: "", url: "" }],
+                  })
+                }
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" /> Link
+              </Button>
+            </div>
+            {item.links.map((link, index) => (
+              <div
+                key={index}
+                className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto]"
+              >
+                <Input
+                  placeholder="Label"
+                  value={link.label}
+                  onChange={(e) => {
+                    const links = [...item.links];
+                    links[index] = { ...links[index], label: e.target.value };
+                    onChange({ links });
+                  }}
+                />
+                <Input
+                  placeholder="https://…"
+                  value={link.url}
+                  onChange={(e) => {
+                    const links = [...item.links];
+                    links[index] = { ...links[index], url: e.target.value };
+                    onChange({ links });
+                  }}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="text-destructive"
+                  onClick={() =>
+                    onChange({
+                      links: item.links.filter((_, i) => i !== index),
+                    })
+                  }
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </section>
   );

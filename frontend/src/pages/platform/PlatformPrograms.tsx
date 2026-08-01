@@ -48,6 +48,14 @@ export type ProgramRow = {
     title: string;
     lessons?: unknown[];
     kind?: string;
+    description?: string;
+    instructions?: string;
+    resourceUrl?: string;
+    videoUrl?: string;
+    duration?: string;
+    maxMarks?: number;
+    links?: { label?: string; url: string }[];
+    questions?: unknown[];
   }[] | null;
   certificate?: {
     title?: string;

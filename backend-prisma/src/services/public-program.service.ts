@@ -12,10 +12,26 @@ export type CurriculumLesson = {
   links?: { label?: string; url: string }[];
 };
 
+export type CurriculumQuestion = {
+  prompt: string;
+  options?: string[];
+  correctAnswer?: string;
+};
+
 export type CurriculumModule = {
   title: string;
   lessons: CurriculumLesson[];
   kind?: "module" | "assignment" | "quiz";
+  /** Assignment / quiz body */
+  description?: string;
+  instructions?: string;
+  resourceUrl?: string;
+  videoUrl?: string;
+  duration?: string;
+  maxMarks?: number;
+  links?: { label?: string; url: string }[];
+  /** Quiz questions */
+  questions?: CurriculumQuestion[];
 };
 
 export type CertificateInfo = {
@@ -133,6 +149,35 @@ function cleanLesson(raw: unknown): CurriculumLesson | null {
   };
 }
 
+function cleanQuestions(raw: unknown): CurriculumQuestion[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const questions = raw
+    .map((q) => {
+      if (typeof q === "string") {
+        const prompt = q.trim();
+        return prompt ? { prompt } : null;
+      }
+      if (!q || typeof q !== "object") return null;
+      const row = q as Record<string, unknown>;
+      const prompt = String(row.prompt || row.question || "").trim();
+      if (!prompt) return null;
+      const options = Array.isArray(row.options)
+        ? row.options.map((o) => String(o || "").trim()).filter(Boolean)
+        : undefined;
+      const correctAnswer =
+        row.correctAnswer != null && String(row.correctAnswer).trim()
+          ? String(row.correctAnswer).trim()
+          : undefined;
+      return {
+        prompt,
+        options: options?.length ? options : undefined,
+        correctAnswer,
+      };
+    })
+    .filter(Boolean) as CurriculumQuestion[];
+  return questions.length ? questions : undefined;
+}
+
 function cleanCurriculum(raw: unknown): CurriculumModule[] | null {
   if (raw == null) return null;
   if (!Array.isArray(raw)) return null;
@@ -150,7 +195,59 @@ function cleanCurriculum(raw: unknown): CurriculumModule[] | null {
         kindRaw === "assignment" || kindRaw === "quiz" || kindRaw === "module"
           ? (kindRaw as CurriculumModule["kind"])
           : "module";
-      return { title, lessons, kind };
+
+      const linksRaw = Array.isArray(row.links) ? row.links : [];
+      const links = linksRaw
+        .map((link) => {
+          if (!link || typeof link !== "object") {
+            if (typeof link === "string" && link.trim()) {
+              return { url: link.trim() };
+            }
+            return null;
+          }
+          const lr = link as Record<string, unknown>;
+          const url = String(lr.url || "").trim();
+          if (!url) return null;
+          const label =
+            lr.label != null ? String(lr.label).trim() : undefined;
+          return { label: label || undefined, url };
+        })
+        .filter(Boolean) as { label?: string; url: string }[];
+
+      const maxMarksRaw = row.maxMarks;
+      const maxMarks =
+        maxMarksRaw != null && Number.isFinite(Number(maxMarksRaw))
+          ? Math.round(Number(maxMarksRaw))
+          : undefined;
+
+      return {
+        title,
+        lessons,
+        kind,
+        description:
+          row.description != null && String(row.description).trim()
+            ? String(row.description).trim()
+            : undefined,
+        instructions:
+          row.instructions != null && String(row.instructions).trim()
+            ? String(row.instructions).trim()
+            : undefined,
+        resourceUrl:
+          row.resourceUrl != null && String(row.resourceUrl).trim()
+            ? String(row.resourceUrl).trim()
+            : undefined,
+        videoUrl:
+          row.videoUrl != null && String(row.videoUrl).trim()
+            ? String(row.videoUrl).trim()
+            : undefined,
+        duration:
+          row.duration != null && String(row.duration).trim()
+            ? String(row.duration).trim()
+            : undefined,
+        maxMarks,
+        links: links.length ? links : undefined,
+        questions: cleanQuestions(row.questions),
+      };
     })
     .filter(Boolean) as CurriculumModule[];
   return modules;

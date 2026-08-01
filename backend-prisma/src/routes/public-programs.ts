@@ -36,11 +36,25 @@ const curriculumLessonSchema = z.union([
   }),
 ]);
 
+const curriculumQuestionSchema = z.object({
+  prompt: z.string().min(1).max(1000),
+  options: z.array(z.string().min(1).max(300)).max(10).optional(),
+  correctAnswer: z.string().max(300).optional(),
+});
+
 const curriculumModuleSchema = z.object({
   title: z.string().min(1).max(200),
   lessons: z.array(curriculumLessonSchema).max(50).default([]),
   /** module | assignment | quiz — optional, for admin course builder */
   kind: z.enum(["module", "assignment", "quiz"]).optional(),
+  description: z.string().max(5000).optional(),
+  instructions: z.string().max(8000).optional(),
+  resourceUrl: optionalUrlString,
+  videoUrl: optionalUrlString,
+  duration: z.string().max(80).optional(),
+  maxMarks: z.coerce.number().int().min(0).max(10000).optional(),
+  links: z.array(curriculumLinkSchema).max(20).optional(),
+  questions: z.array(curriculumQuestionSchema).max(50).optional(),
 });
 
 const certificateSchema = z
