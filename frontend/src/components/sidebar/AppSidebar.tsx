@@ -40,6 +40,7 @@ import {
   SidebarFooter,
   SidebarHeader,
   SidebarRail,
+  SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
 import type { UserRole } from "@/types";
@@ -396,16 +397,24 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader className="border-b border-sidebar-border/60">
-        <TeamSwitcher
-          teams={teams}
-          yearName={
-            userRole === "super_admin"
-              ? "Super Admin"
-              : userRole === "open_student"
-              ? "My Learning"
-              : year?.name || "Academic year"
-          }
-        />
+        <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col">
+          <div className="min-w-0 flex-1">
+            <TeamSwitcher
+              teams={teams}
+              yearName={
+                userRole === "super_admin"
+                  ? "Super Admin"
+                  : userRole === "open_student"
+                  ? "My Learning"
+                  : year?.name || "Academic year"
+              }
+            />
+          </div>
+          <SidebarTrigger
+            className="size-8 shrink-0 rounded-lg text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground group-data-[collapsible=icon]:mt-1"
+            title="Toggle sidebar"
+          />
+        </div>
       </SidebarHeader>
       <SidebarContent className="gap-0 overflow-y-auto px-2 py-3">
         <NavMain sections={filteredSections} />

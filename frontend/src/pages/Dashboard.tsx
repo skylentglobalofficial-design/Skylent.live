@@ -12,7 +12,19 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Calendar, FileText, CheckCircle2, Users, ArrowRight } from "lucide-react";
+import {
+  Award,
+  ArrowRight,
+  BookOpen,
+  Calendar,
+  CheckCircle2,
+  FileText,
+  PlayCircle,
+  TrendingUp,
+  Users,
+  Video,
+  Wallet,
+} from "lucide-react";
 
 import { DashboardStats } from "@/components/dashboard/dashboard-stats";
 import {
@@ -124,15 +136,21 @@ export default function Dashboard() {
       (statsData as any).continueCourse?.courseOfferingId;
 
     const quickLinks = [
-      { label: "My Courses", to: "/lms/certificate-courses", primary: true },
-      { label: "My Certificates", to: "/lms/my-certificates" },
-      { label: "Webinars", to: "/lms/webinars" },
-      { label: "Skylent Wallet", to: "/account/wallet" },
+      {
+        label: "My Courses",
+        to: "/lms/certificate-courses",
+        icon: BookOpen,
+        primary: true,
+      },
+      { label: "My Certificates", to: "/lms/my-certificates", icon: Award },
+      { label: "Webinars", to: "/lms/webinars", icon: Video },
+      { label: "Skylent Wallet", to: "/account/wallet", icon: Wallet },
       {
         label: "Continue Learning",
         to: continueId
           ? `/lms/courses/${continueId}/learn`
           : "/lms/certificate-courses",
+        icon: PlayCircle,
         arrow: true,
       },
     ];
@@ -145,8 +163,13 @@ export default function Dashboard() {
     const quote = quotes[new Date().getDate() % quotes.length];
 
     return (
-      <div className="flex-1 space-y-6 bg-background p-4 pt-4 sm:p-6 sm:pt-6 md:p-8 min-h-screen">
-        <div className="rounded-2xl border border-border bg-card px-5 py-7 shadow-sm sm:px-8 sm:py-9">
+      <div className="min-h-screen flex-1 space-y-7 bg-background p-4 pt-5 sm:p-6 sm:pt-6 md:p-8">
+        <div className="relative overflow-hidden rounded-3xl border border-[#ff6545]/20 bg-card px-5 py-6 shadow-sm sm:px-8 sm:py-8">
+          <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#ff6545]/70 to-transparent" />
+          <p className="relative mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#ff8068]">
+            <TrendingUp className="size-3.5" />
+            Learning overview
+          </p>
           <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             {personalGreeting(user?.name)}{" "}
             <span className="inline-block" aria-hidden>
@@ -156,58 +179,112 @@ export default function Dashboard() {
           <p className="mt-2 text-sm italic text-muted-foreground sm:text-base">
             &ldquo;{quote}&rdquo;
           </p>
+          <div className="mt-5 flex items-center gap-3 sm:hidden">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-[#ff6545] transition-all"
+                style={{
+                  width: `${Math.min(100, Math.max(0, Number(statsData.averageProgress) || 0))}%`,
+                }}
+              />
+            </div>
+            <span className="text-xs font-medium tabular-nums text-muted-foreground">
+              {statsData.averageProgress ?? 0}%
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
             {
-              label: "Courses Enrolled",
+              label: "Courses enrolled",
               value: String(statsData.registeredCourses ?? 0),
+              detail: "Active learning paths",
+              icon: BookOpen,
+              color: "text-sky-400",
+              background: "bg-sky-400/10",
             },
             {
               label: "Progress",
               value: `${statsData.averageProgress ?? 0}%`,
+              detail: "Average completion",
+              icon: TrendingUp,
+              color: "text-emerald-400",
+              background: "bg-emerald-400/10",
             },
             {
               label: "Completed",
               value: String((statsData as any).completedCourses ?? 0),
+              detail: "Courses finished",
+              icon: CheckCircle2,
+              color: "text-violet-400",
+              background: "bg-violet-400/10",
             },
             {
               label: "Certificates",
               value: String((statsData as any).certificatesEarned ?? 0),
+              detail: "Credentials earned",
+              icon: Award,
+              color: "text-[#ff8068]",
+              background: "bg-[#ff6545]/10",
             },
-          ].map((stat) => (
-            <div
-              key={stat.label}
-              className="rounded-2xl border border-border bg-card px-4 py-5 shadow-sm sm:px-5"
-            >
-              <p className="text-xs font-medium text-muted-foreground sm:text-sm">
-                {stat.label}
-              </p>
-              <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight text-foreground">
-                {stat.value}
-              </p>
-            </div>
-          ))}
+          ].map((stat) => {
+            const Icon = stat.icon;
+            return (
+              <div
+                key={stat.label}
+                className="group min-h-[132px] rounded-2xl border border-border/80 bg-card px-4 py-4 shadow-sm transition-colors hover:border-[#ff6545]/25 sm:px-5 sm:py-5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:text-xs">
+                    {stat.label}
+                  </p>
+                  <span className={cn("grid size-8 place-items-center rounded-lg", stat.background)}>
+                    <Icon className={cn("size-4", stat.color)} />
+                  </span>
+                </div>
+                <p className="mt-4 text-3xl font-bold tabular-nums tracking-tight text-foreground">
+                  {stat.value}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">{stat.detail}</p>
+              </div>
+            );
+          })}
         </div>
 
-        <div className="flex flex-wrap gap-2 sm:gap-3">
-          {quickLinks.map((link) => (
-            <Button
-              key={link.label}
-              variant={link.primary ? "default" : "outline"}
-              className={cn(
-                "h-10 rounded-xl font-medium",
-                link.primary &&
-                  "border-transparent bg-[#ff6545] text-white hover:bg-[#ed5638]"
-              )}
-              onClick={() => navigate(link.to)}
-            >
-              {link.label}
-              {link.arrow && <ArrowRight className="ml-1.5 h-4 w-4" />}
-            </Button>
-          ))}
-        </div>
+        <section className="space-y-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Quick access
+            </p>
+            <p className="mt-1 text-sm text-foreground/80">
+              Pick up where you left off.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-5">
+            {quickLinks.map((link) => {
+              const Icon = link.icon;
+              return (
+                <Button
+                  key={link.label}
+                  variant={link.primary ? "default" : "outline"}
+                  className={cn(
+                    "h-12 justify-between rounded-xl border-border/80 bg-card/70 px-3.5 font-medium text-foreground shadow-sm transition-all hover:border-[#ff6545]/35 hover:bg-card",
+                    link.primary &&
+                      "border-transparent bg-[#ff6545] text-white shadow-[0_8px_24px_rgba(255,101,69,0.18)] hover:bg-[#ed5638] hover:text-white"
+                  )}
+                  onClick={() => navigate(link.to)}
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <Icon className="size-4 shrink-0" />
+                    <span className="truncate">{link.label}</span>
+                  </span>
+                  {link.arrow && <ArrowRight className="size-4 shrink-0" />}
+                </Button>
+              );
+            })}
+          </div>
+        </section>
       </div>
     );
   }

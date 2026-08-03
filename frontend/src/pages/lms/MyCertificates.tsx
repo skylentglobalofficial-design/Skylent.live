@@ -74,7 +74,7 @@ export default function MyCertificates() {
           </p>
         </div>
         <Button asChild variant="outline" className="shrink-0">
-          <Link to="/lms/certificate-courses">Browse courses</Link>
+          <Link to="/lms/my-courses">My courses</Link>
         </Button>
       </div>
 
