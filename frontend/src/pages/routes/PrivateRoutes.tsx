@@ -1,9 +1,47 @@
+import { useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/AuthProvider";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { Loader2 } from "lucide-react";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import {
+  SidebarInset,
+  SidebarProvider,
+  useSidebar,
+} from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/sidebar/AppSidebar";
 import { DashboardHeader } from "@/components/sidebar/DashboardHeader";
+
+const PROGRAM_EDITOR_PATH = /^\/platform\/programs\/[^/]+\/edit\/?$/;
+
+function ProgramEditorSidebarState() {
+  const location = useLocation();
+  const { open, setOpen, openMobile, setOpenMobile } = useSidebar();
+  const restoreOpen = useRef<boolean | null>(null);
+  const restoreMobile = useRef<boolean | null>(null);
+  const inProgramEditor = PROGRAM_EDITOR_PATH.test(location.pathname);
+
+  useEffect(() => {
+    if (inProgramEditor) {
+      if (restoreOpen.current === null) {
+        restoreOpen.current = open;
+        restoreMobile.current = openMobile;
+        if (open) setOpen(false);
+        if (openMobile) setOpenMobile(false);
+      }
+      return;
+    }
+
+    if (restoreOpen.current !== null) {
+      const previousOpen = restoreOpen.current;
+      const previousMobile = restoreMobile.current ?? false;
+      restoreOpen.current = null;
+      restoreMobile.current = null;
+      setOpen(previousOpen);
+      setOpenMobile(previousMobile);
+    }
+  }, [inProgramEditor, open, openMobile, setOpen, setOpenMobile]);
+
+  return null;
+}
 
 const PrivateRoutes = () => {
   const { loading, user, year } = useAuth();
@@ -40,6 +78,7 @@ const PrivateRoutes = () => {
 
   return (
     <SidebarProvider>
+      <ProgramEditorSidebarState />
       <AppSidebar />
       <SidebarInset className="min-w-0 overflow-x-hidden">
         <DashboardHeader />
