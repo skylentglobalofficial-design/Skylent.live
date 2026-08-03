@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   BookOpen,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   ClipboardList,
@@ -46,6 +47,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import {
+  cleanUploadUrl,
+  notifyUploadsNotConfigured,
+} from "@/lib/uploads";
 import type { ProgramRow } from "./PlatformPrograms";
 
 type ConfirmState =
@@ -93,6 +98,10 @@ type CurriculumItem = {
   resourceUrl: string;
   videoUrl: string;
   duration: string;
+  dueDate: string;
+  timeLimit: string;
+  passingScore: string;
+  maxAttempts: string;
   maxMarks: string;
   links: LessonLink[];
   questions: QuizQuestionForm[];
@@ -120,6 +129,10 @@ function emptyItemContent() {
     resourceUrl: "",
     videoUrl: "",
     duration: "",
+    dueDate: "",
+    timeLimit: "",
+    passingScore: "",
+    maxAttempts: "",
     maxMarks: "",
     links: [] as LessonLink[],
     questions: [] as QuizQuestionForm[],
@@ -178,10 +191,27 @@ function normalizeLesson(raw: unknown): LessonForm {
     title: String(row.title || "").trim() || "Lecture",
     description: String(row.description || ""),
     videoUrl: String(row.videoUrl || ""),
-    resourceUrl: String(row.resourceUrl || ""),
+    resourceUrl: cleanUploadUrl(row.resourceUrl),
     duration: String(row.duration || ""),
     links: normalizeLinks(row.links),
   };
+}
+
+function isYouTubeUrl(value: string) {
+  try {
+    const url = new URL(value.trim());
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (!["youtube.com", "m.youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) {
+      return false;
+    }
+    return host === "youtu.be"
+      ? url.pathname.length > 1
+      : url.searchParams.has("v") ||
+          url.pathname.startsWith("/embed/") ||
+          url.pathname.startsWith("/shorts/");
+  } catch {
+    return false;
+  }
 }
 
 function moduleCountOf(items: CurriculumItem[]) {
@@ -219,6 +249,8 @@ type FormState = {
   templateUrl: string;
 };
 
+const AUTO_SAVE_DELAY_MS = 1_200;
+
 type Selection =
   | { type: "settings" }
   | { type: "item"; index: number }
@@ -232,6 +264,13 @@ function slugify(value: string) {
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-")
     .slice(0, 100);
+}
+
+function numberOrUndefined(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : undefined;
 }
 
 function newKey() {
@@ -293,9 +332,13 @@ function programToForm(program: ProgramRow): FormState {
         open: true,
         description: String(row.description || ""),
         instructions: String(row.instructions || ""),
-        resourceUrl: String(row.resourceUrl || ""),
+        resourceUrl: cleanUploadUrl(row.resourceUrl),
         videoUrl: String(row.videoUrl || ""),
         duration: String(row.duration || ""),
+        dueDate: String(row.dueDate || ""),
+        timeLimit: String(row.timeLimit ?? row.duration ?? ""),
+        passingScore: String(row.passingScore ?? ""),
+        maxAttempts: String(row.maxAttempts ?? ""),
         maxMarks:
           row.maxMarks != null && row.maxMarks !== ""
             ? String(row.maxMarks)
@@ -314,8 +357,8 @@ function programToForm(program: ProgramRow): FormState {
     certTitle: program.certificate?.title || "",
     certDescription: program.certificate?.description || "",
     certHighlightsText: (program.certificate?.highlights || []).join("\n"),
-    brochureUrl: program.certificate?.brochureUrl || "",
-    templateUrl: program.certificate?.templateUrl || "",
+    brochureUrl: cleanUploadUrl(program.certificate?.brochureUrl),
+    templateUrl: cleanUploadUrl(program.certificate?.templateUrl),
   };
 }
 
@@ -327,10 +370,9 @@ export default function PlatformProgramBuilder() {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm());
   const [selection, setSelection] = useState<Selection>({ type: "settings" });
-  const [uploading, setUploading] = useState<"brochure" | "template" | null>(
-    null
-  );
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [editingItemIndex, setEditingItemIndex] = useState<number | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hydrated = useRef(false);
   const formRef = useRef(form);
@@ -360,6 +402,8 @@ export default function PlatformProgramBuilder() {
       }
       setForm(programToForm(program));
       setSelection({ type: "settings" });
+      setEditingItemIndex(null);
+      setRenameDraft("");
       // allow auto-save after first paint
       requestAnimationFrame(() => {
         hydrated.current = true;
@@ -426,7 +470,7 @@ export default function PlatformProgramBuilder() {
                       title: l.title.trim(),
                       description: l.description.trim() || undefined,
                       videoUrl: l.videoUrl.trim() || undefined,
-                      resourceUrl: l.resourceUrl.trim() || undefined,
+                      resourceUrl: cleanUploadUrl(l.resourceUrl) || undefined,
                       duration: l.duration.trim() || undefined,
                       links: l.links
                         .map((link) => ({
@@ -443,9 +487,30 @@ export default function PlatformProgramBuilder() {
             ...base,
             description: item.description.trim() || undefined,
             instructions: item.instructions.trim() || undefined,
-            resourceUrl: item.resourceUrl.trim() || undefined,
+            resourceUrl: cleanUploadUrl(item.resourceUrl) || undefined,
             videoUrl: item.videoUrl.trim() || undefined,
-            duration: item.duration.trim() || undefined,
+            duration:
+              item.kind === "assignment"
+                ? item.duration.trim() || undefined
+                : item.kind === "quiz"
+                  ? item.timeLimit.trim() || undefined
+                  : undefined,
+            dueDate:
+              item.kind === "assignment"
+                ? item.dueDate.trim() || undefined
+                : undefined,
+            timeLimit:
+              item.kind === "quiz"
+                ? numberOrUndefined(item.timeLimit)
+                : undefined,
+            passingScore:
+              item.kind === "quiz"
+                ? numberOrUndefined(item.passingScore)
+                : undefined,
+            maxAttempts:
+              item.kind === "quiz"
+                ? numberOrUndefined(item.maxAttempts)
+                : undefined,
             maxMarks:
               item.maxMarks.trim() === ""
                 ? undefined
@@ -487,8 +552,8 @@ export default function PlatformProgramBuilder() {
           .split("\n")
           .map((h) => h.trim())
           .filter(Boolean),
-        brochureUrl: state.brochureUrl.trim() || null,
-        templateUrl: state.templateUrl.trim() || null,
+        brochureUrl: cleanUploadUrl(state.brochureUrl) || null,
+        templateUrl: cleanUploadUrl(state.templateUrl) || null,
       },
     };
   }, []);
@@ -499,6 +564,12 @@ export default function PlatformProgramBuilder() {
       const state = formRef.current;
       if (!state.title.trim() || !state.slug.trim()) {
         if (!opts?.silent) toast.error("Title and slug are required");
+        return;
+      }
+      if (state.items.some((item) => !item.title.trim())) {
+        if (!opts?.silent) {
+          toast.error("Every module, assignment, and quiz needs a title");
+        }
         return;
       }
       const validPlans = state.plans.filter((p) => p.planName.trim());
@@ -554,7 +625,7 @@ export default function PlatformProgramBuilder() {
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     autoSaveTimer.current = setTimeout(() => {
       void save({ silent: true });
-    }, 900);
+    }, AUTO_SAVE_DELAY_MS);
     return () => {
       if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     };
@@ -579,6 +650,35 @@ export default function PlatformProgramBuilder() {
     setSelection({ type: "item", index: form.items.length });
   };
 
+  const startInlineRename = (index: number) => {
+    if (form.items[index]?.kind !== "module") return;
+    setEditingItemIndex(index);
+    setRenameDraft(form.items[index].title);
+  };
+
+  const cancelInlineRename = () => {
+    setEditingItemIndex(null);
+    setRenameDraft("");
+  };
+
+  const commitInlineRename = () => {
+    if (editingItemIndex === null) return;
+    const index = editingItemIndex;
+    const title = renameDraft.trim();
+    if (!title) {
+      toast.error("Module title cannot be empty");
+      cancelInlineRename();
+      return;
+    }
+    setForm((current) => {
+      if (!current.items[index]) return current;
+      const items = [...current.items];
+      items[index] = { ...items[index], title };
+      return { ...current, items };
+    });
+    cancelInlineRename();
+  };
+
   const addLecture = (itemIndex: number) => {
     setForm((c) => {
       const items = [...c.items];
@@ -601,6 +701,7 @@ export default function PlatformProgramBuilder() {
       ...c,
       items: c.items.filter((_, i) => i !== index),
     }));
+    if (editingItemIndex === index) cancelInlineRename();
     setSelection({ type: "settings" });
   };
 
@@ -612,7 +713,7 @@ export default function PlatformProgramBuilder() {
       items[itemIndex] = item;
       return { ...c, items };
     });
-    setSelection({ type: "item", index: itemIndex });
+    setSelection({ type: "settings" });
   };
 
   const requestStatusChange = (next: ProgramStatus) => {
@@ -648,30 +749,6 @@ export default function PlatformProgramBuilder() {
       removeLesson(confirm.itemIndex, confirm.lessonIndex);
     }
     setConfirm(null);
-  };
-
-  const uploadFile = async (
-    file: File,
-    field: "brochureUrl" | "templateUrl"
-  ) => {
-    try {
-      setUploading(field === "brochureUrl" ? "brochure" : "template");
-      const body = new FormData();
-      body.append("file", file);
-      const { data } = await api.post("/upload", body, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      const url = data?.url || data?.data?.url || "";
-      if (!url) throw new Error("No URL returned");
-      setForm((c) => ({ ...c, [field]: url }));
-      toast.success(
-        field === "brochureUrl" ? "Brochure uploaded" : "Certificate uploaded"
-      );
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Upload failed");
-    } finally {
-      setUploading(null);
-    }
   };
 
   const breadcrumb = useMemo(() => {
@@ -734,9 +811,9 @@ export default function PlatformProgramBuilder() {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         {/* Left curriculum rail */}
-        <aside className="flex w-full max-w-[280px] shrink-0 flex-col border-r border-border/70 bg-card/40 sm:max-w-[300px]">
+        <aside className="flex max-h-[34vh] w-full shrink-0 flex-col border-b border-border/70 bg-card/40 md:h-auto md:max-h-none md:w-[280px] md:border-b-0 md:border-r lg:w-[300px]">
           <div className="border-b border-border/60 p-4">
             <button
               type="button"
@@ -830,13 +907,35 @@ export default function PlatformProgramBuilder() {
                     ) : (
                       <Icon className="ml-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     )}
-                    <button
-                      type="button"
-                      className="min-w-0 flex-1 truncate text-left font-medium"
-                      onClick={() => setSelection({ type: "item", index })}
-                    >
-                      {item.title || "Untitled"}
-                    </button>
+                    {editingItemIndex === index ? (
+                      <input
+                        autoFocus
+                        value={renameDraft}
+                        onChange={(event) => setRenameDraft(event.target.value)}
+                        onClick={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            commitInlineRename();
+                          } else if (event.key === "Escape") {
+                            event.preventDefault();
+                            cancelInlineRename();
+                          }
+                        }}
+                        onBlur={commitInlineRename}
+                        aria-label="Rename module"
+                        className="min-w-0 flex-1 bg-transparent px-1 font-medium outline-none ring-1 ring-primary/50"
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        className="min-w-0 flex-1 truncate text-left font-medium"
+                        onClick={() => setSelection({ type: "item", index })}
+                        onDoubleClick={() => startInlineRename(index)}
+                      >
+                        {item.title || "Untitled"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="shrink-0 rounded p-1 opacity-0 text-muted-foreground hover:text-destructive group-hover:opacity-100"
@@ -925,8 +1024,6 @@ export default function PlatformProgramBuilder() {
               <ProgramSettingsPanel
                 form={form}
                 setForm={setForm}
-                uploading={uploading}
-                onUpload={uploadFile}
                 onStatusChange={requestStatusChange}
               />
             )}
@@ -1104,14 +1201,10 @@ function LayersIcon({ className }: { className?: string }) {
 function ProgramSettingsPanel({
   form,
   setForm,
-  uploading,
-  onUpload,
   onStatusChange,
 }: {
   form: FormState;
   setForm: React.Dispatch<React.SetStateAction<FormState>>;
-  uploading: "brochure" | "template" | null;
-  onUpload: (file: File, field: "brochureUrl" | "templateUrl") => void;
   onStatusChange: (next: ProgramStatus) => void;
 }) {
   return (
@@ -1129,6 +1222,7 @@ function ProgramSettingsPanel({
         <Field label="Title">
           <Input
             value={form.title}
+            maxLength={180}
             onChange={(e) => {
               const title = e.target.value;
               setForm((c) => ({
@@ -1231,17 +1325,11 @@ function ProgramSettingsPanel({
         <UploadZone
           label="Brochure (PDF)"
           url={form.brochureUrl}
-          uploading={uploading === "brochure"}
-          accept=".pdf,application/pdf"
-          onFile={(f) => onUpload(f, "brochureUrl")}
           onClear={() => setForm((c) => ({ ...c, brochureUrl: "" }))}
         />
         <UploadZone
           label="Certificate Template"
           url={form.templateUrl}
-          uploading={uploading === "template"}
-          accept=".pdf,image/*"
-          onFile={(f) => onUpload(f, "templateUrl")}
           onClear={() => setForm((c) => ({ ...c, templateUrl: "" }))}
         />
       </div>
@@ -1460,33 +1548,12 @@ function ItemEditor({
   onAddLecture: () => void;
   onRemove: () => void;
 }) {
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
   const kindLabel =
     item.kind === "assignment"
       ? "Assignment"
       : item.kind === "quiz"
         ? "Quiz"
         : "Module";
-
-  const uploadResource = async (file: File) => {
-    try {
-      setUploading(true);
-      const body = new FormData();
-      body.append("file", file);
-      const { data } = await api.post("/upload", body, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      const url = data?.url || data?.data?.url || "";
-      if (!url) throw new Error("No URL returned");
-      onChange({ resourceUrl: url });
-      toast.success("File uploaded");
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Upload failed");
-    } finally {
-      setUploading(false);
-    }
-  };
 
   return (
     <section className="space-y-6">
@@ -1517,6 +1584,12 @@ function ItemEditor({
         <Input
           value={item.title}
           onChange={(e) => onChange({ title: e.target.value })}
+          onBlur={() => {
+            if (!item.title.trim()) {
+              toast.error(kindLabel + " title is required");
+              onChange({ title: kindLabel + " title" });
+            }
+          }}
           placeholder={`${kindLabel} title`}
           className="h-11"
         />
@@ -1585,16 +1658,26 @@ function ItemEditor({
             />
           </Field>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Duration / deadline note">
-              <Input
-                value={item.duration}
-                onChange={(e) => onChange({ duration: e.target.value })}
-                placeholder={
-                  item.kind === "assignment" ? "Due in 7 days" : "20 min"
-                }
-              />
-            </Field>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {item.kind === "quiz" ? (
+              <Field label="Time limit (minutes)">
+                <Input
+                  type="number"
+                  min={1}
+                  value={item.timeLimit}
+                  onChange={(e) => onChange({ timeLimit: e.target.value })}
+                  placeholder="20"
+                />
+              </Field>
+            ) : (
+              <Field label="Duration / deadline note">
+                <Input
+                  value={item.duration}
+                  onChange={(e) => onChange({ duration: e.target.value })}
+                  placeholder="Due in 7 days"
+                />
+              </Field>
+            )}
             <Field label="Max marks (optional)">
               <Input
                 type="number"
@@ -1604,6 +1687,42 @@ function ItemEditor({
                 placeholder="100"
               />
             </Field>
+            {item.kind === "assignment" && (
+              <Field label="Due date">
+                <Input
+                  type="date"
+                  value={item.dueDate}
+                  onChange={(e) => onChange({ dueDate: e.target.value })}
+                />
+              </Field>
+            )}
+            {item.kind === "quiz" && (
+              <>
+                <Field label="Passing score (%)">
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={item.passingScore}
+                    onChange={(e) =>
+                      onChange({ passingScore: e.target.value })
+                    }
+                    placeholder="60"
+                  />
+                </Field>
+                <Field label="Max attempts">
+                  <Input
+                    type="number"
+                    min={1}
+                    value={item.maxAttempts}
+                    onChange={(e) =>
+                      onChange({ maxAttempts: e.target.value })
+                    }
+                    placeholder="3"
+                  />
+                </Field>
+              </>
+            )}
           </div>
 
           <Field label="Reference video URL (optional)">
@@ -1618,17 +1737,6 @@ function ItemEditor({
             <Label className="text-muted-foreground">
               Attachment / PDF / brief
             </Label>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".pdf,.doc,.docx,.ppt,.pptx,application/pdf,image/*"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void uploadResource(f);
-                e.target.value = "";
-              }}
-            />
             {item.resourceUrl ? (
               <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/15 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <a
@@ -1644,15 +1752,10 @@ function ItemEditor({
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={uploading}
-                    onClick={() => fileRef.current?.click()}
+                    onClick={notifyUploadsNotConfigured}
                   >
-                    {uploading ? (
-                      <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Upload className="mr-1 h-3.5 w-3.5" />
-                    )}
-                    Replace
+                    <Upload className="mr-1 h-3.5 w-3.5" />
+                    Replace unavailable
                   </Button>
                   <Button
                     type="button"
@@ -1668,16 +1771,14 @@ function ItemEditor({
             ) : (
               <button
                 type="button"
-                disabled={uploading}
-                onClick={() => fileRef.current?.click()}
-                className="flex min-h-[110px] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/10 px-4 py-6 text-sm text-muted-foreground hover:border-primary/40"
+                onClick={notifyUploadsNotConfigured}
+                className="flex min-h-[110px] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 px-4 py-6 text-sm text-muted-foreground hover:border-amber-500/70 hover:bg-amber-500/10"
               >
-                {uploading ? (
-                  <Loader2 className="h-6 w-6 animate-spin" />
-                ) : (
-                  <Upload className="h-6 w-6" />
-                )}
-                Click to upload PDF / document
+                <Upload className="h-6 w-6 text-amber-500" />
+                <span className="font-medium text-foreground">
+                  Uploads are not configured yet
+                </span>
+                <span className="text-xs">File storage will be enabled later.</span>
               </button>
             )}
             <Input
@@ -1868,27 +1969,7 @@ function LessonEditor({
   onChange: (patch: Partial<LessonForm>) => void;
   onRemove: () => void;
 }) {
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [uploadingPdf, setUploadingPdf] = useState(false);
-
-  const uploadPdf = async (file: File) => {
-    try {
-      setUploadingPdf(true);
-      const body = new FormData();
-      body.append("file", file);
-      const { data } = await api.post("/upload", body, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      const url = data?.url || data?.data?.url || "";
-      if (!url) throw new Error("No URL returned");
-      onChange({ resourceUrl: url });
-      toast.success("PDF / document uploaded");
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Upload failed");
-    } finally {
-      setUploadingPdf(false);
-    }
-  };
+  const youtubeDetected = isYouTubeUrl(lesson.videoUrl);
 
   return (
     <section className="space-y-6">
@@ -1916,6 +1997,12 @@ function LessonEditor({
               id="lecture-title"
               value={lesson.title}
               onChange={(e) => onChange({ title: e.target.value })}
+              onBlur={() => {
+                if (!lesson.title.trim()) {
+                  toast.error("Lecture title is required");
+                  onChange({ title: "Lecture" });
+                }
+              }}
               placeholder="e.g. Introduction to React Hooks"
               className="h-12 text-base font-semibold sm:text-lg"
               autoFocus
@@ -1951,23 +2038,18 @@ function LessonEditor({
           placeholder="https://youtube.com/watch?v=..."
           className="h-11"
         />
+        {youtubeDetected && (
+          <p className="flex items-center gap-1.5 text-xs text-emerald-500">
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            YouTube link detected
+          </p>
+        )}
       </div>
 
       <div className="space-y-1.5">
         <Label className="text-sm font-medium text-foreground">
           Notes / PDF Upload
         </Label>
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".pdf,.doc,.docx,.ppt,.pptx,application/pdf,image/*"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) void uploadPdf(f);
-            e.target.value = "";
-          }}
-        />
         {lesson.resourceUrl ? (
           <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-muted/15 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
@@ -1987,15 +2069,10 @@ function LessonEditor({
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={uploadingPdf}
-                onClick={() => fileRef.current?.click()}
+                onClick={notifyUploadsNotConfigured}
               >
-                {uploadingPdf ? (
-                  <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Upload className="mr-1 h-3.5 w-3.5" />
-                )}
-                Replace
+                <Upload className="mr-1 h-3.5 w-3.5" />
+                Replace unavailable
               </Button>
               <Button
                 type="button"
@@ -2011,22 +2088,15 @@ function LessonEditor({
         ) : (
           <button
             type="button"
-            disabled={uploadingPdf}
-            onClick={() => fileRef.current?.click()}
-            className="flex min-h-[140px] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border/80 bg-muted/10 px-4 py-8 text-center transition-colors hover:border-primary/40 hover:bg-muted/20"
+            onClick={notifyUploadsNotConfigured}
+            className="flex min-h-[140px] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 px-4 py-8 text-center transition-colors hover:border-amber-500/70 hover:bg-amber-500/10"
           >
-            {uploadingPdf ? (
-              <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" />
-            ) : (
-              <Upload className="h-7 w-7 text-muted-foreground" />
-            )}
-            <span className="text-sm text-muted-foreground">
-              {uploadingPdf
-                ? "Uploading…"
-                : "Click to upload PDF / document"}
+            <Upload className="h-7 w-7 text-amber-500" />
+            <span className="text-sm font-medium text-foreground">
+              Uploads are not configured yet
             </span>
-            <span className="text-xs text-muted-foreground/70">
-              PDF, DOC, PPT, or images
+            <span className="text-xs text-muted-foreground">
+              File storage will be enabled later.
             </span>
           </button>
         )}
@@ -2229,38 +2299,29 @@ function SkillsChipInput({
 function UploadZone({
   label,
   url,
-  uploading,
-  accept,
-  onFile,
   onClear,
 }: {
   label: string;
   url: string;
-  uploading: boolean;
-  accept: string;
-  onFile: (file: File) => void;
   onClear: () => void;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
   return (
     <div className="space-y-1.5">
       <Label className="text-muted-foreground">{label}</Label>
       <button
         type="button"
-        disabled={uploading}
-        onClick={() => inputRef.current?.click()}
+        onClick={notifyUploadsNotConfigured}
         className={cn(
-          "flex min-h-[120px] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border/80 bg-muted/20 px-4 py-6 text-center transition-colors hover:border-primary/40 hover:bg-muted/30",
-          url && "border-solid border-primary/30"
+          "flex min-h-[120px] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 px-4 py-6 text-center transition-colors hover:border-amber-500/70 hover:bg-amber-500/10",
+          url && "border-solid border-border/80 bg-muted/10"
         )}
       >
-        {uploading ? (
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        ) : (
-          <Upload className="h-6 w-6 text-muted-foreground" />
-        )}
-        <span className="text-sm text-muted-foreground">
-          {url ? "Replace file" : `Upload ${label.toLowerCase()}`}
+        <Upload className="h-6 w-6 text-amber-500" />
+        <span className="text-sm font-medium text-foreground">
+          Uploads are not configured yet
+        </span>
+        <span className="text-xs text-muted-foreground">
+          File storage will be enabled later.
         </span>
         {url && (
           <span className="max-w-full truncate text-xs text-primary underline">
@@ -2268,17 +2329,6 @@ function UploadZone({
           </span>
         )}
       </button>
-      <input
-        ref={inputRef}
-        type="file"
-        accept={accept}
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) onFile(f);
-          e.target.value = "";
-        }}
-      />
       {url && (
         <Button type="button" variant="ghost" size="sm" onClick={onClear}>
           Clear

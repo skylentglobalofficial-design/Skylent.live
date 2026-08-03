@@ -66,6 +66,9 @@ interface PublicProgramApi {
       links?: { label?: string; url: string }[];
     }>;
     kind?: string;
+    timeLimit?: number;
+    passingScore?: number;
+    maxAttempts?: number;
   }[] | null;
   certificate?: {
     title?: string;
