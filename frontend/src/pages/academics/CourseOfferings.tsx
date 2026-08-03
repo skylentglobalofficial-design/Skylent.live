@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { notifyUploadsNotConfigured } from "@/lib/uploads";
 import { useAuth } from "@/hooks/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -86,7 +87,6 @@ export default function CourseOfferings() {
   const [minWatchPct, setMinWatchPct] = useState("90");
   const [certificateTitle, setCertificateTitle] = useState("");
   const [imageUrl, setImageUrl] = useState("");
-  const [uploadingImage, setUploadingImage] = useState(false);
   const [editingImageId, setEditingImageId] = useState("");
   const [editingImageUrl, setEditingImageUrl] = useState("");
   const [savingImage, setSavingImage] = useState(false);
@@ -239,25 +239,6 @@ export default function CourseOfferings() {
       load();
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to enroll batch students");
-    }
-  };
-
-  const uploadCoverImage = async (file: File) => {
-    try {
-      setUploadingImage(true);
-      const form = new FormData();
-      form.append("file", file);
-      const { data } = await api.post("/upload", form, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      const url = data?.url || data?.data?.url;
-      if (!url) throw new Error("No URL returned");
-      setImageUrl(url);
-      toast.success("Cover image uploaded");
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Image upload failed");
-    } finally {
-      setUploadingImage(false);
     }
   };
 
@@ -504,18 +485,17 @@ export default function CourseOfferings() {
                   type="file"
                   accept="image/*"
                   className="max-w-[220px] cursor-pointer"
-                  disabled={uploadingImage}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) uploadCoverImage(file);
-                    e.target.value = "";
+                  onClick={(e) => {
+                    e.preventDefault();
+                    notifyUploadsNotConfigured();
                   }}
+                  title="Uploads are not configured yet"
                 />
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              Paste a URL or upload. Shown on My Subjects / Certificate Courses cards (PW-style
-              covers). If empty, a subject-matched image is used automatically.
+              Paste a URL to use a cover. File uploads are not configured yet. Shown on My Subjects
+              / Certificate Courses cards (PW-style covers).
             </p>
             {imageUrl.trim() && (
               <div className="mt-2 overflow-hidden rounded-xl border max-w-xs aspect-video bg-muted">

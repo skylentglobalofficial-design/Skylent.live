@@ -15,6 +15,7 @@ import {
   Inbox,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { notifyUploadsNotConfigured } from "@/lib/uploads";
 import { useAuth } from "@/hooks/AuthProvider";
 import { Button } from "@/components/ui/button";
 import {
@@ -124,7 +125,6 @@ export default function Assignments() {
   const [dueDate, setDueDate] = useState("");
   const [maxMarks, setMaxMarks] = useState(100);
   const [submissionText, setSubmissionText] = useState<Record<string, string>>({});
-  const [submissionFiles, setSubmissionFiles] = useState<Record<string, File | null>>({});
   const [loading, setLoading] = useState(false);
   const [gradingId, setGradingId] = useState<string | null>(null);
   const [submissions, setSubmissions] = useState<SubmissionRow[]>([]);
@@ -212,34 +212,18 @@ export default function Assignments() {
 
   const submitAssignment = async (assignmentId: string) => {
     const textContent = submissionText[assignmentId]?.trim();
-    const file = submissionFiles[assignmentId];
 
-    if (!textContent && !file) {
-      toast.error("Add notes and/or upload a file");
+    if (!textContent) {
+      toast.error("Add notes before submitting");
       return;
     }
 
     try {
-      let fileUrl: string | undefined;
-      if (file) {
-        const formData = new FormData();
-        formData.append("file", file);
-        const uploadRes = await api.post("/upload", formData, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
-        fileUrl = uploadRes.data?.url || uploadRes.data?.data?.url;
-        if (!fileUrl) {
-          throw new Error("Upload failed");
-        }
-      }
-
       await api.post(`/assignments/${assignmentId}/submissions`, {
         textContent: textContent || undefined,
-        fileUrl,
       });
       toast.success("Assignment submitted");
       setSubmissionText((current) => ({ ...current, [assignmentId]: "" }));
-      setSubmissionFiles((current) => ({ ...current, [assignmentId]: null }));
       fetchAssignments();
     } catch (error: any) {
       toast.error(
@@ -749,18 +733,12 @@ export default function Assignments() {
                         </Label>
                         <Input
                           type="file"
-                          onChange={(e) =>
-                            setSubmissionFiles((current) => ({
-                              ...current,
-                              [id]: e.target.files?.[0] || null,
-                            }))
-                          }
+                          onClick={(e) => {
+                            e.preventDefault();
+                            notifyUploadsNotConfigured();
+                          }}
+                          title="Uploads are not configured yet"
                         />
-                        {submissionFiles[id] && (
-                          <p className="text-xs text-muted-foreground">
-                            Selected: {submissionFiles[id]?.name}
-                          </p>
-                        )}
                       </div>
                       <Button onClick={() => submitAssignment(id)}>
                         Submit assignment
