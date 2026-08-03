@@ -28,6 +28,10 @@ export type CurriculumModule = {
   resourceUrl?: string;
   videoUrl?: string;
   duration?: string;
+  dueDate?: string;
+  timeLimit?: number;
+  passingScore?: number;
+  maxAttempts?: number;
   maxMarks?: number;
   links?: { label?: string; url: string }[];
   /** Quiz questions */
@@ -91,7 +95,62 @@ const selectProgram = {
   highlights: true,
   createdAt: true,
   updatedAt: true,
+  modules: {
+    orderBy: { sortOrder: "asc" },
+    select: {
+      id: true,
+      title: true,
+      type: true,
+      description: true,
+      instructions: true,
+      resourceUrl: true,
+      videoUrl: true,
+      duration: true,
+      dueDate: true,
+      timeLimit: true,
+      passingScore: true,
+      maxAttempts: true,
+      maxMarks: true,
+      links: true,
+      questions: true,
+      sortOrder: true,
+      lessons: {
+        orderBy: { sortOrder: "asc" },
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          videoUrl: true,
+          resourceUrl: true,
+          duration: true,
+          links: true,
+          sortOrder: true,
+        },
+      },
+    },
+  },
 } as const;
+
+type SelectedProgram = Prisma.PublicProgramGetPayload<{
+  select: typeof selectProgram;
+}>;
+
+function cleanUploadUrl(value: unknown) {
+  const urlValue = String(value || "").trim();
+  if (!urlValue) return undefined;
+
+  try {
+    const parsed = new URL(urlValue, "http://localhost");
+    const localHost = ["localhost", "127.0.0.1", "0.0.0.0"].includes(
+      parsed.hostname
+    );
+    return localHost && parsed.pathname.startsWith("/uploads/")
+      ? undefined
+      : urlValue;
+  } catch {
+    return urlValue;
+  }
+}
 
 function cleanLesson(raw: unknown): CurriculumLesson | null {
   if (raw == null) return null;
@@ -126,10 +185,7 @@ function cleanLesson(raw: unknown): CurriculumLesson | null {
     row.videoUrl != null && String(row.videoUrl).trim()
       ? String(row.videoUrl).trim()
       : undefined;
-  const resourceUrl =
-    row.resourceUrl != null && String(row.resourceUrl).trim()
-      ? String(row.resourceUrl).trim()
-      : undefined;
+  const resourceUrl = cleanUploadUrl(row.resourceUrl);
   const description =
     row.description != null && String(row.description).trim()
       ? String(row.description).trim()
@@ -178,6 +234,12 @@ function cleanQuestions(raw: unknown): CurriculumQuestion[] | undefined {
   return questions.length ? questions : undefined;
 }
 
+function roundedNumber(raw: unknown): number | undefined {
+  if (raw == null || String(raw).trim() === "") return undefined;
+  const value = Number(raw);
+  return Number.isFinite(value) ? Math.round(value) : undefined;
+}
+
 function cleanCurriculum(raw: unknown): CurriculumModule[] | null {
   if (raw == null) return null;
   if (!Array.isArray(raw)) return null;
@@ -214,10 +276,13 @@ function cleanCurriculum(raw: unknown): CurriculumModule[] | null {
         })
         .filter(Boolean) as { label?: string; url: string }[];
 
-      const maxMarksRaw = row.maxMarks;
-      const maxMarks =
-        maxMarksRaw != null && Number.isFinite(Number(maxMarksRaw))
-          ? Math.round(Number(maxMarksRaw))
+      const maxMarks = roundedNumber(row.maxMarks);
+      const timeLimit = roundedNumber(row.timeLimit);
+      const passingScore = roundedNumber(row.passingScore);
+      const maxAttempts = roundedNumber(row.maxAttempts);
+      const dueDate =
+        row.dueDate != null && String(row.dueDate).trim()
+          ? String(row.dueDate).trim()
           : undefined;
 
       return {
@@ -232,10 +297,7 @@ function cleanCurriculum(raw: unknown): CurriculumModule[] | null {
           row.instructions != null && String(row.instructions).trim()
             ? String(row.instructions).trim()
             : undefined,
-        resourceUrl:
-          row.resourceUrl != null && String(row.resourceUrl).trim()
-            ? String(row.resourceUrl).trim()
-            : undefined,
+        resourceUrl: cleanUploadUrl(row.resourceUrl),
         videoUrl:
           row.videoUrl != null && String(row.videoUrl).trim()
             ? String(row.videoUrl).trim()
@@ -244,6 +306,10 @@ function cleanCurriculum(raw: unknown): CurriculumModule[] | null {
           row.duration != null && String(row.duration).trim()
             ? String(row.duration).trim()
             : undefined,
+        dueDate,
+        timeLimit,
+        passingScore,
+        maxAttempts,
         maxMarks,
         links: links.length ? links : undefined,
         questions: cleanQuestions(row.questions),
@@ -251,6 +317,71 @@ function cleanCurriculum(raw: unknown): CurriculumModule[] | null {
     })
     .filter(Boolean) as CurriculumModule[];
   return modules;
+}
+
+function curriculumFromModules(
+  modules: SelectedProgram["modules"]
+): CurriculumModule[] {
+  const raw = modules.map((module) => ({
+    title: module.title,
+    kind: module.type,
+    description: module.description,
+    instructions: module.instructions,
+    resourceUrl: module.resourceUrl,
+    videoUrl: module.videoUrl,
+    duration: module.duration,
+    dueDate: module.dueDate,
+    timeLimit: module.timeLimit,
+    passingScore: module.passingScore,
+    maxAttempts: module.maxAttempts,
+    maxMarks: module.maxMarks,
+    links: module.links,
+    questions: module.questions,
+    lessons: module.lessons.map((lesson) => ({
+      title: lesson.title,
+      description: lesson.description,
+      videoUrl: lesson.videoUrl,
+      resourceUrl: lesson.resourceUrl,
+      duration: lesson.duration,
+      links: lesson.links,
+    })),
+  }));
+
+  return cleanCurriculum(raw) ?? [];
+}
+
+function effectiveCurriculum(
+  program: Pick<SelectedProgram, "modules" | "curriculum">
+): CurriculumModule[] | null {
+  // A relational curriculum is authoritative even when it only contains
+  // internal assignment/quiz items. An empty relation therefore must not
+  // silently fall back to stale legacy JSON.
+  if (program.modules.length > 0) {
+    return curriculumFromModules(program.modules);
+  }
+  return cleanCurriculum(program.curriculum);
+}
+
+function serializeProgram(program: SelectedProgram, publicOnly: boolean) {
+  const {
+    modules,
+    certificate,
+    curriculum: legacyCurriculum,
+    ...base
+  } = program;
+  const curriculum = effectiveCurriculum({
+    modules,
+    curriculum: legacyCurriculum,
+  });
+
+  return {
+    ...base,
+    certificate: cleanCertificate(certificate),
+    curriculum:
+      publicOnly && curriculum
+        ? curriculum.filter((item) => item.kind === "module" || !item.kind)
+        : curriculum,
+  };
 }
 
 /** At least one curriculum module (kind module or unset) with a title. */
@@ -288,14 +419,8 @@ function cleanCertificate(raw: unknown): CertificateInfo | null {
   const highlights = Array.isArray(row.highlights)
     ? row.highlights.map((h) => String(h || "").trim()).filter(Boolean)
     : undefined;
-  const brochureUrl =
-    row.brochureUrl != null && String(row.brochureUrl).trim()
-      ? String(row.brochureUrl).trim()
-      : null;
-  const templateUrl =
-    row.templateUrl != null && String(row.templateUrl).trim()
-      ? String(row.templateUrl).trim()
-      : null;
+  const brochureUrl = cleanUploadUrl(row.brochureUrl) ?? null;
+  const templateUrl = cleanUploadUrl(row.templateUrl) ?? null;
   if (
     !title &&
     !description &&
@@ -368,19 +493,71 @@ function cleanProgramInput(input: ProgramInput) {
   };
 }
 
-export function listPublicPrograms() {
-  return prisma.publicProgram.findMany({
+async function syncCurriculumRelations(
+  tx: Prisma.TransactionClient,
+  programId: string,
+  curriculum: CurriculumModule[] | null
+) {
+  await tx.publicProgramModule.deleteMany({
+    where: { publicProgramId: programId },
+  });
+
+  for (const [moduleIndex, module] of (curriculum ?? []).entries()) {
+    await tx.publicProgramModule.create({
+      data: {
+        program: { connect: { id: programId } },
+        title: module.title,
+        type: module.kind ?? "module",
+        description: module.description,
+        instructions: module.instructions,
+        resourceUrl: module.resourceUrl,
+        videoUrl: module.videoUrl,
+        duration: module.duration,
+        dueDate: module.dueDate,
+        timeLimit: module.timeLimit,
+        passingScore: module.passingScore,
+        maxAttempts: module.maxAttempts,
+        maxMarks: module.maxMarks,
+        links: module.links?.length
+          ? (module.links as Prisma.InputJsonValue)
+          : undefined,
+        questions: module.questions?.length
+          ? (module.questions as Prisma.InputJsonValue)
+          : undefined,
+        sortOrder: moduleIndex,
+        lessons: {
+          create: module.lessons.map((lesson, lessonIndex) => ({
+            title: lesson.title,
+            description: lesson.description,
+            videoUrl: lesson.videoUrl,
+            resourceUrl: lesson.resourceUrl,
+            duration: lesson.duration,
+            links: lesson.links?.length
+              ? (lesson.links as Prisma.InputJsonValue)
+              : undefined,
+            sortOrder: lessonIndex,
+          })),
+        },
+      },
+    });
+  }
+}
+
+export async function listPublicPrograms() {
+  const programs = await prisma.publicProgram.findMany({
     where: { status: "published" },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
     select: selectProgram,
   });
+  return programs.map((program) => serializeProgram(program, true));
 }
 
-export function listAdminPrograms() {
-  return prisma.publicProgram.findMany({
+export async function listAdminPrograms() {
+  const programs = await prisma.publicProgram.findMany({
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
     select: selectProgram,
   });
+  return programs.map((program) => serializeProgram(program, false));
 }
 
 export async function getPublicProgramBySlug(slug: string) {
@@ -389,7 +566,7 @@ export async function getPublicProgramBySlug(slug: string) {
     select: selectProgram,
   });
   if (!program) throw ApiError.notFound("Program not found");
-  return program;
+  return serializeProgram(program, true);
 }
 
 export async function createPublicProgram(input: ProgramInput) {
@@ -429,11 +606,25 @@ export async function createPublicProgram(input: ProgramInput) {
     pricingPlans: cleaned.pricingPlans ?? undefined,
     highlights: cleaned.highlights,
   };
-  return prisma.publicProgram.create({ data, select: selectProgram });
+  return prisma.$transaction(async (tx) => {
+    const created = await tx.publicProgram.create({
+      data,
+      select: selectProgram,
+    });
+    await syncCurriculumRelations(tx, created.id, cleaned.curriculum);
+    const program = await tx.publicProgram.findUniqueOrThrow({
+      where: { id: created.id },
+      select: selectProgram,
+    });
+    return serializeProgram(program, false);
+  });
 }
 
 export async function updatePublicProgram(id: string, input: Partial<ProgramInput>) {
-  const existing = await prisma.publicProgram.findUnique({ where: { id } });
+  const existing = await prisma.publicProgram.findUnique({
+    where: { id },
+    select: selectProgram,
+  });
   if (!existing) {
     throw ApiError.notFound("Program not found");
   }
@@ -480,10 +671,11 @@ export async function updatePublicProgram(id: string, input: Partial<ProgramInpu
 
   const nextStatus =
     input.status !== undefined ? String(input.status) : existing.status;
+  const existingCurriculum = effectiveCurriculum(existing);
   const nextCurriculum =
     input.curriculum !== undefined
       ? cleanCurriculum(input.curriculum)
-      : (existing.curriculum as unknown);
+      : existingCurriculum;
   const nextPlans =
     input.pricingPlans !== undefined
       ? cleanPricingPlans(input.pricingPlans)
@@ -502,10 +694,27 @@ export async function updatePublicProgram(id: string, input: Partial<ProgramInpu
     }
   }
 
-  return prisma.publicProgram.update({
-    where: { id },
-    data: data as Prisma.PublicProgramUpdateInput,
-    select: selectProgram,
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.publicProgram.update({
+      where: { id },
+      data: data as Prisma.PublicProgramUpdateInput,
+      select: selectProgram,
+    });
+    if (input.curriculum !== undefined) {
+      await syncCurriculumRelations(
+        tx,
+        id,
+        cleanCurriculum(input.curriculum)
+      );
+    }
+    const program =
+      input.curriculum !== undefined
+        ? await tx.publicProgram.findUniqueOrThrow({
+            where: { id },
+            select: selectProgram,
+          })
+        : updated;
+    return serializeProgram(program, false);
   });
 }
 

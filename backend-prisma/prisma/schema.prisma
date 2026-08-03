@@ -9,7 +9,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider  = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
@@ -205,10 +205,10 @@ enum ItemType {
   FOLDER
   LINK
   VIDEO
-  CONTENT      // legacy alias for a reusable LearningContent resource
-  QUIZ         // reuses Exam
-  ASSIGNMENT   // reuses Assignment
-  TEXT         // inline page; body stored on Item
+  CONTENT // legacy alias for a reusable LearningContent resource
+  QUIZ // reuses Exam
+  ASSIGNMENT // reuses Assignment
+  TEXT // inline page; body stored on Item
 }
 
 enum ItemProgressStatus {
@@ -381,53 +381,53 @@ model Organization {
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
-  users              User[]
-  domains            OrganizationDomain[]
-  branding           OrganizationBranding?
-  academicYears      AcademicYear[]
-  semesters          Semester[]
-  programs           Program[]
-  batches            Batch[]
-  subjects           Subject[]
-  courseOfferings    CourseOffering[]
-  courseEnrollments  CourseEnrollment[]
-  teachingAssignments TeachingAssignment[]
-  contentSections    ContentSection[]
-  items              Item[]
-  videos             Video[]
-  itemProgress       ItemProgress[]
-  videoWatches       VideoWatch[]
-  rooms              Room[]
-  importJobs         ImportJob[]
-  announcements      Announcement[]
-  supportTickets     SupportTicket[]
-  invoices           Invoice[]
-  invoiceLineItems   InvoiceLineItem[]
-  subscriptions      OrganizationSubscription[]
-  paymentTransactions PaymentTransaction[]
-  activityLogs       ActivityLog[]
-  cmsContent         CmsContent[]
-  placements         PlacementDrive[]
-  learningContent    LearningContent[]
-  notifications      Notification[]
-  exams              Exam[]
-  assignments        Assignment[]
+  users                User[]
+  domains              OrganizationDomain[]
+  branding             OrganizationBranding?
+  academicYears        AcademicYear[]
+  semesters            Semester[]
+  programs             Program[]
+  batches              Batch[]
+  subjects             Subject[]
+  courseOfferings      CourseOffering[]
+  courseEnrollments    CourseEnrollment[]
+  teachingAssignments  TeachingAssignment[]
+  contentSections      ContentSection[]
+  items                Item[]
+  videos               Video[]
+  itemProgress         ItemProgress[]
+  videoWatches         VideoWatch[]
+  rooms                Room[]
+  importJobs           ImportJob[]
+  announcements        Announcement[]
+  supportTickets       SupportTicket[]
+  invoices             Invoice[]
+  invoiceLineItems     InvoiceLineItem[]
+  subscriptions        OrganizationSubscription[]
+  paymentTransactions  PaymentTransaction[]
+  activityLogs         ActivityLog[]
+  cmsContent           CmsContent[]
+  placements           PlacementDrive[]
+  learningContent      LearningContent[]
+  notifications        Notification[]
+  exams                Exam[]
+  assignments          Assignment[]
   assessmentComponents AssessmentComponent[]
-  studentMarks       StudentMark[]
-  resultDeclarations ResultDeclaration[]
-  attendanceSessions AttendanceSession[]
-  timetables         Timetable[]
-  userRoleAssignments UserRoleAssignment[]
-  studentProfiles    StudentProfile[]
-  admissionRecords   AdmissionRecord[]
-  studentDocuments   StudentDocument[]
-  studentBankDetails StudentBankDetail[]
-  feedbackForms      FeedbackForm[]
-  feedbackResponses  FeedbackResponse[]
-  feeStructures      FeeStructure[]
-  studentFees        StudentFee[]
-  studentFeePayments StudentFeePayment[]
-  courseCertificates CourseCertificate[]
+  studentMarks         StudentMark[]
+  resultDeclarations   ResultDeclaration[]
+  attendanceSessions   AttendanceSession[]
+  timetables           Timetable[]
+  userRoleAssignments  UserRoleAssignment[]
+  studentProfiles      StudentProfile[]
+  admissionRecords     AdmissionRecord[]
+  studentDocuments     StudentDocument[]
+  studentBankDetails   StudentBankDetail[]
+  feedbackForms        FeedbackForm[]
+  feedbackResponses    FeedbackResponse[]
+  feeStructures        FeeStructure[]
+  studentFees          StudentFee[]
+  studentFeePayments   StudentFeePayment[]
+  courseCertificates   CourseCertificate[]
 
   @@map("organizations")
 }
@@ -481,38 +481,38 @@ model User {
   phone          String?
   organizationId String?
 
-  enrollmentNo   String?       @unique
-  batchId        String?
+  enrollmentNo String? @unique
+  batchId      String?
 
-  designation    String?
-  department     String?
+  designation String?
+  department  String?
 
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  organization          Organization?          @relation(fields: [organizationId], references: [id], onDelete: SetNull)
-  batch                 Batch?                 @relation("StudentBatch", fields: [batchId], references: [id], onDelete: SetNull)
-  studentProfile        StudentProfile?
-  admissionRecord       AdmissionRecord?
-  studentBankDetail     StudentBankDetail?
-  studentDocuments      StudentDocument[]
+  organization      Organization?      @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  batch             Batch?             @relation("StudentBatch", fields: [batchId], references: [id], onDelete: SetNull)
+  studentProfile    StudentProfile?
+  admissionRecord   AdmissionRecord?
+  studentBankDetail StudentBankDetail?
+  studentDocuments  StudentDocument[]
 
   // Parent ↔ Student
-  childrenLinks         ParentStudent[]        @relation("ParentLinks")
-  parentLinks           ParentStudent[]        @relation("StudentLinks")
+  childrenLinks ParentStudent[] @relation("ParentLinks")
+  parentLinks   ParentStudent[] @relation("StudentLinks")
 
   // Faculty
-  classesAsTeacher      Batch[]                @relation("ClassTeacher")
-  teacherSubjects       FacultySubject[]
-  examsCreated          Exam[]                 @relation("ExamCreator")
-  assignmentsCreated    Assignment[]           @relation("AssignmentCreator")
-  resultDeclarationsPublished ResultDeclaration[] @relation("ResultDeclarationPublisher")
-  timetablePeriods      TimetablePeriod[]
-  teachingAssignments   TeachingAssignment[]
-  attendanceSessionsTaken AttendanceSession[] @relation("AttendanceTakenBy")
-  uploadedContent       LearningContent[]       @relation("ContentUploader")
-  marksUploaded         StudentMark[]           @relation("MarksUploader")
-  importJobsUploaded    ImportJob[]             @relation("ImportUploader")
+  classesAsTeacher            Batch[]              @relation("ClassTeacher")
+  teacherSubjects             FacultySubject[]
+  examsCreated                Exam[]               @relation("ExamCreator")
+  assignmentsCreated          Assignment[]         @relation("AssignmentCreator")
+  resultDeclarationsPublished ResultDeclaration[]  @relation("ResultDeclarationPublisher")
+  timetablePeriods            TimetablePeriod[]
+  teachingAssignments         TeachingAssignment[]
+  attendanceSessionsTaken     AttendanceSession[]  @relation("AttendanceTakenBy")
+  uploadedContent             LearningContent[]    @relation("ContentUploader")
+  marksUploaded               StudentMark[]        @relation("MarksUploader")
+  importJobsUploaded          ImportJob[]          @relation("ImportUploader")
 
   // Student
   courseEnrollments     CourseEnrollment[]
@@ -522,29 +522,29 @@ model User {
   placementApplications PlacementApplication[]
   itemProgress          ItemProgress[]
   videoWatches          VideoWatch[]
-  studentMarks          StudentMark[]           @relation("StudentMarks")
+  studentMarks          StudentMark[]          @relation("StudentMarks")
   courseCertificates    CourseCertificate[]
 
   // Common
-  activityLogs          ActivityLog[]
-  sentAnnouncements     Announcement[]         @relation("AnnouncementSender")
-  notifications         NotificationRecipient[]
-  supportTicketsRaised  SupportTicket[]        @relation("TicketRaiser")
-  supportTicketsAssigned SupportTicket[]       @relation("TicketAssignee")
-  ticketResponses       TicketResponse[]        @relation("TicketResponseAuthor")
-  roleAssignments       UserRoleAssignment[]
-  feedbackFormsCreated  FeedbackForm[]          @relation("FeedbackFormCreator")
-  feedbackResponses     FeedbackResponse[]      @relation("FeedbackRespondent")
-  feeStructuresCreated  FeeStructure[]          @relation("FeeStructureCreator")
-  studentFees           StudentFee[]            @relation("StudentFees")
-  feePayments           StudentFeePayment[]     @relation("StudentFeePayments")
-  feePaymentsRecorded   StudentFeePayment[]     @relation("FeePaymentRecorder")
+  activityLogs           ActivityLog[]
+  sentAnnouncements      Announcement[]          @relation("AnnouncementSender")
+  notifications          NotificationRecipient[]
+  supportTicketsRaised   SupportTicket[]         @relation("TicketRaiser")
+  supportTicketsAssigned SupportTicket[]         @relation("TicketAssignee")
+  ticketResponses        TicketResponse[]        @relation("TicketResponseAuthor")
+  roleAssignments        UserRoleAssignment[]
+  feedbackFormsCreated   FeedbackForm[]          @relation("FeedbackFormCreator")
+  feedbackResponses      FeedbackResponse[]      @relation("FeedbackRespondent")
+  feeStructuresCreated   FeeStructure[]          @relation("FeeStructureCreator")
+  studentFees            StudentFee[]            @relation("StudentFees")
+  feePayments            StudentFeePayment[]     @relation("StudentFeePayments")
+  feePaymentsRecorded    StudentFeePayment[]     @relation("FeePaymentRecorder")
 
   // Webinar acquisition funnel
-  wallet                Wallet?
-  webinarRegistrations  WebinarRegistration[]
-  webinarsCreated       Webinar[]               @relation("WebinarCreator")
-  attendanceMarked      WebinarAttendance[]     @relation("AttendanceMarker")
+  wallet               Wallet?
+  webinarRegistrations WebinarRegistration[]
+  webinarsCreated      Webinar[]             @relation("WebinarCreator")
+  attendanceMarked     WebinarAttendance[]   @relation("AttendanceMarker")
 
   @@index([organizationId])
   @@index([batchId])
@@ -559,8 +559,8 @@ model ParentStudent {
   studentId String
   createdAt DateTime @default(now())
 
-  parent    User @relation("ParentLinks", fields: [parentId], references: [id], onDelete: Cascade)
-  student   User @relation("StudentLinks", fields: [studentId], references: [id], onDelete: Cascade)
+  parent  User @relation("ParentLinks", fields: [parentId], references: [id], onDelete: Cascade)
+  student User @relation("StudentLinks", fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([parentId, studentId])
   @@index([studentId])
@@ -568,8 +568,8 @@ model ParentStudent {
 }
 
 model StudentProfile {
-  id             String   @id @default(uuid())
-  studentId      String   @unique
+  id             String    @id @default(uuid())
+  studentId      String    @unique
   organizationId String
   title          String?
   displayName    String?
@@ -589,8 +589,8 @@ model StudentProfile {
   city           String?
   state          String?
   country        String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   student      User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -600,8 +600,8 @@ model StudentProfile {
 }
 
 model AdmissionRecord {
-  id                    String   @id @default(uuid())
-  studentId             String   @unique
+  id                     String   @id @default(uuid())
+  studentId              String   @unique
   organizationId         String
   registrationNo         String?
   universityEnrollmentNo String?
@@ -670,13 +670,13 @@ model AcademicYear {
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 
-  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  semesters       Semester[]
-  batches         Batch[]
-  courseOfferings CourseOffering[]
-  timetables      Timetable[]
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  semesters          Semester[]
+  batches            Batch[]
+  courseOfferings    CourseOffering[]
+  timetables         Timetable[]
   resultDeclarations ResultDeclaration[]
-  feeStructures   FeeStructure[]
+  feeStructures      FeeStructure[]
 
   @@unique([name, organizationId])
   @@index([organizationId])
@@ -694,13 +694,13 @@ model Semester {
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
-  academicYear    AcademicYear    @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
-  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  batches         Batch[]
-  courseOfferings CourseOffering[]
-  timetables      Timetable[]
+  academicYear       AcademicYear        @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  batches            Batch[]
+  courseOfferings    CourseOffering[]
+  timetables         Timetable[]
   resultDeclarations ResultDeclaration[]
-  feeStructures   FeeStructure[]
+  feeStructures      FeeStructure[]
 
   @@index([academicYearId])
   @@index([organizationId])
@@ -708,17 +708,17 @@ model Semester {
 }
 
 model Program {
-  id               String            @id @default(uuid())
-  name             String
-  code             String
-  description      String?
-  category         String?
-  durationYears    Int               @default(4)
-  totalSemesters   Int               @default(8)
-  visibility       ProgramVisibility @default(DRAFT)
-  organizationId   String
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id             String            @id @default(uuid())
+  name           String
+  code           String
+  description    String?
+  category       String?
+  durationYears  Int               @default(4)
+  totalSemesters Int               @default(8)
+  visibility     ProgramVisibility @default(DRAFT)
+  organizationId String
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
 
   organization    Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   specializations ProgramSpecialization[]
@@ -808,51 +808,51 @@ model Subject {
 }
 
 model CourseOffering {
-  id             String               @id @default(uuid())
-  organizationId String
-  subjectId      String
-  programId      String
-  batchId        String
-  semesterId     String
-  academicYearId String
-  title          String
-  shortName      String?
-  component      CourseComponent      @default(THEORY)
-  credit         Int?
-  status         CourseOfferingStatus @default(DRAFT)
+  id                   String               @id @default(uuid())
+  organizationId       String
+  subjectId            String
+  programId            String
+  batchId              String
+  semesterId           String
+  academicYearId       String
+  title                String
+  shortName            String?
+  component            CourseComponent      @default(THEORY)
+  credit               Int?
+  status               CourseOfferingStatus @default(DRAFT)
   /// ACADEMIC = class course; CERTIFICATE = Udemy-style playlist + certificate
-  mode           CourseMode           @default(ACADEMIC)
+  mode                 CourseMode           @default(ACADEMIC)
   /// When true (default for CERTIFICATE mode), students can earn a downloadable certificate at 100%
-  isCertificateEnabled Boolean        @default(false)
+  isCertificateEnabled Boolean              @default(false)
   /// Per-video watch % required before a video item is marked complete
-  minWatchPct    Int                  @default(90)
+  minWatchPct          Int                  @default(90)
   /// Optional display title on the certificate (falls back to offering title)
-  certificateTitle String?
+  certificateTitle     String?
   /// Cover image for course cards (URL — upload or external)
-  imageUrl       String?
-  createdAt      DateTime             @default(now())
-  updatedAt      DateTime             @updatedAt
+  imageUrl             String?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
 
-  organization        Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  subject             Subject               @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  program             Program               @relation(fields: [programId], references: [id], onDelete: Restrict)
-  batch               Batch                 @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  semester            Semester              @relation(fields: [semesterId], references: [id], onDelete: Restrict)
-  academicYear        AcademicYear          @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
-  teachingAssignments TeachingAssignment[]
-  enrollments         CourseEnrollment[]
-  contentSections     ContentSection[]
-  items               Item[]
-  videos              Video[]
-  learningContent     LearningContent[]
-  exams               Exam[]
-  assignments         Assignment[]
-  attendanceSessions  AttendanceSession[]
+  organization         Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subject              Subject               @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  program              Program               @relation(fields: [programId], references: [id], onDelete: Restrict)
+  batch                Batch                 @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  semester             Semester              @relation(fields: [semesterId], references: [id], onDelete: Restrict)
+  academicYear         AcademicYear          @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  teachingAssignments  TeachingAssignment[]
+  enrollments          CourseEnrollment[]
+  contentSections      ContentSection[]
+  items                Item[]
+  videos               Video[]
+  learningContent      LearningContent[]
+  exams                Exam[]
+  assignments          Assignment[]
+  attendanceSessions   AttendanceSession[]
   assessmentComponents AssessmentComponent[]
-  resultDeclarations  ResultDeclaration[]
-  timetablePeriods    TimetablePeriod[]
-  feedbackForms       FeedbackForm[]
-  certificates        CourseCertificate[]
+  resultDeclarations   ResultDeclaration[]
+  timetablePeriods     TimetablePeriod[]
+  feedbackForms        FeedbackForm[]
+  certificates         CourseCertificate[]
 
   @@unique([subjectId, batchId, semesterId, academicYearId, component, mode])
   @@index([organizationId])
@@ -895,10 +895,10 @@ model TeachingAssignment {
   role             TeachingAssignmentRole @default(PRIMARY)
   createdAt        DateTime               @default(now())
 
-  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  courseOffering CourseOffering @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
-  faculty        User           @relation(fields: [facultyId], references: [id], onDelete: Cascade)
-  timetablePeriods TimetablePeriod[]
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  courseOffering     CourseOffering      @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
+  faculty            User                @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+  timetablePeriods   TimetablePeriod[]
   attendanceSessions AttendanceSession[]
 
   @@unique([courseOfferingId, facultyId, role])
@@ -962,15 +962,15 @@ model BatchSubject {
 // ============================================================
 
 model Timetable {
-  id             String   @id @default(uuid())
+  id             String          @id @default(uuid())
   batchId        String
   academicYearId String
   semesterId     String
   organizationId String
   status         TimetableStatus @default(DRAFT)
-  version        Int      @default(1)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  version        Int             @default(1)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   batch        Batch             @relation(fields: [batchId], references: [id], onDelete: Cascade)
   academicYear AcademicYear      @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
@@ -1055,15 +1055,15 @@ model ImportJob {
 // ============================================================
 
 model ContentSection {
-  id             String   @id @default(uuid())
+  id               String   @id @default(uuid())
   courseOfferingId String
-  organizationId String
-  title          String
-  description    String?
-  position       Int      @default(0)
-  isPublished    Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  organizationId   String
+  title            String
+  description      String?
+  position         Int      @default(0)
+  isPublished      Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   courseOffering CourseOffering @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
   organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -1078,35 +1078,35 @@ model ContentSection {
 // Exactly one of videoId / contentId / examId / assignmentId is set
 // (or none, for TEXT, in which case bodyText is used).
 model Item {
-  id             String   @id @default(uuid())
-  sectionId      String
+  id               String   @id @default(uuid())
+  sectionId        String
   courseOfferingId String
-  subjectId      String                                     // denormalized: fast "all items in subject"
-  organizationId String                                     // denormalized: tenant scoping
-  type           ItemType
-  title          String
-  position       Int      @default(0)
-  isPublished    Boolean  @default(false)
-  isMandatory    Boolean  @default(true)
-  durationMin    Int?
+  subjectId        String // denormalized: fast "all items in subject"
+  organizationId   String // denormalized: tenant scoping
+  type             ItemType
+  title            String
+  position         Int      @default(0)
+  isPublished      Boolean  @default(false)
+  isMandatory      Boolean  @default(true)
+  durationMin      Int?
 
-  bodyText       String?
+  bodyText String?
 
-  videoId        String?  @unique
-  contentId      String?  @unique
-  examId         String?  @unique
-  assignmentId   String?  @unique
+  videoId      String? @unique
+  contentId    String? @unique
+  examId       String? @unique
+  assignmentId String? @unique
 
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  section        ContentSection  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  courseOffering CourseOffering  @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
-  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  video          Video?          @relation(fields: [videoId], references: [id], onDelete: SetNull)
+  section        ContentSection   @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  courseOffering CourseOffering   @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  video          Video?           @relation(fields: [videoId], references: [id], onDelete: SetNull)
   content        LearningContent? @relation(fields: [contentId], references: [id], onDelete: SetNull)
-  exam           Exam?           @relation(fields: [examId], references: [id], onDelete: SetNull)
-  assignment     Assignment?     @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  exam           Exam?            @relation(fields: [examId], references: [id], onDelete: SetNull)
+  assignment     Assignment?      @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
   progress       ItemProgress[]
 
   @@index([sectionId, position])
@@ -1117,15 +1117,15 @@ model Item {
 }
 
 model Video {
-  id              String   @id @default(uuid())
-  organizationId  String
+  id               String   @id @default(uuid())
+  organizationId   String
   courseOfferingId String?
-  streamUrl       String                                    // HLS/DASH manifest
-  posterUrl       String?
-  durationSec     Int
-  provider        String?
-  providerAssetId String?
-  createdAt       DateTime @default(now())
+  streamUrl        String // HLS/DASH manifest
+  posterUrl        String?
+  durationSec      Int
+  provider         String?
+  providerAssetId  String?
+  createdAt        DateTime @default(now())
 
   organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   courseOffering CourseOffering? @relation(fields: [courseOfferingId], references: [id], onDelete: SetNull)
@@ -1184,35 +1184,35 @@ model VideoWatch {
 // ============================================================
 
 model Exam {
-  id             String     @id @default(uuid())
-  title          String
-  kind           ExamKind   @default(EXAM)
-  courseOfferingId String
-  subjectId      String
-  batchId        String
-  organizationId String                                     // FIX: denormalized
+  id                    String     @id @default(uuid())
+  title                 String
+  kind                  ExamKind   @default(EXAM)
+  courseOfferingId      String
+  subjectId             String
+  batchId               String
+  organizationId        String // FIX: denormalized
   assessmentComponentId String?
-  createdBy      String
-  duration       Int
-  opensAt        DateTime?
-  closesAt       DateTime?
-  dueDate        DateTime
-  maxAttempts    Int        @default(1)
-  randomizeQuestions Boolean @default(false)
-  showScoreImmediately Boolean @default(false)
-  status         ExamStatus @default(DRAFT)
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
+  createdBy             String
+  duration              Int
+  opensAt               DateTime?
+  closesAt              DateTime?
+  dueDate               DateTime
+  maxAttempts           Int        @default(1)
+  randomizeQuestions    Boolean    @default(false)
+  showScoreImmediately  Boolean    @default(false)
+  status                ExamStatus @default(DRAFT)
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
 
-  subject      Subject      @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  batch        Batch        @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  courseOffering CourseOffering @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subject             Subject              @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  batch               Batch                @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  courseOffering      CourseOffering       @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
+  organization        Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   assessmentComponent AssessmentComponent? @relation(fields: [assessmentComponentId], references: [id], onDelete: SetNull)
-  creator      User         @relation("ExamCreator", fields: [createdBy], references: [id], onDelete: Restrict)
-  questions    Question[]
-  submissions  Submission[]
-  item         Item?
+  creator             User                 @relation("ExamCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  questions           Question[]
+  submissions         Submission[]
+  item                Item?
 
   @@index([subjectId])
   @@index([batchId])
@@ -1240,17 +1240,17 @@ model Question {
 }
 
 model Submission {
-  id          String   @id @default(uuid())
-  examId      String
-  studentId   String
-  attemptNo   Int      @default(1)
-  status      SubmissionStatus @default(STARTED)
+  id            String           @id @default(uuid())
+  examId        String
+  studentId     String
+  attemptNo     Int              @default(1)
+  status        SubmissionStatus @default(STARTED)
   questionOrder String[]
-  score       Float?
-  isPassed    Boolean?
-  startedAt   DateTime @default(now())
-  submittedAt DateTime?
-  evaluatedAt DateTime?
+  score         Float?
+  isPassed      Boolean?
+  startedAt     DateTime         @default(now())
+  submittedAt   DateTime?
+  evaluatedAt   DateTime?
 
   exam    Exam               @relation(fields: [examId], references: [id], onDelete: Cascade)
   student User               @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -1263,13 +1263,13 @@ model Submission {
 }
 
 model SubmissionAnswer {
-  id           String @id @default(uuid())
-  submissionId String
-  questionId   String
-  answer       String
-  isCorrect    Boolean?
+  id            String   @id @default(uuid())
+  submissionId  String
+  questionId    String
+  answer        String
+  isCorrect     Boolean?
   pointsAwarded Float?
-  answeredAt   DateTime @default(now())
+  answeredAt    DateTime @default(now())
 
   submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
   question   Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
@@ -1283,27 +1283,27 @@ model SubmissionAnswer {
 // ============================================================
 
 model Assignment {
-  id             String           @id @default(uuid())
-  title          String
-  description    String?
+  id               String           @id @default(uuid())
+  title            String
+  description      String?
   courseOfferingId String
-  subjectId      String
-  batchId        String
-  organizationId String                                     // FIX: denormalized
-  createdBy      String
-  dueDate        DateTime
-  maxMarks       Float            @default(100)
-  status         AssignmentStatus @default(DRAFT)
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  subjectId        String
+  batchId          String
+  organizationId   String // FIX: denormalized
+  createdBy        String
+  dueDate          DateTime
+  maxMarks         Float            @default(100)
+  status           AssignmentStatus @default(DRAFT)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
 
-  subject      Subject                @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  batch        Batch                  @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  courseOffering CourseOffering       @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
-  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  creator      User                   @relation("AssignmentCreator", fields: [createdBy], references: [id], onDelete: Restrict)
-  submissions  AssignmentSubmission[]
-  item         Item?
+  subject        Subject                @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  batch          Batch                  @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  courseOffering CourseOffering         @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  creator        User                   @relation("AssignmentCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  submissions    AssignmentSubmission[]
+  item           Item?
 
   @@index([subjectId])
   @@index([batchId])
@@ -1313,14 +1313,14 @@ model Assignment {
 }
 
 model AssignmentSubmission {
-  id            String     @id @default(uuid())
+  id            String    @id @default(uuid())
   assignmentId  String
   studentId     String
   fileUrl       String?
   textContent   String?
   marksObtained Float?
   feedback      String?
-  submittedAt   DateTime   @default(now())
+  submittedAt   DateTime  @default(now())
   gradedAt      DateTime?
 
   assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
@@ -1343,10 +1343,10 @@ model AssessmentComponent {
   createdAt        DateTime                @default(now())
   updatedAt        DateTime                @updatedAt
 
-  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  courseOffering CourseOffering @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
-  exams          Exam[]
-  marks          StudentMark[]
+  organization                Organization                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  courseOffering              CourseOffering               @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
+  exams                       Exam[]
+  marks                       StudentMark[]
   resultDeclarationComponents ResultDeclarationComponent[]
 
   @@unique([courseOfferingId, name])
@@ -1355,24 +1355,24 @@ model AssessmentComponent {
 }
 
 model StudentMark {
-  id             String   @id @default(uuid())
-  organizationId String
-  componentId    String
-  studentId      String
+  id                  String    @id @default(uuid())
+  organizationId      String
+  componentId         String
+  studentId           String
   resultDeclarationId String?
-  marks          Float?
-  grade          String?
-  remarks        String?
-  uploadedById   String
-  publishedAt    DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  marks               Float?
+  grade               String?
+  remarks             String?
+  uploadedById        String
+  publishedAt         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
-  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  component    AssessmentComponent @relation(fields: [componentId], references: [id], onDelete: Cascade)
-  student      User                @relation("StudentMarks", fields: [studentId], references: [id], onDelete: Cascade)
-  uploadedBy   User                @relation("MarksUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
-  resultDeclaration ResultDeclaration? @relation(fields: [resultDeclarationId], references: [id], onDelete: SetNull)
+  organization      Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  component         AssessmentComponent @relation(fields: [componentId], references: [id], onDelete: Cascade)
+  student           User                @relation("StudentMarks", fields: [studentId], references: [id], onDelete: Cascade)
+  uploadedBy        User                @relation("MarksUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  resultDeclaration ResultDeclaration?  @relation(fields: [resultDeclarationId], references: [id], onDelete: SetNull)
 
   @@unique([componentId, studentId])
   @@index([organizationId])
@@ -1398,12 +1398,12 @@ model ResultDeclaration {
   createdAt        DateTime                @default(now())
   updatedAt        DateTime                @updatedAt
 
-  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  courseOffering CourseOffering? @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
-  batch          Batch?          @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  semester       Semester?       @relation(fields: [semesterId], references: [id], onDelete: Cascade)
-  academicYear   AcademicYear?   @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
-  publishedBy    User?           @relation("ResultDeclarationPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+  organization   Organization                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  courseOffering CourseOffering?              @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
+  batch          Batch?                       @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  semester       Semester?                    @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+  academicYear   AcademicYear?                @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  publishedBy    User?                        @relation("ResultDeclarationPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
   components     ResultDeclarationComponent[]
   marks          StudentMark[]
 
@@ -1418,7 +1418,7 @@ model ResultDeclarationComponent {
   declarationId String
   componentId   String
 
-  declaration ResultDeclaration  @relation(fields: [declarationId], references: [id], onDelete: Cascade)
+  declaration ResultDeclaration   @relation(fields: [declarationId], references: [id], onDelete: Cascade)
   component   AssessmentComponent @relation(fields: [componentId], references: [id], onDelete: Cascade)
 
   @@id([declarationId, componentId])
@@ -1431,17 +1431,17 @@ model ResultDeclarationComponent {
 // ============================================================
 
 model AttendanceSession {
-  id             String   @id @default(uuid())
-  batchId        String
-  courseOfferingId String
+  id                   String    @id @default(uuid())
+  batchId              String
+  courseOfferingId     String
   teachingAssignmentId String?
-  timetablePeriodId String?
-  takenById      String
-  organizationId String
-  date           DateTime @db.Date
-  topic          String?
-  lockedAt       DateTime?
-  createdAt      DateTime @default(now())
+  timetablePeriodId    String?
+  takenById            String
+  organizationId       String
+  date                 DateTime  @db.Date
+  topic                String?
+  lockedAt             DateTime?
+  createdAt            DateTime  @default(now())
 
   batch              Batch               @relation(fields: [batchId], references: [id], onDelete: Cascade)
   courseOffering     CourseOffering      @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
@@ -1478,20 +1478,20 @@ model AttendanceRecord {
 // ============================================================
 
 model LearningContent {
-  id             String      @id @default(uuid())
-  title          String
-  description    String?
-  type           ContentType
-  fileUrl        String
-  fileSize       Int?
-  version        Int         @default(1)
-  subjectId      String?
+  id               String      @id @default(uuid())
+  title            String
+  description      String?
+  type             ContentType
+  fileUrl          String
+  fileSize         Int?
+  version          Int         @default(1)
+  subjectId        String?
   courseOfferingId String?
-  organizationId String
-  uploadedById   String?
-  downloadCount  Int         @default(0)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  organizationId   String
+  uploadedById     String?
+  downloadCount    Int         @default(0)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
 
   subject        Subject?        @relation(fields: [subjectId], references: [id], onDelete: SetNull)
   courseOffering CourseOffering? @relation(fields: [courseOfferingId], references: [id], onDelete: SetNull)
@@ -1656,9 +1656,9 @@ model FeedbackForm {
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
 
-  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  courseOffering CourseOffering? @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
-  createdBy      User            @relation("FeedbackFormCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  courseOffering CourseOffering?    @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
+  createdBy      User               @relation("FeedbackFormCreator", fields: [createdById], references: [id], onDelete: Restrict)
   questions      FeedbackQuestion[]
   responses      FeedbackResponse[]
 
@@ -1799,7 +1799,8 @@ model PublicProgram {
   thumbnailUrl  String?
   startingPrice Int?
   sortOrder     Int      @default(0)
-  /// Curriculum: [{ title, lessons: string[] }]
+  /// Curriculum JSON: modules/lessons plus assignment and quiz configuration.
+  /// Quiz config may include timeLimit, passingScore, and maxAttempts.
   curriculum    Json?
   /// Certificate tab: { title?, description?, highlights?: string[] }
   certificate   Json?
@@ -1810,8 +1811,57 @@ model PublicProgram {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
+  modules PublicProgramModule[]
+
   @@index([status, sortOrder])
   @@map("public_programs")
+}
+
+model PublicProgramModule {
+  id              String   @id @default(uuid())
+  publicProgramId String
+  title           String
+  type            String   @default("module")
+  description     String?
+  instructions    String?
+  resourceUrl     String?
+  videoUrl        String?
+  duration        String?
+  dueDate         String?
+  timeLimit       Int?
+  passingScore    Int?
+  maxAttempts     Int?
+  maxMarks        Int?
+  links           Json?
+  questions       Json?
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  program PublicProgram         @relation(fields: [publicProgramId], references: [id], onDelete: Cascade)
+  lessons PublicProgramLesson[]
+
+  @@index([publicProgramId, sortOrder])
+  @@map("public_program_modules")
+}
+
+model PublicProgramLesson {
+  id                    String   @id @default(uuid())
+  publicProgramModuleId String
+  title                 String
+  description           String?
+  videoUrl              String?
+  resourceUrl           String?
+  duration              String?
+  links                 Json?
+  sortOrder             Int      @default(0)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  module PublicProgramModule @relation(fields: [publicProgramModuleId], references: [id], onDelete: Cascade)
+
+  @@index([publicProgramModuleId, sortOrder])
+  @@map("public_program_lessons")
 }
 
 // ============================================================
@@ -1831,7 +1881,7 @@ model Invoice {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   lineItems    InvoiceLineItem[]
   payments     PaymentTransaction[]
 
@@ -1857,18 +1907,18 @@ model InvoiceLineItem {
 }
 
 model SubscriptionPlan {
-  id          String                   @id @default(uuid())
-  name        String
-  code        String                   @unique
-  description String?
-  price       Decimal                  @db.Decimal(12, 2)
-  currency    String                   @default("INR")
-  interval    SubscriptionPlanInterval @default(YEARLY)
-  maxUsers    Int?
+  id           String                   @id @default(uuid())
+  name         String
+  code         String                   @unique
+  description  String?
+  price        Decimal                  @db.Decimal(12, 2)
+  currency     String                   @default("INR")
+  interval     SubscriptionPlanInterval @default(YEARLY)
+  maxUsers     Int?
   maxStorageGb Int?
-  isActive    Boolean                  @default(true)
-  createdAt   DateTime                 @default(now())
-  updatedAt   DateTime                 @updatedAt
+  isActive     Boolean                  @default(true)
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
 
   subscriptions OrganizationSubscription[]
 
@@ -2020,7 +2070,7 @@ model Role {
 }
 
 model Permission {
-  id          String   @id @default(uuid())
+  id          String  @id @default(uuid())
   module      String
   action      String
   description String?
@@ -2050,9 +2100,9 @@ model UserRoleAssignment {
   organizationId String
   createdAt      DateTime @default(now())
 
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role         Role          @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         Role         @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([userId, roleId, organizationId])
   @@index([organizationId])
@@ -2144,35 +2194,35 @@ enum WebinarPaymentStatus {
 }
 
 model Webinar {
-  id                    String        @id @default(uuid())
-  slug                  String        @unique
-  title                 String
-  subtitle              String?
-  description           String?
-  startsAt              DateTime
-  durationMinutes       Int           @default(90)
-  priceInr              Int           @default(99)
-  currency              String        @default("INR")
-  capacity              Int?
-  status                WebinarStatus @default(DRAFT)
-  zoomJoinUrl           String?
-  zoomMeetingId         String?
-  zoomPasscode          String?
-  minAttendanceMinutes  Int           @default(30)
-  speakerName           String?
-  speakerTitle          String?
-  speakerBio            String?
-  speakerImageUrl       String?
-  heroImageUrl          String?
-  whatYoullLearn        Json?
-  whyAttend             Json?
-  agenda                Json?
-  faqs                  Json?
-  createdById           String?
-  createdAt             DateTime      @default(now())
-  updatedAt             DateTime      @updatedAt
+  id                   String        @id @default(uuid())
+  slug                 String        @unique
+  title                String
+  subtitle             String?
+  description          String?
+  startsAt             DateTime
+  durationMinutes      Int           @default(90)
+  priceInr             Int           @default(99)
+  currency             String        @default("INR")
+  capacity             Int?
+  status               WebinarStatus @default(DRAFT)
+  zoomJoinUrl          String?
+  zoomMeetingId        String?
+  zoomPasscode         String?
+  minAttendanceMinutes Int           @default(30)
+  speakerName          String?
+  speakerTitle         String?
+  speakerBio           String?
+  speakerImageUrl      String?
+  heroImageUrl         String?
+  whatYoullLearn       Json?
+  whyAttend            Json?
+  agenda               Json?
+  faqs                 Json?
+  createdById          String?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
 
-  createdBy     User?                  @relation("WebinarCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy     User?                 @relation("WebinarCreator", fields: [createdById], references: [id], onDelete: SetNull)
   registrations WebinarRegistration[]
 
   @@index([status, startsAt])
@@ -2180,33 +2230,33 @@ model Webinar {
 }
 
 model WebinarRegistration {
-  id               String                     @id @default(uuid())
-  webinarId        String
-  userId           String?
-  registrationCode String                     @unique
-  fullName         String
-  email            String
-  mobile           String
-  collegeName      String
-  graduationYear   String
-  currentStatus    String
-  status           WebinarRegistrationStatus  @default(PENDING_OTP)
-  otpVerifiedAt    DateTime?
-  paidAt           DateTime?
-  attendedAt       DateTime?
+  id                String                    @id @default(uuid())
+  webinarId         String
+  userId            String?
+  registrationCode  String                    @unique
+  fullName          String
+  email             String
+  mobile            String
+  collegeName       String
+  graduationYear    String
+  currentStatus     String
+  status            WebinarRegistrationStatus @default(PENDING_OTP)
+  otpVerifiedAt     DateTime?
+  paidAt            DateTime?
+  attendedAt        DateTime?
   creditsUnlockedAt DateTime?
-  razorpayOrderId  String?
-  amountInr        Int                        @default(99)
-  utmSource        String?
-  utmMedium        String?
-  utmCampaign      String?
-  createdAt        DateTime                   @default(now())
-  updatedAt        DateTime                   @updatedAt
+  razorpayOrderId   String?
+  amountInr         Int                       @default(99)
+  utmSource         String?
+  utmMedium         String?
+  utmCampaign       String?
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
 
-  webinar     Webinar              @relation(fields: [webinarId], references: [id], onDelete: Cascade)
-  user        User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
-  payments    WebinarPayment[]
-  attendance  WebinarAttendance?
+  webinar    Webinar            @relation(fields: [webinarId], references: [id], onDelete: Cascade)
+  user       User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  payments   WebinarPayment[]
+  attendance WebinarAttendance?
 
   @@unique([webinarId, email])
   @@unique([webinarId, mobile])
@@ -2264,24 +2314,24 @@ model Wallet {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  ledger  WalletLedger[]
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ledger WalletLedger[]
 
   @@map("wallets")
 }
 
 model WalletLedger {
-  id             String        @id @default(uuid())
-  walletId       String
-  type           WalletTxnType
-  amount         Int
-  balanceAfter   Int
-  lockedAfter    Int
-  unlockedAfter  Int
-  referenceType  String?
-  referenceId    String?
-  note           String?
-  createdAt      DateTime      @default(now())
+  id            String        @id @default(uuid())
+  walletId      String
+  type          WalletTxnType
+  amount        Int
+  balanceAfter  Int
+  lockedAfter   Int
+  unlockedAfter Int
+  referenceType String?
+  referenceId   String?
+  note          String?
+  createdAt     DateTime      @default(now())
 
   wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
 
@@ -2290,19 +2340,19 @@ model WalletLedger {
 }
 
 model WebinarAttendance {
-  id               String           @id @default(uuid())
-  registrationId   String           @unique
-  durationSeconds  Int              @default(0)
-  qualifies        Boolean          @default(false)
-  source           AttendanceSource @default(MANUAL)
-  zoomUserName     String?
-  zoomEmail        String?
-  joinedAt         DateTime?
-  leftAt           DateTime?
-  markedById       String?
-  notes            String?
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+  id              String           @id @default(uuid())
+  registrationId  String           @unique
+  durationSeconds Int              @default(0)
+  qualifies       Boolean          @default(false)
+  source          AttendanceSource @default(MANUAL)
+  zoomUserName    String?
+  zoomEmail       String?
+  joinedAt        DateTime?
+  leftAt          DateTime?
+  markedById      String?
+  notes           String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
   registration WebinarRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
   markedBy     User?               @relation("AttendanceMarker", fields: [markedById], references: [id], onDelete: SetNull)
