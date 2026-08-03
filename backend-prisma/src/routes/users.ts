@@ -2,6 +2,7 @@ import { Router } from "express";
 import { AccountStatus, UserRole } from "@prisma/client";
 import { z } from "zod";
 import { ApiError } from "../lib/api-error.js";
+import { prisma } from "../lib/prisma.js";
 import { authenticate, requireOrganization, requireRole, validate } from "../middleware/index.js";
 import {
   createUser,
@@ -141,6 +142,46 @@ router.get("/profile", authenticate, async (req, res, next) => {
   try {
     const user = await getUserProfile(req.user!.id);
     res.json({ status: "success", data: user });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/change-password", authenticate, async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      throw ApiError.badRequest("Current password and new password are required");
+    }
+
+    if (newPassword.length < 8) {
+      throw ApiError.badRequest("New password must be at least 8 characters");
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user!.id },
+      select: { password: true },
+    });
+
+    if (!user || !user.password) {
+      throw ApiError.badRequest("Cannot change password for this account");
+    }
+
+    const bcrypt = await import("bcryptjs");
+    const valid = await bcrypt.compare(currentPassword, user.password);
+
+    if (!valid) {
+      throw ApiError.unauthorized("Current password is incorrect");
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 12);
+    await prisma.user.update({
+      where: { id: req.user!.id },
+      data: { password: newHash },
+    });
+
+    res.json({ status: "success", data: { message: "Password changed successfully" } });
   } catch (error) {
     next(error);
   }

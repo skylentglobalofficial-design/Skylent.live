@@ -289,8 +289,14 @@ export default function Webinar() {
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-4">
-                        <span className="rounded-full bg-[#ff6545]/15 border border-[#ff6545]/30 px-3 py-0.5 text-xs font-semibold text-[#ff8068]">
-                          {webinar.status === "LIVE" ? "Live Now" : "Upcoming"}
+                        <span
+                          className={`rounded-full px-3 py-0.5 text-xs font-semibold ${
+                            webinar.status === "COMPLETED"
+                              ? "bg-green-500/15 border border-green-500/30 text-green-400"
+                              : "bg-[#ff6545]/15 border border-[#ff6545]/30 text-[#ff8068]"
+                          }`}
+                        >
+                          {webinar.status === "LIVE" ? "Live Now" : webinar.status === "COMPLETED" ? "Completed" : "Upcoming"}
                         </span>
                         <span className="text-xs font-bold text-white/80">
                           {webinar.priceInr === 0 ? "Free" : `₹${webinar.priceInr}`}

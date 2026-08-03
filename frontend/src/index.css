@@ -193,6 +193,7 @@ body {
   }
   body {
     @apply bg-background text-foreground;
+    color: var(--foreground);
   }
   /* Ensure page titles stay readable in light mode */
   h1,
@@ -200,6 +201,37 @@ body {
   h3 {
     @apply text-foreground;
   }
+}
+
+:root [data-slot="sidebar-inset"],
+:root main,
+:root [class*="flex-1"] {
+  color: var(--foreground);
+}
+
+/* Light mode text visibility fix - ensures all text inherits foreground color */
+:root {
+  color: var(--foreground);
+}
+
+:root *:not([class*="text-"]):not(svg):not(path) {
+  color: inherit;
+}
+
+:root [role="dialog"],
+:root [data-state="open"] > div {
+  color: var(--foreground);
+}
+
+:root input,
+:root textarea,
+:root select {
+  color: var(--foreground);
+}
+
+:root input::placeholder,
+:root textarea::placeholder {
+  color: var(--muted-foreground);
 }
 
 @layer base {
