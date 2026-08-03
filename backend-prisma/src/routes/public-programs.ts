@@ -18,6 +18,16 @@ const optionalUrlString = z
   .union([z.string().max(2000), z.literal(""), z.null()])
   .optional();
 
+const optionalDateString = z
+  .union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal(""), z.null()])
+  .optional();
+
+const optionalInteger = (min: number, max: number) =>
+  z.preprocess(
+    (value) => (value === "" || value === null ? undefined : value),
+    z.coerce.number().int().min(min).max(max).optional()
+  );
+
 const curriculumLinkSchema = z.object({
   label: z.string().max(120).optional(),
   url: z.string().min(1).max(2000),
@@ -25,9 +35,9 @@ const curriculumLinkSchema = z.object({
 
 const curriculumLessonSchema = z.union([
   // Legacy: plain string titles
-  z.string().min(1).max(300),
+  z.string().trim().min(1).max(300),
   z.object({
-    title: z.string().min(1).max(300),
+    title: z.string().trim().min(1).max(300),
     description: z.string().max(5000).optional(),
     videoUrl: optionalUrlString,
     resourceUrl: optionalUrlString,
@@ -37,13 +47,13 @@ const curriculumLessonSchema = z.union([
 ]);
 
 const curriculumQuestionSchema = z.object({
-  prompt: z.string().min(1).max(1000),
+  prompt: z.string().trim().min(1).max(1000),
   options: z.array(z.string().min(1).max(300)).max(10).optional(),
   correctAnswer: z.string().max(300).optional(),
 });
 
 const curriculumModuleSchema = z.object({
-  title: z.string().min(1).max(200),
+  title: z.string().trim().min(1).max(200),
   lessons: z.array(curriculumLessonSchema).max(50).default([]),
   /** module | assignment | quiz — optional, for admin course builder */
   kind: z.enum(["module", "assignment", "quiz"]).optional(),
@@ -52,6 +62,10 @@ const curriculumModuleSchema = z.object({
   resourceUrl: optionalUrlString,
   videoUrl: optionalUrlString,
   duration: z.string().max(80).optional(),
+  dueDate: optionalDateString,
+  timeLimit: optionalInteger(1, 1440),
+  passingScore: optionalInteger(0, 100),
+  maxAttempts: optionalInteger(1, 100),
   maxMarks: z.coerce.number().int().min(0).max(10000).optional(),
   links: z.array(curriculumLinkSchema).max(20).optional(),
   questions: z.array(curriculumQuestionSchema).max(50).optional(),
@@ -77,8 +91,8 @@ const pricingPlanSchema = z.object({
 });
 
 const programSchema = z.object({
-  slug: z.string().min(1).max(120),
-  title: z.string().min(1).max(180),
+  slug: z.string().trim().min(1).max(120),
+  title: z.string().trim().min(1).max(180),
   shortDesc: z.string().max(400).nullable().optional(),
   description: z.string().max(5000).nullable().optional(),
   icon: z.string().min(1).max(60).optional(),

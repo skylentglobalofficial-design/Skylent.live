@@ -223,6 +223,17 @@ body {
   color: var(--foreground);
 }
 
+:root [data-sonner-toast] {
+  color: var(--normal-text, var(--popover-foreground)) !important;
+  background: var(--normal-bg, var(--popover)) !important;
+  border-color: var(--normal-border, var(--border)) !important;
+}
+
+:root [data-sonner-toast] [data-title],
+:root [data-sonner-toast] [data-description] {
+  color: inherit !important;
+}
+
 :root input,
 :root textarea,
 :root select {

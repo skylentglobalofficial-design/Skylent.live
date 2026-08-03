@@ -85,9 +85,6 @@ export default function MyWebinars() {
                 No webinar registrations found. Register for upcoming webinars
                 from the Skylent website.
               </p>
-              <Button asChild className="mt-4" variant="outline">
-                <Link to="/webinars">Browse webinars</Link>
-              </Button>
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import { Download, Play } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { notifyUploadsNotConfigured } from "@/lib/uploads";
 import { useAuth } from "@/hooks/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -104,7 +105,6 @@ export default function Materials() {
   const [itemTitle, setItemTitle] = useState("");
   const [itemBody, setItemBody] = useState("");
   const [itemUrl, setItemUrl] = useState("");
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
 
   const sections = useMemo(() => content?.contentSections || [], [content]);
@@ -177,27 +177,8 @@ export default function Materials() {
 
     try {
       if (itemType === "FILE") {
-        if (!selectedFile) {
-          toast.error("Please select a file to upload");
-          return;
-        }
-
-        const formData = new FormData();
-        formData.append("file", selectedFile);
-
-        const uploadRes = await api.post("/upload", formData);
-
-        // The axios response interceptor strips { status, data } and returns the inner data object
-        const uploadedUrl = (uploadRes.data as any).url;
-
-        await api.post(`/content-sections/${selectedSectionId}/items/resource`, {
-          title: itemTitle.trim(),
-          resourceType: "FILE",
-          contentType: "PDF",
-          fileUrl: uploadedUrl,
-          description: itemBody || undefined,
-          isPublished: true,
-        });
+        notifyUploadsNotConfigured();
+        return;
       } else if (itemType === "TEXT") {
         await api.post(`/content-sections/${selectedSectionId}/items/text`, {
           title: itemTitle.trim(),
@@ -226,7 +207,6 @@ export default function Materials() {
       setItemTitle("");
       setItemBody("");
       setItemUrl("");
-      setSelectedFile(null);
       fetchContent(selectedCourseId);
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to add material");
@@ -341,7 +321,14 @@ export default function Materials() {
               ) : itemType === "FILE" ? (
                 <div className="space-y-2">
                   <Label>Select File</Label>
-                  <Input type="file" onChange={(e) => setSelectedFile(e.target.files?.[0] || null)} />
+                  <Input
+                    type="file"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      notifyUploadsNotConfigured();
+                    }}
+                    title="Uploads are not configured yet"
+                  />
                   <div className="space-y-2 mt-3">
                     <Label>Description (Optional)</Label>
                     <Textarea value={itemBody} onChange={(event) => setItemBody(event.target.value)} />

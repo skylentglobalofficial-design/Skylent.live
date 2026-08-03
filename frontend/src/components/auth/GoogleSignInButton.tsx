@@ -102,9 +102,10 @@ export default function GoogleSignInButton({
 
         btnRef.current.innerHTML = "";
         window.google.accounts.id.renderButton(btnRef.current, {
+          type: "standard",
           theme: "outline",
           size: "large",
-          width: 360,
+          width: "360",
           text,
           shape: "pill",
           logo_alignment: "left",

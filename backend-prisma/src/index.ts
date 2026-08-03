@@ -4,7 +4,6 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import morgan from "morgan";
-import path from "path";
 import routes from "./routes/index.js";
 import { errorHandler, notFoundHandler } from "./middleware/index.js";
 import { apiRateLimiter } from "./lib/rate-limiter.js";
@@ -29,7 +28,6 @@ app.use(
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
-app.use("/uploads", express.static(path.join(process.cwd(), "public", "uploads")));
 app.use(apiRateLimiter);
 
 if (process.env.STAGE === "development") {

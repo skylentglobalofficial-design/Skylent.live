@@ -9,11 +9,21 @@ import {
   Loader2,
   Plus,
   RefreshCw,
+  Search,
   Trash2,
+  X,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
   AlertDialog,
@@ -28,6 +38,7 @@ import {
 
 type ProgramStatus = "draft" | "published" | "archived";
 type ProgramCategory = "skill" | "professional";
+type StatusFilter = "all" | ProgramStatus;
 
 export type ProgramRow = {
   id: string;
@@ -53,6 +64,10 @@ export type ProgramRow = {
     resourceUrl?: string;
     videoUrl?: string;
     duration?: string;
+    dueDate?: string;
+    timeLimit?: number;
+    passingScore?: number;
+    maxAttempts?: number;
     maxMarks?: number;
     links?: { label?: string; url: string }[];
     questions?: unknown[];
@@ -120,6 +135,8 @@ export default function PlatformPrograms() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [confirm, setConfirm] = useState<{
     type: "publish" | "unpublish" | "delete";
     program: ProgramRow;
@@ -129,6 +146,33 @@ export default function PlatformPrograms() {
     () => programs.filter((p) => p.status === "published").length,
     [programs]
   );
+
+  const statusCounts = useMemo(
+    () => ({
+      all: programs.length,
+      draft: programs.filter((p) => p.status === "draft").length,
+      published: programs.filter((p) => p.status === "published").length,
+      archived: programs.filter((p) => p.status === "archived").length,
+    }),
+    [programs]
+  );
+
+  const filteredPrograms = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return programs.filter((program) => {
+      if (statusFilter !== "all" && program.status !== statusFilter) {
+        return false;
+      }
+      if (!query) return true;
+
+      // Keep the query literal. This makes characters such as <script> and
+      // SQL punctuation harmless while still allowing useful text search.
+      return [program.title, program.slug, program.shortDesc || ""]
+        .join(" ")
+        .toLowerCase()
+        .includes(query);
+    });
+  }, [programs, search, statusFilter]);
 
   const loadPrograms = useCallback(async () => {
     try {
@@ -284,6 +328,49 @@ export default function PlatformPrograms() {
         />
       </div>
 
+      {programs.length > 0 && (
+        <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card/40 p-3 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search by title or slug"
+              aria-label="Search programs"
+              className="h-10 pl-9 pr-9"
+            />
+            {search && (
+              <button
+                type="button"
+                aria-label="Clear program search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                onClick={() => setSearch("")}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          <Select
+            value={statusFilter}
+            onValueChange={(value) => setStatusFilter(value as StatusFilter)}
+          >
+            <SelectTrigger className="h-10 w-full sm:w-48">
+              <SelectValue placeholder="Filter by status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses ({statusCounts.all})</SelectItem>
+              <SelectItem value="published">
+                Published ({statusCounts.published})
+              </SelectItem>
+              <SelectItem value="draft">Drafts ({statusCounts.draft})</SelectItem>
+              <SelectItem value="archived">
+                Archived ({statusCounts.archived})
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-20 text-muted-foreground">
           <Loader2 className="h-5 w-5 animate-spin" /> Loading programs
@@ -299,12 +386,26 @@ export default function PlatformPrograms() {
             <Plus className="mr-2 h-4 w-4" /> New program
           </Button>
         </div>
+      ) : filteredPrograms.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border/80 bg-card/40 px-6 py-16 text-center">
+          <Search className="mx-auto mb-3 h-10 w-10 text-muted-foreground/50" />
+          <p className="font-medium">No matching programs</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Try a different search or status filter.
+          </p>
+        </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {programs.map((program) => {
+          {filteredPrograms.map((program) => {
             const { moduleCount, lessonCount } = curriculumStats(program);
             const busy = busyId === program.id;
             const isPublished = program.status === "published";
+            const statusLabel =
+              program.status === "published"
+                ? "Published"
+                : program.status === "archived"
+                  ? "Archived"
+                  : "Draft";
 
             return (
               <article
@@ -328,14 +429,11 @@ export default function PlatformPrograms() {
                         : "bg-muted text-muted-foreground hover:bg-muted"
                     )}
                   >
-                    {isPublished ? "Published" : "Draft"}
+                    {statusLabel}
                   </Badge>
                   <Badge variant="outline" className="capitalize">
                     {categoryLabel(program.category)}
                   </Badge>
-                  {program.status === "archived" && (
-                    <Badge variant="secondary">Archived</Badge>
-                  )}
                 </div>
 
                 <div className="mt-5 grid grid-cols-3 gap-2 border-y border-border/60 py-4 text-center">
@@ -421,7 +519,7 @@ export default function PlatformPrograms() {
                     ) : (
                       <Button
                         className="h-10 flex-1 bg-orange-500 text-white hover:bg-orange-600 disabled:opacity-50"
-                        disabled={busy || !canPublish(program)}
+                        disabled={busy}
                         title={
                           canPublish(program)
                             ? "Publish program"
@@ -491,8 +589,14 @@ export default function PlatformPrograms() {
                   <strong className="text-foreground">
                     {confirm.program.title}
                   </strong>
-                  , including curriculum and pricing plans. This cannot be
-                  undone.
+                  , including curriculum and pricing plans.{" "}
+                  {confirm.program.status === "published" && (
+                    <>
+                      It will also immediately remove the published program
+                      from the public catalogue.
+                    </>
+                  )}{" "}
+                  This cannot be undone.
                 </>
               )}
             </AlertDialogDescription>

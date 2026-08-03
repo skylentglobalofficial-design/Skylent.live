@@ -215,14 +215,14 @@ export async function createNotification(input: {
 }
 
 export function listMyNotifications(input: {
-  organizationId: string;
+  organizationId?: string | null;
   userId: string;
   unreadOnly?: boolean;
   limit?: number;
 }) {
   return prisma.notification.findMany({
     where: {
-      organizationId: input.organizationId,
+      organizationId: input.organizationId || null,
       recipients: {
         some: {
           userId: input.userId,

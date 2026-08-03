@@ -168,12 +168,11 @@ router.post(
 router.get(
   "/notifications",
   authenticate,
-  requireOrganization,
   validate({ query: notificationsQuerySchema }),
   async (req, res, next) => {
     try {
       const notifications = await listMyNotifications({
-        organizationId: req.organizationId!,
+        organizationId: req.organizationId,
         userId: req.user!.id,
         unreadOnly: req.query.unreadOnly as boolean | undefined,
         limit: req.query.limit as number | undefined,
@@ -208,7 +207,6 @@ router.post(
 router.post(
   "/notifications/:id/read",
   authenticate,
-  requireOrganization,
   validate({ params: idParamsSchema }),
   async (req, res, next) => {
     try {

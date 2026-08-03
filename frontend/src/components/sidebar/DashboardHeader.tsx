@@ -4,10 +4,11 @@ import { Menu, Wallet, X } from "lucide-react";
 import { useAuth } from "@/hooks/AuthProvider";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { useSidebar } from "@/components/ui/sidebar";
 import { getRoleDisplayName } from "@/lib/roles";
 import { formatPersonName } from "@/lib/greeting";
 import { cn } from "@/lib/utils";
+import { NotificationBell } from "@/components/sidebar/NotificationBell";
 
 /**
  * Sticky top bar for authenticated layout.
@@ -64,7 +65,7 @@ export function DashboardHeader() {
         "sm:h-14 sm:gap-3 sm:px-4"
       )}
     >
-      {isMobile ? (
+      {isMobile && (
         <Button
           type="button"
           variant="ghost"
@@ -81,8 +82,6 @@ export function DashboardHeader() {
         >
           {openMobile ? <X className="size-5" /> : <Menu className="size-5" />}
         </Button>
-      ) : (
-        <SidebarTrigger className="size-9 shrink-0 rounded-lg" />
       )}
 
       <div className="min-w-0 flex-1">
@@ -101,29 +100,35 @@ export function DashboardHeader() {
         )}
       </div>
 
-      {isOpenStudent && (
-        <Link
-          to="/account/wallet"
-          className={cn(
-            "ml-auto flex shrink-0 items-center gap-1.5 rounded-xl border border-[#ff6545]/30 bg-[#ff6545]/10 px-2.5 py-1.5 transition-colors",
-            "hover:border-[#ff6545]/50 hover:bg-[#ff6545]/15",
-            "sm:gap-2 sm:px-3 sm:py-2"
-          )}
-          title="Skylent Wallet"
-        >
-          <Wallet className="size-3.5 text-[#ff8068] sm:size-4" />
-          <div className="leading-none">
-            <p className="hidden text-[10px] font-medium uppercase tracking-wide text-[#ff8068]/80 sm:block">
-              Wallet
-            </p>
-            <p className="text-sm font-semibold tabular-nums text-foreground sm:mt-0.5">
-              {walletLoading || walletCredits == null
-                ? "…"
-                : `₹${walletCredits.toLocaleString("en-IN")}`}
-            </p>
-          </div>
-        </Link>
-      )}
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">
+        <NotificationBell />
+        {isOpenStudent && (
+          <Link
+            to="/account/wallet"
+            className={cn(
+              "flex min-h-10 min-w-[84px] shrink-0 items-center gap-2 rounded-2xl border border-[#ff6545]/35 bg-card/70 px-2.5 py-1.5 whitespace-nowrap shadow-sm transition-all",
+              "hover:border-[#ff6545]/65 hover:bg-[#ff6545]/10 hover:shadow-[0_0_18px_rgba(255,101,69,0.12)]",
+              "active:scale-[0.98] sm:min-h-11 sm:min-w-[112px] sm:gap-2.5 sm:px-3.5 sm:py-2"
+            )}
+            aria-label="Open Skylent Wallet"
+            title="Open Skylent Wallet"
+          >
+            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[#ff6545]/12 text-[#ff8068] sm:size-8">
+              <Wallet className="size-3.5 sm:size-4" />
+            </span>
+            <div className="leading-none">
+              <p className="hidden text-[10px] font-semibold uppercase tracking-[0.08em] text-[#ff8068]/80 sm:block">
+                Wallet
+              </p>
+              <p className="text-sm font-bold tabular-nums text-foreground sm:mt-0.5">
+                {walletLoading || walletCredits == null
+                  ? "…"
+                  : `₹${walletCredits.toLocaleString("en-IN")}`}
+              </p>
+            </div>
+          </Link>
+        )}
+      </div>
     </header>
   );
 }

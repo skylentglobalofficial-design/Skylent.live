@@ -105,6 +105,28 @@ api.interceptors.response.use((response) => {
   }
 
   return response;
+}, (error) => {
+  if (
+    error.response?.status === 401 &&
+    getAuthToken() &&
+    typeof window !== "undefined"
+  ) {
+    const requestPath = String(error.config?.url || "").split("?")[0];
+    const isAuthRequest = [
+      "/auth/login",
+      "/auth/register-open",
+      "/auth/google",
+    ].some((path) => requestPath.endsWith(path));
+
+    if (!isAuthRequest) {
+      clearAuthSession();
+      if (window.location.pathname !== "/login") {
+        window.location.assign("/login");
+      }
+    }
+  }
+
+  return Promise.reject(error);
 });
 
 function attachAuthHeader(config: InternalAxiosRequestConfig) {
