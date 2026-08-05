@@ -56,7 +56,7 @@ const registerBodySchema = z
     collegeName: z.string().min(2).max(200),
     graduationYear: z.string().min(4).max(10),
     currentStatus: z.string().min(1).max(80),
-    otpToken: z.string().min(10),
+    otpToken: z.string().min(10).optional(),
     /** Required for email path; omit when already signed in via Google */
     password: z.string().min(8).max(128).optional(),
     confirmPassword: z.string().min(8).max(128).optional(),
@@ -212,6 +212,24 @@ router.get("/webinars", async (_req, res, next) => {
 });
 
 router.get(
+  "/webinars/me",
+  authenticate,
+  requireRole(UserRole.OPEN_STUDENT, UserRole.STUDENT, UserRole.SUPER_ADMIN),
+  async (req, res, next) => {
+    try {
+      const profile = await getUserProfile(req.user!.id);
+      const data = await listMyWebinarRegistrations({
+        userId: req.user!.id,
+        email: profile.email,
+      });
+      res.json({ status: "success", data });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
   "/webinars/:slug",
   validate({ params: slugParams }),
   async (req, res, next) => {
@@ -323,6 +341,15 @@ router.post(
           status: 400,
           code: "BAD_REQUEST",
           message: "Password is required (or sign in with Google first)",
+        });
+        return;
+      }
+
+      if (!authenticatedUserId && !rest.otpToken) {
+        res.status(400).json({
+          status: 400,
+          code: "BAD_REQUEST",
+          message: "OTP verification is required",
         });
         return;
       }
@@ -457,24 +484,6 @@ router.get(
   async (req, res, next) => {
     try {
       const data = await getWalletByUserId(req.user!.id);
-      res.json({ status: "success", data });
-    } catch (error) {
-      next(error);
-    }
-  }
-);
-
-router.get(
-  "/webinars/me",
-  authenticate,
-  requireRole(UserRole.OPEN_STUDENT, UserRole.STUDENT, UserRole.SUPER_ADMIN),
-  async (req, res, next) => {
-    try {
-      const profile = await getUserProfile(req.user!.id);
-      const data = await listMyWebinarRegistrations({
-        userId: req.user!.id,
-        email: profile.email,
-      });
       res.json({ status: "success", data });
     } catch (error) {
       next(error);

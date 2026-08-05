@@ -114,15 +114,9 @@ export async function sendOtp(input: {
     }
   }
 
-  const isDev = process.env.STAGE === "development" || process.env.STAGE !== "production";
-  if (isDev || channels.length === 0) {
-    console.info(
-      `[OTP] mobile=${mobile} email=${email ?? "-"} purpose=${input.purpose} code=${code} channels=${channels.join(",") || "none"}`
-    );
-  }
-
-  // In production, at least one channel must succeed
-  if (process.env.STAGE === "production" && channels.length === 0) {
+  // Never expose or log an OTP when delivery is unavailable. Configure at
+  // least one real provider before allowing the registration flow to continue.
+  if (channels.length === 0) {
     throw ApiError.badRequest(
       deliveryErrors[0] ||
         "Could not send OTP. Configure MSG91 (SMS) or Resend (email), and ensure DLT/template if using SMS."
@@ -134,14 +128,6 @@ export async function sendOtp(input: {
     expiresAt: challenge.expiresAt,
     resendAfterSeconds: Math.ceil(RESEND_COOLDOWN_MS / 1000),
     channels,
-    // Dev-only convenience when SMS/email may not be fully configured yet
-    debugOtp:
-      process.env.STAGE === "development" || channels.length === 0 ? code : undefined,
-    deliveryWarning:
-      channels.length === 0
-        ? deliveryErrors[0] ||
-          "OTP generated but not delivered — check MSG91 template/DLT or Resend domain"
-        : undefined,
   };
 }
 
