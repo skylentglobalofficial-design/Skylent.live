@@ -5,7 +5,7 @@ Separate Express + Prisma backend for the PostgreSQL schema in `prisma/schema.pr
 ## Local + Production Database Workflow
 
 Use `.env` for production/Neon values and `.env.local` for fast Docker-local development.
-The backend runtime loads `.env` first and then overrides with `.env.local` outside Vercel/production.
+Local runtime and Prisma commands now require Docker Postgres on `localhost`; production runtime and Prisma commands require Neon.
 
 1. Keep Neon in `.env`.
 
@@ -51,6 +51,15 @@ npm run prisma:local -- studio
 npm run prisma:local -- migrate status
 npm run prisma:prod -- migrate status
 ```
+
+Reset webinar test data only. This preserves learner accounts, webinars, courses, and other application data. The production command requires the explicit production confirmation flag.
+
+```bash
+npm run reset:webinars -- local --confirm
+npm run reset:webinars -- prod --confirm-prod
+```
+
+Add `--slug webinar-slug` to reset one webinar instead of all webinar registrations.
 
 The existing Mongo backend in `../backend` is untouched.
 

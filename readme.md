@@ -105,6 +105,18 @@ npm run prisma:prod -- migrate deploy
 
 Do not run `migrate dev`, `db push`, `migrate reset`, or seed commands on production.
 
+The backend refuses local startup and local Prisma commands unless they target Docker Postgres on `localhost`. Production/Vercel requires a Neon `DATABASE_URL`. Keep Neon values in `backend-prisma/.env` and Docker values in `backend-prisma/.env.local`.
+
+Reset webinar test data only:
+
+```bash
+cd backend-prisma
+npm run reset:webinars -- local --confirm
+npm run reset:webinars -- prod --confirm-prod
+```
+
+This removes webinar registrations, payments, attendance, OTPs, and linked webinar wallet credits, but preserves learner accounts and other application data. Add `--slug webinar-slug` to reset one webinar only.
+
 ## Sync to Neon
 
 After local work is tested:

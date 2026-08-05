@@ -11,6 +11,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "tsx prisma/seed.ts",
     "prisma:studio": "prisma studio",
+    "reset:webinars": "tsx scripts/reset-webinar-data.ts",
     "prisma:local": "tsx scripts/prisma-env.ts local",
     "prisma:prod": "tsx scripts/prisma-env.ts prod",
     "postinstall": "prisma generate"
