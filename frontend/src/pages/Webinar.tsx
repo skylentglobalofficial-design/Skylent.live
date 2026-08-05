@@ -2,7 +2,6 @@ import { useState } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import WebinarRegistrationModal from "@/components/webinar/WebinarRegistrationModal";
-import WebinarPromoModal from "@/components/webinar/WebinarPromoModal";
 import { Button } from "@/components/ui/button";
 import { usePublicWebinars, type DBWebinar } from "@/hooks/useWebinars";
 import {
@@ -31,8 +30,11 @@ import {
   User
 } from "lucide-react";
 
-const WEBINAR_TITLE = "Skylent Live Masterclass";
-const WEBINAR_DATE = "Sunday, August 16, 2026 • 6:00 PM IST";
+function isPastWebinar(webinar: DBWebinar) {
+  const endTime =
+    new Date(webinar.startsAt).getTime() + webinar.durationMinutes * 60_000;
+  return webinar.status === "COMPLETED" || endTime < Date.now();
+}
 
 export default function Webinar() {
   const { data: webinars = [], isLoading } = usePublicWebinars();
@@ -41,8 +43,12 @@ export default function Webinar() {
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [isHovered, setIsHovered] = useState(false);
 
-  const activeWebinar = selectedWebinar || webinars[0];
-  const featuredTitle = activeWebinar?.title || WEBINAR_TITLE;
+  const activeWebinar =
+    selectedWebinar ||
+    webinars.find((webinar) => !isPastWebinar(webinar)) ||
+    webinars[0] ||
+    null;
+  const featuredTitle = activeWebinar?.title || "Skylent Live Masterclass";
   const featuredDate = activeWebinar?.startsAt
     ? `${new Date(activeWebinar.startsAt).toLocaleDateString("en-US", {
         weekday: "long",
@@ -53,9 +59,8 @@ export default function Webinar() {
         hour: "numeric",
         minute: "2-digit",
       })} IST`
-    : WEBINAR_DATE;
-  const featuredPrice = activeWebinar?.priceInr ?? 99;
-  const featuredSlug = activeWebinar?.slug ?? "ai-marketing-launchpad-2026";
+    : "Schedule to be announced";
+  const featuredPrice = activeWebinar?.priceInr ?? 0;
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -76,6 +81,13 @@ export default function Webinar() {
       });
       if (!isHovered) setIsHovered(true);
     }
+  };
+
+  const scrollToUpcomingWebinars = () => {
+    document.getElementById("upcoming-webinars")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
   };
 
   return (
@@ -157,10 +169,17 @@ export default function Webinar() {
                 className="flex flex-wrap items-center gap-3 pt-2 text-sm font-medium"
               >
                 {[
-                  { icon: Calendar, text: "16 August 2026" },
-                  { icon: Clock, text: "90 Minutes Live" },
+                  { icon: Calendar, text: activeWebinar ? featuredDate : "New sessions coming soon" },
+                  { icon: Clock, text: `${activeWebinar?.durationMinutes ?? 90} Minutes Live` },
                   { icon: Award, text: "Certificate Included" },
-                  { icon: Wallet, text: "₹99 Fully Redeemable" },
+                  {
+                    icon: Wallet,
+                    text: activeWebinar
+                      ? activeWebinar.priceInr === 0
+                        ? "Free Session"
+                        : `₹${activeWebinar.priceInr} Fully Redeemable`
+                      : "Redeemable Wallet Credit",
+                  },
                   { icon: Play, text: "30-Day Replay" },
                 ].map((chip, idx) => (
                   <div key={idx} className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-white/80 backdrop-blur-sm shadow-inner hover:bg-white/10 transition-colors cursor-default">
@@ -209,7 +228,14 @@ export default function Webinar() {
                 </h3>
                 <div className="grid grid-cols-2 gap-2.5 mb-5">
                   {[
-                    "Live Session", "Certificate", "30-Day Replay", "₹99 Wallet Credit", "Practice Task", "Learning Resources"
+                    "Live Session",
+                    "Certificate",
+                    "30-Day Replay",
+                    activeWebinar && activeWebinar.priceInr > 0
+                      ? `₹${activeWebinar.priceInr} Wallet Credit`
+                      : "Learning Support",
+                    "Practice Task",
+                    "Learning Resources"
                   ].map((item, idx) => (
                     <div key={idx} className="flex items-center gap-2 text-xs font-semibold text-white/90 bg-white/5 rounded-lg px-3 py-1.5 border border-white/5">
                       <div className="h-1.5 w-1.5 rounded-full bg-[#ff6545]" />
@@ -218,7 +244,7 @@ export default function Webinar() {
                   ))}
                 </div>
                 <Button
-                  onClick={() => setRegisterModalOpen(true)}
+                  onClick={scrollToUpcomingWebinars}
                   className="w-full h-11 rounded-2xl bg-gradient-to-r from-[#ff6545] via-[#ff7558] to-[#ed5638] text-white font-bold text-base shadow-[0_12px_35px_rgba(255,101,69,0.4)] hover:shadow-[0_16px_45px_rgba(255,101,69,0.55)] transition-all gap-2 cursor-pointer hover:scale-[1.02]"
                 >
                   Reserve My Seat
@@ -230,13 +256,13 @@ export default function Webinar() {
         </section>
 
         {/* DYNAMIC UPCOMING WEBINARS SECTION */}
-        <section id="upcoming-webinars" className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 border-t border-white/10">
+        <section id="upcoming-webinars" className="relative z-10 mx-auto max-w-7xl scroll-mt-24 px-4 sm:px-6 lg:px-8 py-16 border-t border-white/10">
           <div className="text-center max-w-3xl mx-auto mb-12">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ff6545]/40 bg-[#ff6545]/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-widest text-[#ff8068]">
               <Video className="h-3.5 w-3.5" /> Live Schedule
             </span>
             <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight mt-3 mb-4">
-              Upcoming Live Webinars
+              All Webinars
             </h2>
             <p className="text-base text-white/60">
               Browse current Skylent sessions across career, technology, business, and practical skill tracks.
@@ -248,19 +274,11 @@ export default function Webinar() {
               <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#ff6545] border-t-transparent" />
             </div>
           ) : webinars.length === 0 ? (
-            /* Fallback card when DB has no published webinars */
             <div className="max-w-xl mx-auto rounded-3xl border border-white/10 bg-white/[0.03] p-8 text-center backdrop-blur-md">
-              <span className="inline-block rounded-full bg-[#ff6545]/15 px-3 py-1 text-xs font-bold text-[#ff8068] mb-3">
-                Featured Masterclass
-              </span>
-              <h3 className="text-xl font-bold text-white mb-2">{featuredTitle}</h3>
-              <p className="text-sm text-white/70 mb-4">{featuredDate}</p>
-              <Button
-                onClick={() => setRegisterModalOpen(true)}
-                className="w-full rounded-xl bg-gradient-to-r from-[#ff6545] to-[#ed5638] font-bold text-white shadow-lg"
-              >
-                Register Now · ₹{featuredPrice}
-              </Button>
+              <h3 className="text-xl font-bold text-white mb-2">No webinars scheduled</h3>
+              <p className="text-sm text-white/70">
+                Published sessions created by the Skylent team will appear here.
+              </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -276,6 +294,7 @@ export default function Webinar() {
                   minute: "2-digit",
                 });
                 const isSelected = activeWebinar?.id === webinar.id;
+                const isPast = isPastWebinar(webinar);
 
                 return (
                   <motion.div
@@ -291,12 +310,12 @@ export default function Webinar() {
                       <div className="flex items-center justify-between gap-2 mb-4">
                         <span
                           className={`rounded-full px-3 py-0.5 text-xs font-semibold ${
-                            webinar.status === "COMPLETED"
+                            isPast
                               ? "bg-green-500/15 border border-green-500/30 text-green-400"
                               : "bg-[#ff6545]/15 border border-[#ff6545]/30 text-[#ff8068]"
                           }`}
                         >
-                          {webinar.status === "LIVE" ? "Live Now" : webinar.status === "COMPLETED" ? "Completed" : "Upcoming"}
+                          {webinar.status === "LIVE" ? "Live Now" : isPast ? "Completed" : "Upcoming"}
                         </span>
                         <span className="text-xs font-bold text-white/80">
                           {webinar.priceInr === 0 ? "Free" : `₹${webinar.priceInr}`}
@@ -331,16 +350,22 @@ export default function Webinar() {
                       </div>
                     </div>
 
-                    <Button
-                      onClick={() => {
-                        setSelectedWebinar(webinar);
-                        setRegisterModalOpen(true);
-                      }}
-                      className="w-full mt-2 h-11 rounded-xl bg-gradient-to-r from-[#ff6545] via-[#ff7558] to-[#ed5638] text-white font-bold text-sm shadow-md hover:shadow-lg transition-all gap-1.5 cursor-pointer"
-                    >
-                      <span>Register for Webinar</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
+                    {isPast ? (
+                      <div className="mt-2 flex h-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-sm font-semibold text-white/50">
+                        Session completed
+                      </div>
+                    ) : (
+                      <Button
+                        onClick={() => {
+                          setSelectedWebinar(webinar);
+                          setRegisterModalOpen(true);
+                        }}
+                        className="w-full mt-2 h-11 rounded-xl bg-gradient-to-r from-[#ff6545] via-[#ff7558] to-[#ed5638] text-white font-bold text-sm shadow-md hover:shadow-lg transition-all gap-1.5 cursor-pointer"
+                      >
+                        <span>Register for Webinar</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    )}
                   </motion.div>
                 );
               })}
@@ -424,7 +449,7 @@ export default function Webinar() {
         <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-24">
           <div className="text-center mb-16">
             <h2 className="text-2xl sm:text-4xl font-bold text-white mb-4">
-              Your 90-Minute Learning Journey
+              Your {activeWebinar?.durationMinutes ?? 90}-Minute Learning Journey
             </h2>
             <p className="text-base text-white/60">A structured timeline designed for maximum impact.</p>
           </div>
@@ -472,6 +497,7 @@ export default function Webinar() {
         </section>
 
         {/* 5. SKYLENT WALLET */}
+        {activeWebinar && featuredPrice > 0 && (
         <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20">
           <div className="rounded-[40px] bg-gradient-to-br from-[#1a110e] to-black border border-[#ff6545]/20 p-8 sm:p-12 lg:p-16 overflow-hidden relative shadow-[0_20px_50px_rgba(255,101,69,0.1)]">
             {/* Background elements */}
@@ -484,11 +510,11 @@ export default function Webinar() {
                   <span>Introducing Skylent Wallet</span>
                 </div>
                 <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white leading-tight">
-                  Your ₹99 <br/>
+                  Your ₹{featuredPrice} <br/>
                   <span className="bg-gradient-to-r from-[#ff6545] to-[#ffb199] bg-clip-text text-transparent">Never Goes to Waste</span>
                 </h2>
                 <p className="text-base text-white/70 font-medium leading-relaxed">
-                  Every attendee gets ₹99 credited back to their Skylent Wallet. Redeem it for any one reward:
+                  Every attendee gets ₹{featuredPrice} credited back to their Skylent Wallet after qualifying attendance. Redeem it toward an available reward:
                 </p>
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
                   {[
@@ -535,45 +561,55 @@ export default function Webinar() {
             </div>
           </div>
         </section>
+        )}
 
         {/* 7. HOST SECTION */}
+        {activeWebinar?.speakerName && (
         <section className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
           <div className="rounded-[40px] border border-white/10 bg-gradient-to-br from-white/[0.04] to-transparent p-10 sm:p-16 flex flex-col md:flex-row items-center gap-12 shadow-2xl backdrop-blur-sm">
             <div className="shrink-0 relative">
               <div className="h-48 w-48 rounded-full border-4 border-[#ff6545]/30 p-1.5 overflow-hidden bg-black shadow-[0_0_40px_rgba(255,101,69,0.2)]">
-                {/* Fallback avatar if no image */}
-                <div className="h-full w-full bg-gradient-to-br from-gray-800 to-gray-900 rounded-full flex items-center justify-center">
-                  <span className="text-4xl font-extrabold text-white/30">TPT</span>
-                </div>
+                {activeWebinar.speakerImageUrl ? (
+                  <img
+                    src={activeWebinar.speakerImageUrl}
+                    alt={activeWebinar.speakerName}
+                    className="h-full w-full rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br from-gray-800 to-gray-900">
+                    <span className="text-4xl font-extrabold text-white/30">
+                      {activeWebinar.speakerName
+                        .split(/\s+/)
+                        .map((part) => part[0])
+                        .join("")
+                        .slice(0, 3)
+                        .toUpperCase()}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
             <div className="text-center md:text-left space-y-5">
               <h2 className="text-sm uppercase font-extrabold tracking-widest text-[#ff8068]">Meet Your Host</h2>
               <div>
-                <h3 className="text-3xl font-extrabold text-white tracking-tight">Tarini Prasad Tripathy</h3>
-                <p className="text-lg text-white/60 mt-1 font-medium">Managing Director & CEO, Skylent</p>
+                <h3 className="text-3xl font-extrabold text-white tracking-tight">
+                  {activeWebinar.speakerName}
+                </h3>
+                {activeWebinar.speakerTitle && (
+                  <p className="text-lg text-white/60 mt-1 font-medium">
+                    {activeWebinar.speakerTitle}
+                  </p>
+                )}
               </div>
-              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 text-base text-white/80 mt-6 font-medium">
-                <li className="flex items-center gap-3 justify-center md:justify-start">
-                  <CheckCircle2 className="h-5 w-5 text-[#ff6545]" />
-                  Founder of Skylent
-                </li>
-                <li className="flex items-center gap-3 justify-center md:justify-start">
-                  <CheckCircle2 className="h-5 w-5 text-[#ff6545]" />
-                  Industry mentor
-                </li>
-                <li className="flex items-center gap-3 justify-center md:justify-start">
-                  <CheckCircle2 className="h-5 w-5 text-[#ff6545]" />
-                  Built practical learning programs
-                </li>
-                <li className="flex items-center gap-3 justify-center md:justify-start">
-                  <CheckCircle2 className="h-5 w-5 text-[#ff6545]" />
-                  Focused on job-ready education
-                </li>
-              </ul>
+              {activeWebinar.speakerBio && (
+                <p className="mt-6 text-base font-medium leading-relaxed text-white/75">
+                  {activeWebinar.speakerBio}
+                </p>
+              )}
             </div>
           </div>
         </section>
+        )}
 
         {/* 8. FAQs */}
         <section className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-24 border-t border-white/5">
@@ -588,8 +624,12 @@ export default function Webinar() {
                 a: "Yes. You get 30-day access to the recording.",
               },
               {
-                q: "Will I get my ₹99 back?",
-                a: "Yes. The entire amount becomes Skylent Wallet Credits.",
+                q: activeWebinar && featuredPrice > 0
+                  ? `Will I get my ₹${featuredPrice} back?`
+                  : "Does the webinar include learner benefits?",
+                a: activeWebinar && featuredPrice > 0
+                  ? `Yes. ₹${featuredPrice} becomes Skylent Wallet Credits after qualifying attendance.`
+                  : "Yes. Each session includes the benefits listed with that webinar.",
               },
               {
                 q: "Can I redeem wallet credits immediately?",
@@ -645,7 +685,7 @@ export default function Webinar() {
             </div>
             
             <Button
-              onClick={() => setRegisterModalOpen(true)}
+              onClick={scrollToUpcomingWebinars}
               className="h-14 px-10 rounded-2xl bg-gradient-to-r from-[#ff6545] to-[#ed5638] text-white font-bold text-lg shadow-[0_12px_40px_rgba(255,101,69,0.5)] hover:scale-105 transition-transform cursor-pointer"
             >
               Reserve Your Seat
@@ -655,16 +695,17 @@ export default function Webinar() {
       </main>
 
       {/* 2-Step Registration Modal */}
-      <WebinarRegistrationModal
-        open={registerModalOpen}
-        onOpenChange={setRegisterModalOpen}
-        webinarSlug={featuredSlug}
-        webinarTitle={featuredTitle}
-        webinarDate={featuredDate}
-        priceInr={featuredPrice}
-      />
+      {activeWebinar && (
+        <WebinarRegistrationModal
+          open={registerModalOpen}
+          onOpenChange={setRegisterModalOpen}
+          webinarSlug={activeWebinar.slug}
+          webinarTitle={featuredTitle}
+          webinarDate={featuredDate}
+          priceInr={featuredPrice}
+        />
+      )}
 
-      <WebinarPromoModal />
       <Footer />
     </div>
   );

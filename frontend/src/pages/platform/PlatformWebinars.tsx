@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -79,8 +80,6 @@ const emptyForm = {
   zoomMeetingId: "",
   zoomPasscode: "",
   minAttendanceMinutes: "30",
-  speakerName: "",
-  speakerTitle: "",
 };
 
 function slugify(value: string) {
@@ -103,6 +102,7 @@ function statusVariant(status: string): "default" | "secondary" | "outline" | "d
 }
 
 export default function PlatformWebinars() {
+  const queryClient = useQueryClient();
   const [webinars, setWebinars] = useState<WebinarRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
@@ -152,8 +152,6 @@ export default function PlatformWebinars() {
       zoomMeetingId: w.zoomMeetingId || "",
       zoomPasscode: w.zoomPasscode || "",
       minAttendanceMinutes: String(w.minAttendanceMinutes ?? 30),
-      speakerName: "",
-      speakerTitle: "",
     });
     setFormOpen(true);
   };
@@ -170,14 +168,12 @@ export default function PlatformWebinars() {
         slug: form.slug.trim(),
         startsAt: new Date(form.startsAt).toISOString(),
         durationMinutes: Number(form.durationMinutes) || 90,
-        priceInr: Number(form.priceInr) || 99,
+        priceInr: Number(form.priceInr),
         status: form.status,
         zoomJoinUrl: form.zoomJoinUrl.trim() || null,
         zoomMeetingId: form.zoomMeetingId.trim() || null,
         zoomPasscode: form.zoomPasscode.trim() || null,
         minAttendanceMinutes: Number(form.minAttendanceMinutes) || 30,
-        speakerName: form.speakerName.trim() || null,
-        speakerTitle: form.speakerTitle.trim() || null,
       };
       if (editing) {
         await api.patch(`/admin/webinars/${editing.id}`, payload);
@@ -187,7 +183,10 @@ export default function PlatformWebinars() {
         toast.success("Webinar created");
       }
       setFormOpen(false);
-      await loadWebinars();
+      await Promise.all([
+        loadWebinars(),
+        queryClient.invalidateQueries({ queryKey: ["public-webinars"] }),
+      ]);
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Save failed");
     } finally {
@@ -342,17 +341,18 @@ export default function PlatformWebinars() {
 
       {/* Create / Edit dialog */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
+        <DialogContent className="max-h-[90vh] max-w-xl gap-0 overflow-y-auto p-0">
+          <DialogHeader className="border-b border-border px-6 pb-5 pt-6 pr-14">
             <DialogTitle>{editing ? "Edit webinar" : "Create webinar"}</DialogTitle>
             <DialogDescription>
-              Add Zoom join URL and meeting ID for attendance workflows.
+              Configure the session schedule, pricing, and meeting access.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 py-2">
-            <div className="space-y-1.5">
+          <div className="space-y-5 px-6 py-6">
+            <div className="space-y-2">
               <Label>Title</Label>
               <Input
+                className="h-11"
                 value={form.title}
                 onChange={(e) => {
                   const title = e.target.value;
@@ -364,29 +364,31 @@ export default function PlatformWebinars() {
                 }}
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label>Slug (public URL path)</Label>
               <Input
+                className="h-11"
                 value={form.slug}
                 onChange={(e) => setForm((f) => ({ ...f, slug: slugify(e.target.value) }))}
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_180px]">
+              <div className="space-y-2">
                 <Label>Starts at</Label>
                 <Input
+                  className="h-11"
                   type="datetime-local"
                   value={form.startsAt}
                   onChange={(e) => setForm((f) => ({ ...f, startsAt: e.target.value }))}
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label>Status</Label>
                 <Select
                   value={form.status}
                   onValueChange={(v) => setForm((f) => ({ ...f, status: v }))}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="h-11 w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -399,26 +401,35 @@ export default function PlatformWebinars() {
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="space-y-2">
                 <Label>Duration (min)</Label>
                 <Input
+                  className="h-11"
+                  type="number"
+                  min="15"
                   value={form.durationMinutes}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, durationMinutes: e.target.value }))
                   }
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label>Price ₹</Label>
                 <Input
+                  className="h-11"
+                  type="number"
+                  min="0"
                   value={form.priceInr}
                   onChange={(e) => setForm((f) => ({ ...f, priceInr: e.target.value }))}
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label>Min attend (min)</Label>
                 <Input
+                  className="h-11"
+                  type="number"
+                  min="1"
                   value={form.minAttendanceMinutes}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, minAttendanceMinutes: e.target.value }))
@@ -426,27 +437,30 @@ export default function PlatformWebinars() {
                 />
               </div>
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-2 border-t border-border pt-5">
               <Label>Zoom join URL</Label>
               <Input
+                className="h-11"
                 placeholder="https://zoom.us/j/..."
                 value={form.zoomJoinUrl}
                 onChange={(e) => setForm((f) => ({ ...f, zoomJoinUrl: e.target.value }))}
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
                 <Label>Zoom Meeting ID</Label>
                 <Input
+                  className="h-11"
                   value={form.zoomMeetingId}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, zoomMeetingId: e.target.value }))
                   }
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label>Zoom passcode</Label>
                 <Input
+                  className="h-11"
                   value={form.zoomPasscode}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, zoomPasscode: e.target.value }))
@@ -455,11 +469,11 @@ export default function PlatformWebinars() {
               </div>
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="border-t border-border bg-muted/20 px-6 py-5">
             <Button variant="outline" onClick={() => setFormOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={saveWebinar} disabled={saving}>
+            <Button className="min-w-24" onClick={saveWebinar} disabled={saving}>
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
             </Button>
           </DialogFooter>

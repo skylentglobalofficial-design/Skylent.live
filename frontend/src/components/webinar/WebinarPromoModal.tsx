@@ -9,11 +9,19 @@ import {
   Award,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { usePublicWebinars } from "@/hooks/useWebinars";
 
 export default function WebinarPromoModal() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { data: webinars = [] } = usePublicWebinars();
   const [open, setOpen] = useState<boolean>(false);
+
+  const webinar = webinars.find((item) => {
+    const endTime =
+      new Date(item.startsAt).getTime() + item.durationMinutes * 60_000;
+    return item.status === "LIVE" || endTime >= Date.now();
+  });
 
   const isHomePage = location.pathname === "/";
   const isWebinarPage =
@@ -22,6 +30,7 @@ export default function WebinarPromoModal() {
     location.pathname.startsWith("/webinar");
 
   useEffect(() => {
+    if (!webinar) return;
     if (isHomePage) {
       // 1. Home Page Popup (only once per session)
       const homeShown = sessionStorage.getItem("webinar_home_popup_shown");
@@ -43,16 +52,34 @@ export default function WebinarPromoModal() {
         return () => clearTimeout(timer);
       }
     }
-  }, [isHomePage, isWebinarPage, location.pathname]);
+  }, [isHomePage, isWebinarPage, location.pathname, webinar]);
 
   // Do not render anything on any other pages
-  if (!isHomePage && !isWebinarPage) {
+  if ((!isHomePage && !isWebinarPage) || !webinar) {
     return null;
   }
 
+  const startsAt = new Date(webinar.startsAt);
+  const endsAt = new Date(
+    startsAt.getTime() + webinar.durationMinutes * 60_000
+  );
+  const dateLabel = startsAt.toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const timeLabel = `${startsAt.toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+  })} - ${endsAt.toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+  })} IST`;
+
   const handleRedirect = () => {
     setOpen(false);
-    navigate("/webinars");
+    navigate("/webinars#upcoming-webinars");
   };
 
   const handleClose = () => {
@@ -98,10 +125,12 @@ export default function WebinarPromoModal() {
             {/* Content */}
             <div className="mt-5 space-y-3">
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white leading-tight">
-                AI Marketing & Growth Launchpad
+                {webinar.title}
               </h2>
               <p className="text-sm text-white/70 leading-relaxed">
-                Join growth leaders & AI marketing strategists for an exclusive hands-on session on leveraging GenAI for automated content, campaign optimization, and high-converting marketing funnels.
+                {webinar.description ||
+                  webinar.subtitle ||
+                  "Join a focused live Skylent session built around practical learning and guided application."}
               </p>
             </div>
 
@@ -109,11 +138,11 @@ export default function WebinarPromoModal() {
             <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 space-y-2.5 text-xs text-white/80">
               <div className="flex items-center gap-2.5">
                 <Calendar className="h-4 w-4 text-[#ff6545] shrink-0" />
-                <span className="font-medium">Sunday, August 16, 2026</span>
+                <span className="font-medium">{dateLabel}</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Clock className="h-4 w-4 text-[#ff6545] shrink-0" />
-                <span>6:00 PM – 7:30 PM IST (Live Q&A Included)</span>
+                <span>{timeLabel} ({webinar.durationMinutes} minutes)</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Award className="h-4 w-4 text-[#ff6545] shrink-0" />
@@ -166,7 +195,7 @@ export default function WebinarPromoModal() {
                 Upcoming Webinar
               </span>
               <span className="text-xs font-semibold text-white group-hover:text-white transition-colors">
-                AI Marketing 2026
+                {webinar.title}
               </span>
             </div>
           </button>
