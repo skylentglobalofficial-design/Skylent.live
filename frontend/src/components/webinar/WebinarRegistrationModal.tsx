@@ -39,7 +39,7 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
-import { api, getAuthToken } from "@/lib/api";
+import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/AuthProvider";
 import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
 
@@ -67,7 +67,19 @@ interface Props {
   webinarTitle?: string;
   webinarDate?: string;
   priceInr?: number;
+  initialValues?: Partial<RegistrationFormValues>;
 }
+
+const registrationDefaults: RegistrationFormValues = {
+  fullName: "",
+  email: "",
+  mobileNumber: "",
+  collegeName: "",
+  graduationYear: "2026",
+  currentStatus: "Student",
+  password: "",
+  confirmPassword: "",
+};
 
 declare global {
   interface Window {
@@ -99,17 +111,19 @@ export default function WebinarRegistrationModal({
   webinarTitle = "AI Marketing Launchpad Masterclass 2026",
   webinarDate = "Sunday, August 16, 2026 • 6:00 PM IST",
   priceInr = 99,
+  initialValues,
 }: Props) {
-  const { applySession } = useAuth();
+  const { applySession, user } = useAuth();
   const navigate = useNavigate();
   const [step, setStep] = useState<Step>("form");
   const [submitting, setSubmitting] = useState(false);
   const [otp, setOtp] = useState("");
   const [challengeId, setChallengeId] = useState<string | null>(null);
-  const [debugOtp, setDebugOtp] = useState<string | undefined>();
   const [registrationId, setRegistrationId] = useState<string | null>(null);
-  /** Signed in via Google — password not required; email locked */
+  /** Google identity verified for this registration; email is locked. */
   const [viaGoogle, setViaGoogle] = useState(false);
+  /** Keep this token in memory for webinar registration only; do not create a global session. */
+  const [googleAuthToken, setGoogleAuthToken] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [ticketData, setTicketData] = useState<{
@@ -120,19 +134,13 @@ export default function WebinarRegistrationModal({
     status: string;
   } | null>(null);
   const [resendIn, setResendIn] = useState(0);
+  const isAuthenticatedLearner =
+    user?.role === "open_student" || user?.role === "OPEN_STUDENT";
+  const usesExistingAccount = viaGoogle || isAuthenticatedLearner;
 
   const form = useForm<RegistrationFormValues>({
     resolver: zodResolver(registrationSchema),
-    defaultValues: {
-      fullName: "",
-      email: "",
-      mobileNumber: "",
-      collegeName: "",
-      graduationYear: "2026",
-      currentStatus: "Student",
-      password: "",
-      confirmPassword: "",
-    },
+    defaultValues: registrationDefaults,
   });
 
   useEffect(() => {
@@ -140,13 +148,21 @@ export default function WebinarRegistrationModal({
     setStep("form");
     setOtp("");
     setChallengeId(null);
-    setDebugOtp(undefined);
     setRegistrationId(null);
     setTicketData(null);
     setResendIn(0);
     setViaGoogle(false);
-    form.reset();
-  }, [open, form]);
+    setGoogleAuthToken(null);
+    form.reset({
+      ...registrationDefaults,
+      fullName: user?.name || "",
+      email: user?.email || "",
+      mobileNumber: user?.phone || "",
+      ...initialValues,
+      password: "",
+      confirmPassword: "",
+    });
+  }, [open, form, initialValues, user]);
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -167,15 +183,27 @@ export default function WebinarRegistrationModal({
     try {
       const { data: auth } = await api.post("/auth/google", { idToken });
       if (!auth?.token || !auth?.user) throw new Error("Invalid Google response");
-      const nextUser = await applySession(auth.token, auth.user);
+      const googleUser = auth.user as {
+        name?: unknown;
+        email?: unknown;
+      };
+      const googleName = String(googleUser.name || "").trim();
+      const googleEmail = String(googleUser.email || "").trim();
+      if (!googleName || !googleEmail) {
+        throw new Error("Google did not return the required profile details");
+      }
+
+      // The token is intentionally kept local to this modal. Applying it to
+      // AuthProvider would log the learner into the dashboard immediately.
+      setGoogleAuthToken(auth.token);
       setViaGoogle(true);
-      form.setValue("fullName", nextUser.name || "", { shouldValidate: true });
-      form.setValue("email", nextUser.email || "", { shouldValidate: true });
+      form.setValue("fullName", googleName, { shouldValidate: true });
+      form.setValue("email", googleEmail, { shouldValidate: true });
       form.setValue("password", "");
       form.setValue("confirmPassword", "");
       setStep("form");
-      toast.success("Signed in with Google", {
-        description: "Add phone & college details, then verify OTP",
+      toast.success("Google details added", {
+        description: "Name and email filled. Add phone & college, then verify OTP",
       });
     } catch (error) {
       toast.error(apiErrorMessage(error, "Google sign-in failed"));
@@ -184,8 +212,49 @@ export default function WebinarRegistrationModal({
     }
   };
 
+  const createRegistration = async (
+    values: RegistrationFormValues,
+    otpToken?: string
+  ) => {
+    const payload: Record<string, unknown> = {
+      fullName: values.fullName,
+      email: values.email,
+      mobile: values.mobileNumber,
+      collegeName: values.collegeName,
+      graduationYear: values.graduationYear,
+      currentStatus: values.currentStatus,
+      ...(otpToken ? { otpToken } : {}),
+    };
+
+    if (!usesExistingAccount) {
+      payload.password = values.password;
+      payload.confirmPassword = values.confirmPassword;
+    }
+
+    const { data: regData } = await api.post(
+      `/webinars/${webinarSlug}/register`,
+      payload,
+      viaGoogle && googleAuthToken
+        ? { headers: { Authorization: `Bearer ${googleAuthToken}` } }
+        : undefined
+    );
+
+    setRegistrationId(regData.registration.id);
+    setStep("payment");
+    toast.success(
+      isAuthenticatedLearner
+        ? "Details confirmed - continue to payment"
+        : "Verified - continue to payment",
+      {
+        description: isAuthenticatedLearner
+          ? "Review the webinar price and reserve your seat"
+          : "You can sign in later with this email and password",
+      }
+    );
+  };
+
   const sendOtp = async (values: RegistrationFormValues) => {
-    if (!viaGoogle) {
+    if (!usesExistingAccount) {
       if (!values.password || values.password.length < 8) {
         form.setError("password", { message: "Password must be at least 8 characters" });
         return;
@@ -204,11 +273,23 @@ export default function WebinarRegistrationModal({
       });
       const checkData = check.data;
 
+      if (
+        checkData?.available === false &&
+        checkData?.reason === "MOBILE_ALREADY_REGISTERED"
+      ) {
+        const message =
+          checkData.message ||
+          "This mobile number is already registered with another email";
+        form.setError("mobileNumber", { message });
+        toast.error(message);
+        return;
+      }
+
       if (checkData?.available === false && checkData?.reason === "ALREADY_REGISTERED") {
         setTicketData({
-          fullName: values.fullName,
-          email: values.email,
-          collegeName: values.collegeName,
+          fullName: checkData.fullName,
+          email: checkData.email,
+          collegeName: checkData.collegeName,
           ticketId: checkData.registrationCode,
           status: checkData.status,
         });
@@ -219,6 +300,16 @@ export default function WebinarRegistrationModal({
         return;
       }
 
+      if (checkData?.available === false) {
+        toast.error(checkData.message || "Registration is not available");
+        return;
+      }
+
+      if (isAuthenticatedLearner) {
+        await createRegistration(values);
+        return;
+      }
+
       const { data } = await api.post("/webinars/otp/send", {
         mobile: values.mobileNumber,
         email: values.email,
@@ -226,18 +317,15 @@ export default function WebinarRegistrationModal({
       });
 
       setChallengeId(data.challengeId);
-      setDebugOtp(data.debugOtp);
       setResendIn(data.resendAfterSeconds ?? 30);
       setStep("otp");
       const channels = Array.isArray(data.channels) ? data.channels : [];
       const via =
         channels.length > 0
           ? channels.map((c: string) => (c === "sms" ? "SMS" : c === "email" ? "email" : c)).join(" + ")
-          : "dev fallback";
+          : "your phone or email";
       toast.success(`OTP sent via ${via}`, {
-        description: data.debugOtp
-          ? `Dev/code fallback: ${data.debugOtp}${data.deliveryWarning ? ` — ${data.deliveryWarning}` : ""}`
-          : "Enter the 6-digit code to continue",
+        description: "Enter the 6-digit code to continue",
       });
     } catch (error) {
       toast.error(apiErrorMessage(error, "Could not send OTP"));
@@ -259,34 +347,7 @@ export default function WebinarRegistrationModal({
         code: otp,
         challengeId: challengeId ?? undefined,
       });
-
-      const payload: Record<string, unknown> = {
-        fullName: values.fullName,
-        email: values.email,
-        mobile: values.mobileNumber,
-        collegeName: values.collegeName,
-        graduationYear: values.graduationYear,
-        currentStatus: values.currentStatus,
-        otpToken: otpData.otpToken,
-      };
-      if (!viaGoogle) {
-        payload.password = values.password;
-        payload.confirmPassword = values.confirmPassword;
-      }
-      // Bearer attached automatically when Google session is saved
-      const { data: regData } = await api.post(
-        `/webinars/${webinarSlug}/register`,
-        payload,
-        viaGoogle && getAuthToken()
-          ? { headers: { Authorization: `Bearer ${getAuthToken()}` } }
-          : undefined
-      );
-
-      setRegistrationId(regData.registration.id);
-      setStep("payment");
-      toast.success("Verified — continue to payment", {
-        description: "You can sign in later with this email and password",
-      });
+      await createRegistration(values, otpData.otpToken);
     } catch (error) {
       toast.error(apiErrorMessage(error, "OTP verification failed"));
     } finally {
@@ -305,10 +366,9 @@ export default function WebinarRegistrationModal({
         webinarSlug,
       });
       setChallengeId(data.challengeId);
-      setDebugOtp(data.debugOtp);
       setResendIn(data.resendAfterSeconds ?? 30);
       toast.success("OTP resent", {
-        description: data.debugOtp ? `Dev OTP: ${data.debugOtp}` : undefined,
+        description: "Enter the new 6-digit code",
       });
     } catch (error) {
       toast.error(apiErrorMessage(error, "Could not resend OTP"));
@@ -353,9 +413,7 @@ export default function WebinarRegistrationModal({
 
     const signedIn = await signInFromPayment(paid);
     setStep("success");
-    toast.success(signedIn ? "Payment successful — opening dashboard…" : "Payment successful", {
-      description: "₹99 wallet credits locked until webinar attendance",
-    });
+    toast.success("Seat reserved");
     if (signedIn) {
       window.setTimeout(() => {
         onOpenChange(false);
@@ -384,7 +442,7 @@ export default function WebinarRegistrationModal({
         const { data: paid } = await api.post("/webinars/payments/confirm-mock", {
           registrationId,
         });
-        finishAfterPayment(paid, order.registrationCode);
+        await finishAfterPayment(paid, order.registrationCode);
         return;
       }
 
@@ -470,6 +528,8 @@ export default function WebinarRegistrationModal({
 
   const handleReset = () => {
     setStep("form");
+    setViaGoogle(false);
+    setGoogleAuthToken(null);
     form.reset();
     onOpenChange(false);
   };
@@ -501,7 +561,7 @@ export default function WebinarRegistrationModal({
 
         {step === "form" && (
           <form onSubmit={form.handleSubmit(sendOtp)} className="space-y-4 mt-2">
-            {!viaGoogle && (
+            {!usesExistingAccount && (
               <div className="space-y-3 pb-1">
                 <GoogleSignInButton
                   onCredential={handleGoogleCredential}
@@ -515,9 +575,11 @@ export default function WebinarRegistrationModal({
               </div>
             )}
 
-            {viaGoogle && (
+            {usesExistingAccount && (
               <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200/90">
-                Signed in with Google. Add phone & college, then verify OTP.
+                {viaGoogle
+                  ? "Google details loaded. Add phone & college, then verify OTP."
+                  : "Signed-in details loaded. Confirm the remaining fields to continue."}
               </div>
             )}
 
@@ -529,7 +591,7 @@ export default function WebinarRegistrationModal({
                 id="fullName"
                 placeholder="e.g. Alex Johnson"
                 {...form.register("fullName")}
-                readOnly={viaGoogle}
+                readOnly={usesExistingAccount}
                 className="h-11 bg-black/40 border-white/10 text-white placeholder:text-white/30 focus-visible:ring-[#ff6545]/50 rounded-xl read-only:opacity-80"
               />
               {form.formState.errors.fullName && (
@@ -547,7 +609,7 @@ export default function WebinarRegistrationModal({
                   type="email"
                   placeholder="alex@college.edu"
                   {...form.register("email")}
-                  readOnly={viaGoogle}
+                  readOnly={usesExistingAccount}
                   className="h-11 bg-black/40 border-white/10 text-white placeholder:text-white/30 focus-visible:ring-[#ff6545]/50 rounded-xl read-only:opacity-80"
                 />
                 {form.formState.errors.email && (
@@ -592,7 +654,7 @@ export default function WebinarRegistrationModal({
               )}
             </div>
 
-            {!viaGoogle && (
+            {!usesExistingAccount && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="password" className="text-xs font-medium text-white/80">
@@ -704,7 +766,9 @@ export default function WebinarRegistrationModal({
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <>
-                    <span>Continue to OTP</span>
+                    <span>
+                      {isAuthenticatedLearner ? "Continue to payment" : "Continue to OTP"}
+                    </span>
                     <ArrowRight className="h-4 w-4" />
                   </>
                 )}
@@ -713,9 +777,11 @@ export default function WebinarRegistrationModal({
 
             <p className="text-[11px] text-center text-white/40 pt-1 flex items-center justify-center gap-1">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-              {viaGoogle
-                ? "Google account · OTP · Secure ₹" + priceInr + " checkout"
-                : "Password for Sign in · OTP · Secure ₹" + priceInr + " checkout"}
+              {isAuthenticatedLearner
+                ? "Signed-in account · Secure ₹" + priceInr + " checkout"
+                : viaGoogle
+                  ? "Google account · OTP · Secure ₹" + priceInr + " checkout"
+                  : "Password for Sign in · OTP · Secure ₹" + priceInr + " checkout"}
             </p>
           </form>
         )}
@@ -735,11 +801,6 @@ export default function WebinarRegistrationModal({
                 </>
               ) : null}
             </p>
-            {debugOtp && (
-              <p className="text-xs text-amber-300/90 rounded-xl border border-amber-400/20 bg-amber-400/10 px-3 py-2">
-                Dev mode OTP: <span className="font-mono font-semibold">{debugOtp}</span>
-              </p>
-            )}
             <div className="flex justify-center">
               <InputOTP maxLength={6} value={otp} onChange={setOtp}>
                 <InputOTPGroup>
@@ -823,8 +884,8 @@ export default function WebinarRegistrationModal({
               )}
             </Button>
             <p className="text-[11px] text-center text-white/40">
-              Pay via Instamojo or Razorpay when configured. Local/dev without keys uses mock
-              payment.
+              Payment processing is temporarily paused. Your reservation will use the listed
+              webinar pass terms.
             </p>
           </div>
         )}

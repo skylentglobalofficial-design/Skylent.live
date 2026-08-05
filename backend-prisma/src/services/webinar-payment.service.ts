@@ -16,8 +16,14 @@ function instamojoConfigured() {
   );
 }
 
-/** Prefer Instamojo if keys set, else Razorpay, else mock. Override with PAYMENT_PROVIDER. */
+function webinarPaymentsEnabled() {
+  return process.env.WEBINAR_PAYMENTS_ENABLED?.trim().toLowerCase() === "true";
+}
+
+/** Real payment providers stay disabled until explicitly enabled. */
 export function getPaymentMode(): "instamojo" | "razorpay" | "mock" {
+  if (!webinarPaymentsEnabled()) return "mock";
+
   const forced = process.env.PAYMENT_PROVIDER?.trim().toLowerCase();
   if (forced === "mock") return "mock";
   if (forced === "instamojo" && instamojoConfigured()) return "instamojo";

@@ -22,10 +22,15 @@ const root = process.cwd();
 dotenv.config({ path: path.join(root, ".env"), override: true });
 
 if (target === "local") {
-  dotenv.config({ path: path.join(root, ".env.local"), override: true });
+  const localEnv = dotenv.config({ path: path.join(root, ".env.local"), override: true });
+  if (localEnv.error) {
+    console.error("Local Prisma commands require backend-prisma/.env.local for Docker Postgres.");
+    process.exit(1);
+  }
 }
 
 guardProductionCommand(target, prismaArgs);
+assertDatabaseTarget(target, process.env.DATABASE_URL);
 printTarget(target);
 
 const prismaBin = path.join(
@@ -78,6 +83,31 @@ function printTarget(mode: Target) {
   console.log(
     `[prisma:${mode}] ${parsed.host || "unknown-host"}${parsed.database ? `/${parsed.database}` : ""}`
   );
+}
+
+function assertDatabaseTarget(mode: Target, value?: string) {
+  if (!value) {
+    console.error(`DATABASE_URL is required for ${mode} Prisma commands.`);
+    process.exit(1);
+  }
+
+  let host: string;
+  try {
+    host = new URL(value).hostname.toLowerCase();
+  } catch {
+    console.error("DATABASE_URL must be a valid PostgreSQL URL.");
+    process.exit(1);
+  }
+
+  const isLocalHost = ["localhost", "127.0.0.1", "::1"].includes(host);
+  const isNeonHost = host === "neon.tech" || host.endsWith(".neon.tech");
+  const valid = mode === "local" ? isLocalHost : isNeonHost;
+
+  if (!valid) {
+    const expected = mode === "local" ? "Docker Postgres on localhost" : "Neon Postgres";
+    console.error(`Refusing ${mode} Prisma command: expected ${expected}, found ${host}.`);
+    process.exit(1);
+  }
 }
 
 function parseDatabaseUrl(value?: string) {

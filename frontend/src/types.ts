@@ -32,6 +32,7 @@ export interface user {
   id?: string;
   name: string;
   email: string;
+  phone?: string | null;
   role: UserRole;
   organization?: organization | null;
   organizationId?: string;

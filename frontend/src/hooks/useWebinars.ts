@@ -40,6 +40,8 @@ export function usePublicWebinars() {
         return [];
       }
     },
-    staleTime: 1000 * 30,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
   });
 }

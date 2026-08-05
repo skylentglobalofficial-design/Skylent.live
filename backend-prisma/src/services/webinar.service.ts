@@ -215,13 +215,26 @@ export async function checkDuplicateRegistration(input: {
   const email = input.email.trim().toLowerCase();
   const mobile = normalizeMobile(input.mobile);
 
-  const existing = await prisma.webinarRegistration.findFirst({
-    where: {
-      webinarId: webinar.id,
-      OR: [{ email }, { mobile }],
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  const [existingEmail, existingMobile] = await Promise.all([
+    prisma.webinarRegistration.findUnique({
+      where: { webinarId_email: { webinarId: webinar.id, email } },
+    }),
+    prisma.webinarRegistration.findUnique({
+      where: { webinarId_mobile: { webinarId: webinar.id, mobile } },
+    }),
+  ]);
+
+  if (existingMobile && existingMobile.email !== email) {
+    return {
+      available: false as const,
+      reason: "MOBILE_ALREADY_REGISTERED",
+      message:
+        "This mobile number is already registered for this webinar with another email",
+      status: existingMobile.status,
+    };
+  }
+
+  const existing = existingEmail || existingMobile;
 
   if (!existing) {
     return { available: true as const, webinarId: webinar.id };
@@ -235,6 +248,9 @@ export async function checkDuplicateRegistration(input: {
       registrationCode: existing.registrationCode,
       status: existing.status,
       registrationId: existing.id,
+      fullName: existing.fullName,
+      email: existing.email,
+      collegeName: existing.collegeName,
     };
   }
 
@@ -265,7 +281,7 @@ export async function createOrResumeRegistration(input: {
   collegeName: string;
   graduationYear: string;
   currentStatus: string;
-  otpToken: string;
+  otpToken?: string;
   /** Password for email signup; optional when authenticatedUserId (Google) is set */
   password?: string;
   /** Already signed-in open learner (e.g. Google) — skip password create */
@@ -287,11 +303,48 @@ export async function createOrResumeRegistration(input: {
 
   const email = input.email.trim().toLowerCase();
   const mobile = normalizeMobile(input.mobile);
-  assertOtpToken({
-    otpToken: input.otpToken,
-    mobile,
-    purpose: OtpPurpose.WEBINAR_REGISTER,
-  });
+  if (!input.authenticatedUserId) {
+    if (!input.otpToken) {
+      throw ApiError.badRequest("OTP verification is required");
+    }
+    assertOtpToken({
+      otpToken: input.otpToken,
+      mobile,
+      purpose: OtpPurpose.WEBINAR_REGISTER,
+    });
+  }
+
+  const [existingEmail, existingMobile] = await Promise.all([
+    prisma.webinarRegistration.findUnique({
+      where: { webinarId_email: { webinarId: webinar.id, email } },
+    }),
+    prisma.webinarRegistration.findUnique({
+      where: { webinarId_mobile: { webinarId: webinar.id, mobile } },
+    }),
+  ]);
+
+  if (existingMobile && existingMobile.email !== email) {
+    throw ApiError.conflict(
+      "This mobile number is already registered for this webinar with another email",
+      { reason: "MOBILE_ALREADY_REGISTERED", field: "mobile" },
+    );
+  }
+
+  if (existingEmail && existingMobile && existingEmail.id !== existingMobile.id) {
+    throw ApiError.conflict(
+      "Email and mobile number belong to different webinar registrations",
+      { reason: "REGISTRATION_IDENTITY_CONFLICT" },
+    );
+  }
+
+  const existing = existingEmail || existingMobile;
+
+  if (existing && ACTIVE_PAID_STATUSES.includes(existing.status)) {
+    throw ApiError.conflict("Already registered for this webinar", {
+      registrationCode: existing.registrationCode,
+      status: existing.status,
+    });
+  }
 
   let user: { id: string };
 
@@ -328,25 +381,6 @@ export async function createOrResumeRegistration(input: {
       password: input.password,
     });
     user = ensured.user;
-  }
-
-  const existingEmail = await prisma.webinarRegistration.findUnique({
-    where: { webinarId_email: { webinarId: webinar.id, email } },
-  });
-  const existingMobile = await prisma.webinarRegistration.findUnique({
-    where: { webinarId_mobile: { webinarId: webinar.id, mobile } },
-  });
-
-  const existing =
-    existingEmail && existingMobile && existingEmail.id !== existingMobile.id
-      ? existingEmail
-      : existingEmail || existingMobile;
-
-  if (existing && ACTIVE_PAID_STATUSES.includes(existing.status)) {
-    throw ApiError.conflict("Already registered for this webinar", {
-      registrationCode: existing.registrationCode,
-      status: existing.status,
-    });
   }
 
   if (existing && RESUMABLE_STATUSES.includes(existing.status)) {
@@ -818,13 +852,7 @@ export async function listMyWebinarRegistrations(input: {
     include: {
       webinar: {
         select: {
-          id: true,
-          slug: true,
-          title: true,
-          subtitle: true,
-          startsAt: true,
-          durationMinutes: true,
-          status: true,
+          ...publicWebinarSelect(),
           zoomJoinUrl: true,
         },
       },
