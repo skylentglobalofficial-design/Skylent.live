@@ -41,7 +41,7 @@ export interface DBCourse {
   } | null;
 }
 
-interface PublicProgramApi {
+export interface PublicProgramApi {
   id: string;
   slug: string;
   title: string;
@@ -319,7 +319,7 @@ function plansFromApi(
   }));
 }
 
-function toCourse(program: PublicProgramApi): DBCourse {
+export function toCourse(program: PublicProgramApi): DBCourse {
   const fromDb = curriculumToModules(program.id, program.curriculum);
   const modules = fromDb ?? modulesForProgram(program.slug, program.id);
   const pricing_plans = plansFromApi(program.id, program.pricingPlans);

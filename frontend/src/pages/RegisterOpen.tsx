@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -27,9 +27,27 @@ const schema = z
 
 type FormValues = z.infer<typeof schema>;
 
+function registrationErrorMessage(error: unknown) {
+  const requestError = error as {
+    response?: { data?: { message?: string } };
+    message?: string;
+  };
+  return (
+    requestError.response?.data?.message ||
+    requestError.message ||
+    "Registration failed"
+  );
+}
+
 export default function RegisterOpen() {
   const { user, loading, applySession } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedRedirect = searchParams.get("redirect");
+  const redirectTo =
+    requestedRedirect?.startsWith("/") && !requestedRedirect.startsWith("//")
+      ? requestedRedirect
+      : null;
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -45,7 +63,7 @@ export default function RegisterOpen() {
   });
 
   if (user && !loading) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={redirectTo || "/dashboard"} replace />;
   }
 
   const onSubmit = async (values: FormValues) => {
@@ -61,11 +79,9 @@ export default function RegisterOpen() {
       }
       await applySession(auth.token, auth.user);
       toast.success("Account created — welcome!");
-      navigate("/dashboard", { replace: true });
-    } catch (error: any) {
-      toast.error(
-        error.response?.data?.message || error.message || "Registration failed"
-      );
+      navigate(redirectTo || "/dashboard", { replace: true });
+    } catch (error: unknown) {
+      toast.error(registrationErrorMessage(error));
     } finally {
       setSubmitting(false);
     }
