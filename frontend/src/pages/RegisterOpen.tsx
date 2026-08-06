@@ -8,6 +8,7 @@ import { ArrowRight, CheckCircle2, Eye, EyeOff } from "lucide-react";
 
 import { useAuth } from "@/hooks/AuthProvider";
 import { api } from "@/lib/api";
+import { openLearnerPostAuthPath, safeInternalRedirect } from "@/lib/learnerFlows";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,11 +44,7 @@ export default function RegisterOpen() {
   const { user, loading, applySession } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const requestedRedirect = searchParams.get("redirect");
-  const redirectTo =
-    requestedRedirect?.startsWith("/") && !requestedRedirect.startsWith("//")
-      ? requestedRedirect
-      : null;
+  const redirectTo = safeInternalRedirect(searchParams.get("redirect"));
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -63,7 +60,7 @@ export default function RegisterOpen() {
   });
 
   if (user && !loading) {
-    return <Navigate to={redirectTo || "/dashboard"} replace />;
+    return <Navigate to={openLearnerPostAuthPath(redirectTo)} replace />;
   }
 
   const onSubmit = async (values: FormValues) => {
@@ -79,7 +76,8 @@ export default function RegisterOpen() {
       }
       await applySession(auth.token, auth.user);
       toast.success("Account created — welcome!");
-      navigate(redirectTo || "/dashboard", { replace: true });
+      // Program buy return URL if present; otherwise paid-only dashboard
+      navigate(openLearnerPostAuthPath(redirectTo), { replace: true });
     } catch (error: unknown) {
       toast.error(registrationErrorMessage(error));
     } finally {

@@ -263,6 +263,16 @@ export async function checkDuplicateRegistration(input: {
       registrationCode: existing.registrationCode,
       status: existing.status,
       webinarId: webinar.id,
+      // Prefill so client can skip re-entry / jump to payment when complete
+      fullName: existing.fullName,
+      email: existing.email,
+      mobile: existing.mobile,
+      collegeName: existing.collegeName,
+      graduationYear: existing.graduationYear,
+      currentStatus: existing.currentStatus,
+      needsPayment: existing.status === WebinarRegistrationStatus.PENDING_PAYMENT
+        || existing.status === WebinarRegistrationStatus.OTP_VERIFIED
+        || existing.status === WebinarRegistrationStatus.PENDING_OTP,
     };
   }
 
@@ -271,6 +281,141 @@ export async function checkDuplicateRegistration(input: {
     reason: "BLOCKED",
     message: "Registration not available for this email/mobile",
     status: existing.status,
+  };
+}
+
+/**
+ * Resolve access for a signed-in open learner (or email/mobile) on a webinar.
+ * Used when opening the registration modal so paid users skip re-register,
+ * and pending users go straight to payment.
+ */
+export async function resolveWebinarRegistrationAccess(input: {
+  slug: string;
+  userId?: string;
+  email?: string;
+  mobile?: string;
+}) {
+  const webinar = await prisma.webinar.findUnique({ where: { slug: input.slug } });
+  if (!webinar) {
+    throw ApiError.notFound("Webinar not found");
+  }
+
+  const email = input.email?.trim().toLowerCase() || undefined;
+  const mobile = input.mobile ? normalizeMobile(input.mobile) : undefined;
+
+  let userProfile: {
+    id: string;
+    name: string;
+    email: string;
+    phone: string | null;
+  } | null = null;
+
+  if (input.userId) {
+    const u = await prisma.user.findUnique({
+      where: { id: input.userId },
+      select: { id: true, name: true, email: true, phone: true, role: true },
+    });
+    if (u && u.role === UserRole.OPEN_STUDENT) {
+      userProfile = {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        phone: u.phone,
+      };
+    }
+  }
+
+  const orFilters: Prisma.WebinarRegistrationWhereInput[] = [];
+  if (input.userId) orFilters.push({ userId: input.userId });
+  if (email) orFilters.push({ email });
+  if (mobile) orFilters.push({ mobile });
+
+  let registration = orFilters.length
+    ? await prisma.webinarRegistration.findFirst({
+        where: {
+          webinarId: webinar.id,
+          OR: orFilters,
+        },
+        orderBy: { updatedAt: "desc" },
+      })
+    : null;
+
+  // Fallback: user email match if not found via userId
+  if (!registration && userProfile?.email) {
+    registration = await prisma.webinarRegistration.findUnique({
+      where: {
+        webinarId_email: {
+          webinarId: webinar.id,
+          email: userProfile.email.toLowerCase(),
+        },
+      },
+    });
+  }
+
+  if (!registration) {
+    return {
+      state: "new" as const,
+      webinarId: webinar.id,
+      priceInr: webinar.priceInr,
+      prefill: userProfile
+        ? {
+            fullName: userProfile.name,
+            email: userProfile.email,
+            mobile: userProfile.phone || "",
+            collegeName: "",
+            graduationYear: "2026",
+            currentStatus: "Student",
+          }
+        : null,
+    };
+  }
+
+  if (ACTIVE_PAID_STATUSES.includes(registration.status)) {
+    return {
+      state: "paid" as const,
+      webinarId: webinar.id,
+      priceInr: webinar.priceInr,
+      registrationId: registration.id,
+      registrationCode: registration.registrationCode,
+      status: registration.status,
+      fullName: registration.fullName,
+      email: registration.email,
+      collegeName: registration.collegeName,
+    };
+  }
+
+  if (RESUMABLE_STATUSES.includes(registration.status)) {
+    const detailsComplete = Boolean(
+      registration.fullName?.trim() &&
+        registration.email?.trim() &&
+        registration.mobile?.trim() &&
+        registration.collegeName?.trim() &&
+        registration.graduationYear?.trim() &&
+        registration.currentStatus?.trim()
+    );
+    return {
+      state: "resume_payment" as const,
+      webinarId: webinar.id,
+      priceInr: webinar.priceInr,
+      registrationId: registration.id,
+      registrationCode: registration.registrationCode,
+      status: registration.status,
+      detailsComplete,
+      prefill: {
+        fullName: registration.fullName || userProfile?.name || "",
+        email: registration.email || userProfile?.email || "",
+        mobile: registration.mobile || userProfile?.phone || "",
+        collegeName: registration.collegeName || "",
+        graduationYear: registration.graduationYear || "2026",
+        currentStatus: registration.currentStatus || "Student",
+      },
+    };
+  }
+
+  return {
+    state: "blocked" as const,
+    status: registration.status,
+    message: "Registration is not available for this account on this webinar",
   };
 }
 
@@ -834,7 +979,7 @@ export async function listMyWebinarRegistrations(input: {
   email?: string | null;
 }) {
   const email = input.email?.trim().toLowerCase() || undefined;
-  return prisma.webinarRegistration.findMany({
+  const rows = await prisma.webinarRegistration.findMany({
     where: {
       OR: [
         { userId: input.userId },
@@ -860,6 +1005,21 @@ export async function listMyWebinarRegistrations(input: {
       attendance: true,
       payments: { orderBy: { createdAt: "desc" }, take: 1 },
     },
+  });
+
+  // Never expose Zoom join credentials until the webinar is paid/unlocked
+  return rows.map((row) => {
+    const unlocked = ACTIVE_PAID_STATUSES.includes(row.status);
+    return {
+      ...row,
+      accessUnlocked: unlocked,
+      webinar: row.webinar
+        ? {
+            ...row.webinar,
+            zoomJoinUrl: unlocked ? row.webinar.zoomJoinUrl : null,
+          }
+        : row.webinar,
+    };
   });
 }
 

@@ -9,6 +9,11 @@ import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/hooks/AuthProvider";
 import { api } from "@/lib/api";
 import { getHomeRouteForRole } from "@/lib/roles";
+import {
+  isOpenLearnerRole,
+  openLearnerPostAuthPath,
+  safeInternalRedirect,
+} from "@/lib/learnerFlows";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,11 +39,7 @@ export default function Login() {
   const { user, loading, applySession } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const requestedRedirect = searchParams.get("redirect");
-  const redirectTo =
-    requestedRedirect?.startsWith("/") && !requestedRedirect.startsWith("//")
-      ? requestedRedirect
-      : null;
+  const redirectTo = safeInternalRedirect(searchParams.get("redirect"));
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -51,8 +52,11 @@ export default function Login() {
   });
 
   if (user && !loading) {
-    const home = getHomeRouteForRole((user as { role?: string }).role);
-    return <Navigate to={redirectTo || home} replace />;
+    const role = (user as { role?: string }).role;
+    const home = isOpenLearnerRole(role)
+      ? openLearnerPostAuthPath(redirectTo)
+      : redirectTo || getHomeRouteForRole(role);
+    return <Navigate to={home} replace />;
   }
 
   const finishLogin = async (auth: { token: string; user: unknown }) => {
@@ -63,7 +67,11 @@ export default function Login() {
     // and Back does not return to /login (which would bounce to dashboard again).
     const nextUser = await applySession(auth.token, auth.user);
     toast.success("Signed in successfully!");
-    navigate(redirectTo || getHomeRouteForRole(nextUser.role), { replace: true });
+    const role = nextUser.role;
+    const dest = isOpenLearnerRole(role)
+      ? openLearnerPostAuthPath(redirectTo)
+      : redirectTo || getHomeRouteForRole(role);
+    navigate(dest, { replace: true });
   };
 
   const onSubmit = async (values: FormValues) => {
@@ -108,7 +116,7 @@ export default function Login() {
               Sign in to Skylent
             </h1>
             <p className="mt-2 text-sm text-white/55">
-              Email/password or Google — for learners and webinar accounts.
+              Open learners see only webinars and programs they have paid for.
             </p>
           </div>
 

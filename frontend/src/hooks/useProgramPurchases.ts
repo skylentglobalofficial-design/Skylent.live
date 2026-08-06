@@ -54,3 +54,26 @@ export function usePurchaseProgram() {
     },
   });
 }
+
+/** Purchased program + full curriculum for the in-dashboard learner player */
+export function useProgramLearn(slug?: string) {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ["program-learn", slug, user?.id || user?._id],
+    queryFn: async () => {
+      const { data } = await api.get(`/programs/${slug}/learn`);
+      const payload = data as {
+        enrollment: Omit<ProgramEnrollment, "program">;
+        program: PublicProgramApi;
+      };
+      return {
+        enrollment: payload.enrollment,
+        program: toCourse(payload.program),
+      };
+    },
+    enabled: Boolean(user && slug),
+    staleTime: 30_000,
+    retry: false,
+  });
+}

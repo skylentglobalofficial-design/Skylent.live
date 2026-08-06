@@ -53,11 +53,12 @@ export default function WebinarPaymentReturn() {
 
         setPassCode(data?.registrationCode || null);
         setState("success");
-        setMessage("Payment successful! Redirecting to your dashboard…");
-        toast.success("Payment successful");
+        setMessage("Payment successful! Opening your unlocked webinars…");
+        toast.success("Payment successful — webinar unlocked");
 
         window.setTimeout(() => {
-          if (!cancelled) navigate("/dashboard", { replace: true });
+          // Webinar purchase flow only (not programs)
+          if (!cancelled) navigate("/lms/webinars", { replace: true });
         }, 1500);
       } catch (error: any) {
         if (cancelled) return;

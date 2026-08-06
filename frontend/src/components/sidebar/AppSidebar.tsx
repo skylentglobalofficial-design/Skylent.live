@@ -139,13 +139,15 @@ export const sidebardata: { sections: NavSection[] } = {
           title: "Certificate Courses",
           url: "/lms/certificate-courses",
           icon: Award,
-          roles: ["student", "open_student", "teacher", "admin"],
+          // College / cert LMS offerings — not public paid programs
+          roles: ["student", "teacher", "admin"],
         },
         {
           title: "My Certificates",
           url: "/lms/my-certificates",
           icon: BadgeCheck,
-          roles: ["student", "open_student"],
+          // Open learners use My Programs; college students keep cert path
+          roles: ["student"],
         },
         {
           title: "Webinars",

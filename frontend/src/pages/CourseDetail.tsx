@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate, Navigate, useSearchParams } from "react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Layout from "@/components/Layout";
+import { useAuth } from "@/hooks/AuthProvider";
 import { useCourseBySlug } from "@/hooks/useCourses";
 import { useMyProgramEnrollments } from "@/hooks/useProgramPurchases";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,15 +35,24 @@ const CourseDetail = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { user, loading: authLoading } = useAuth();
   const { course, isLoading, isError } = useCourseBySlug(slug);
   const { data: enrollments } = useMyProgramEnrollments();
   const [expandedModule, setExpandedModule] = useState<string | null>(null);
   const [enquiryOpen, setEnquiryOpen] = useState(false);
-  const [purchaseOpen, setPurchaseOpen] = useState(
-    () => searchParams.get("purchase") === "1"
-  );
+  const [purchaseOpen, setPurchaseOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<{ planName: string; price: number } | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>("overview");
+
+  // After login/register redirect: /courses/:slug?purchase=1&plan=… → open buy dialog once session is ready
+  useEffect(() => {
+    if (authLoading || isLoading) return;
+    if (searchParams.get("purchase") !== "1") return;
+    if (!course || !isPublicCourse(course)) return;
+    const alreadyEnrolled = enrollments?.some((e) => e.programId === course.id);
+    if (alreadyEnrolled) return;
+    setPurchaseOpen(true);
+  }, [authLoading, isLoading, searchParams, course, enrollments]);
 
   if (isLoading) {
     return (
@@ -110,6 +120,16 @@ const CourseDetail = () => {
         ? { planName: nextPlan.plan_name, price: nextPlan.price }
         : null
     );
+
+    // Not signed in → go straight to login, return here with ?purchase=1 after sign-in
+    if (!authLoading && !user) {
+      const returnPath = `/courses/${course.slug}?purchase=1${
+        nextPlan?.plan_name ? `&plan=${encodeURIComponent(nextPlan.plan_name)}` : ""
+      }`;
+      navigate(`/login?redirect=${encodeURIComponent(returnPath)}`);
+      return;
+    }
+
     setPurchaseOpen(true);
   };
 
@@ -196,7 +216,7 @@ const CourseDetail = () => {
                     <p className="text-xs uppercase tracking-[0.18em] text-[#ff8068]">Learning plans</p>
                     <h3 className="font-semibold text-white text-lg mt-1">Interested in this programme?</h3>
                     <p className="text-sm text-white/60 mt-2">
-                      Register or sign in first, then choose a learning plan and complete your purchase.
+                      Sign in with your open learner account, then choose a plan and complete purchase.
                     </p>
                   </div>
                   <Button size="lg" className="w-full text-base py-6 gap-2 bg-[#ff6545] hover:bg-[#ed5638] text-white rounded-xl shadow-[0_8px_25px_rgba(255,101,69,0.25)]" onClick={() => canPurchase ? openPurchase() : setEnquiryOpen(true)}>

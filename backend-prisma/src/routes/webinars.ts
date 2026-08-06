@@ -24,6 +24,7 @@ import {
   markAttendance,
   listMyWebinarRegistrations,
   listMyPurchases,
+  resolveWebinarRegistrationAccess,
 } from "../services/webinar.service.js";
 import {
   confirmMockPayment,
@@ -260,6 +261,32 @@ router.post(
         slug,
         email: req.body.email,
         mobile: req.body.mobile,
+      });
+      res.json({ status: "success", data });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/**
+ * Resolve current user's registration for a webinar (signed-in open learners).
+ * paid → library; resume_payment → checkout; new → collect missing details.
+ */
+router.get(
+  "/webinars/:slug/my-access",
+  authenticate,
+  requireRole(UserRole.OPEN_STUDENT, UserRole.STUDENT, UserRole.SUPER_ADMIN),
+  validate({ params: slugParams }),
+  async (req, res, next) => {
+    try {
+      const { slug } = req.params as { slug: string };
+      const profile = await getUserProfile(req.user!.id);
+      const data = await resolveWebinarRegistrationAccess({
+        slug,
+        userId: req.user!.id,
+        email: profile.email,
+        mobile: profile.phone || undefined,
       });
       res.json({ status: "success", data });
     } catch (error) {

@@ -1,6 +1,22 @@
 import { createContext, useState, useEffect, useContext, useCallback } from "react";
-import { api, clearAuthSession, getAuthToken, normalizeAuthUser } from "@/lib/api";
+import {
+  api,
+  AUTH_USER_KEY,
+  clearAuthSession,
+  getAuthToken,
+  normalizeAuthUser,
+} from "@/lib/api";
 import type { academicYear, user } from "@/types";
+
+function readCachedUser(): user | null {
+  try {
+    const raw = localStorage.getItem(AUTH_USER_KEY);
+    if (!raw) return null;
+    return normalizeAuthUser(JSON.parse(raw)) as user;
+  } catch {
+    return null;
+  }
+}
 
 type AuthContextValue = {
   user: user | null;
@@ -44,8 +60,12 @@ async function fetchCurrentYear(): Promise<academicYear | null> {
 }
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
-  const [user, setUser] = useState<user | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Hydrate immediately from localStorage so webinar payment → dashboard
+  // does not flash logged-out / bounce to /login before profile loads.
+  const [user, setUser] = useState<user | null>(() =>
+    getAuthToken() ? readCachedUser() : null
+  );
+  const [loading, setLoading] = useState(() => Boolean(getAuthToken()));
   const [year, setYear] = useState<academicYear | null>(null);
 
   const refreshSession = useCallback(async () => {
@@ -63,6 +83,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         profileRes.data?.user ?? profileRes.data
       ) as user;
       setUser(profileUser);
+      // Keep local cache in sync
+      try {
+        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(profileUser));
+      } catch {
+        /* ignore quota */
+      }
 
       if (shouldSkipAcademicYears(profileUser?.role)) {
         setYear(null);
@@ -71,9 +97,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
     } catch (error) {
       console.log(error);
-      clearAuthSession();
-      setUser(null);
-      setYear(null);
+      // Only wipe session on hard auth failure (no token / 401). Keep cache if
+      // we still have a token — network blips should not force re-login.
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      if (status === 401 || status === 403) {
+        clearAuthSession();
+        setUser(null);
+        setYear(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -89,7 +120,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     if (shouldSkipAcademicYears(nextUser?.role)) {
       setYear(null);
     } else {
-      setYear(await fetchCurrentYear());
+      try {
+        setYear(await fetchCurrentYear());
+      } catch {
+        setYear(null);
+      }
     }
     setLoading(false);
     return nextUser;

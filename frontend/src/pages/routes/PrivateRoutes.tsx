@@ -56,7 +56,12 @@ const PrivateRoutes = () => {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    const redirect = `${location.pathname}${location.search || ""}`;
+    const loginTo =
+      redirect && redirect !== "/"
+        ? `/login?redirect=${encodeURIComponent(redirect)}`
+        : "/login";
+    return <Navigate to={loginTo} replace />;
   }
 
   // Independent certification learners / platform super admins are not tied to org years.

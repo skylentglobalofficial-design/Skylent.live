@@ -583,8 +583,44 @@ export async function listMyPublicProgramEnrollments(userId: string) {
 
   return enrollments.map(({ program, ...enrollment }) => ({
     ...enrollment,
-    program: serializeProgram(program, true),
+    // Full curriculum for the learner library (modules + lessons for in-app player)
+    program: serializeProgram(program, false),
   }));
+}
+
+/**
+ * Enrolled open-learner / student access to a purchased program for the
+ * in-dashboard player (modules, lessons, videos, resources).
+ */
+export async function getMyEnrolledProgramForLearning(
+  userId: string,
+  slug: string
+) {
+  const program = await prisma.publicProgram.findFirst({
+    where: { slug, status: "published" },
+    select: selectProgram,
+  });
+  if (!program) throw ApiError.notFound("Program not found");
+
+  const enrollment = await prisma.publicProgramEnrollment.findUnique({
+    where: {
+      programId_userId: {
+        programId: program.id,
+        userId,
+      },
+    },
+  });
+
+  if (!enrollment || enrollment.status !== PublicProgramEnrollmentStatus.PAID) {
+    throw ApiError.forbidden(
+      "Purchase this program to access the learning content in your dashboard"
+    );
+  }
+
+  return {
+    enrollment,
+    program: serializeProgram(program, false),
+  };
 }
 
 export async function purchasePublicProgram(input: {

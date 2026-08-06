@@ -5,8 +5,8 @@ import {
   Clock,
   ExternalLink,
   History,
+  Lock,
   Radio,
-  UserRound,
   Video,
 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -23,17 +23,18 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 
 type MyRegistration = {
   id: string;
   status: string;
+  accessUnlocked?: boolean;
   registrationCode?: string;
   fullName: string;
   email: string;
@@ -45,6 +46,15 @@ type MyRegistration = {
 };
 
 type WebinarPhase = "live" | "upcoming" | "past";
+
+/** Paid webinar access — join only after payment success */
+const PAID_STATUSES = new Set(["PAID", "ATTENDED", "CREDITS_UNLOCKED"]);
+
+function isWebinarUnlocked(registration?: MyRegistration | null) {
+  if (!registration) return false;
+  if (registration.accessUnlocked === true) return true;
+  return PAID_STATUSES.has(String(registration.status || "").toUpperCase());
+}
 
 function getWebinarPhase(webinar: DBWebinar): WebinarPhase {
   if (webinar.status === "LIVE") return "live";
@@ -64,6 +74,12 @@ function formatWebinarDate(startsAt: string) {
   });
 }
 
+function phaseLabel(phase: WebinarPhase) {
+  if (phase === "live") return "Live now";
+  if (phase === "past") return "Ended";
+  return "Upcoming";
+}
+
 function WebinarCard({
   webinar,
   registration,
@@ -74,75 +90,156 @@ function WebinarCard({
   onRegister: (webinar: DBWebinar) => void;
 }) {
   const phase = getWebinarPhase(webinar);
-  const description = webinar.description || webinar.subtitle;
+  const description = webinar.subtitle || webinar.description;
+  const unlocked = isWebinarUnlocked(registration);
+  const pendingPayment =
+    registration &&
+    !unlocked &&
+    String(registration.status).toUpperCase() === "PENDING_PAYMENT";
+  const priceLabel =
+    typeof webinar.priceInr !== "number"
+      ? "—"
+      : webinar.priceInr === 0
+        ? "Free"
+        : `₹${webinar.priceInr.toLocaleString("en-IN")}`;
+
+  // One status chip only — avoid Unlocked + Paid + Status: paid clutter
+  const accessChip = unlocked
+    ? { label: "Paid", className: "bg-emerald-500/12 text-emerald-700 ring-emerald-500/25 dark:text-emerald-400" }
+    : pendingPayment
+      ? { label: "Payment due", className: "bg-amber-500/12 text-amber-800 ring-amber-500/25 dark:text-amber-400" }
+      : registration
+        ? { label: "Locked", className: "bg-muted text-muted-foreground ring-border" }
+        : { label: "Locked", className: "bg-muted text-muted-foreground ring-border" };
 
   return (
-    <article className="flex flex-col rounded-lg border border-border bg-card p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="line-clamp-2 font-semibold leading-snug text-foreground">
-            {webinar.title}
-          </h3>
-          {webinar.speakerName && (
-            <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-              <UserRound className="h-3.5 w-3.5" />
-              {webinar.speakerName}
-              {webinar.speakerTitle ? `, ${webinar.speakerTitle}` : ""}
-            </p>
-          )}
-        </div>
-        <Badge
-          variant={phase === "past" ? "outline" : phase === "live" ? "destructive" : "secondary"}
-          className="shrink-0 capitalize"
-        >
-          {phase === "live" ? "Live now" : phase}
-        </Badge>
-      </div>
-
-      {description && (
-        <p className="mt-4 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
-          {description}
-        </p>
+    <article
+      className={cn(
+        "group flex h-full flex-col rounded-2xl border bg-card shadow-sm transition hover:shadow-md",
+        unlocked ? "border-emerald-500/20" : "border-border"
       )}
+    >
+      {/* Top: title + single chips row */}
+      <div className="flex flex-1 flex-col gap-4 p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+              <span
+                className={cn(
+                  "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ring-1 ring-inset",
+                  phase === "live"
+                    ? "bg-red-500/12 text-red-600 ring-red-500/25"
+                    : phase === "past"
+                      ? "bg-muted text-muted-foreground ring-border"
+                      : "bg-[#ff6545]/10 text-[#ff6545] ring-[#ff6545]/20"
+                )}
+              >
+                {phaseLabel(phase)}
+              </span>
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset",
+                  accessChip.className
+                )}
+              >
+                {unlocked ? null : <Lock className="h-3 w-3" />}
+                {accessChip.label}
+              </span>
+            </div>
+            <h3 className="text-base font-semibold leading-snug tracking-tight text-foreground line-clamp-2">
+              {webinar.title}
+            </h3>
+            {webinar.speakerName ? (
+              <p className="mt-1.5 truncate text-sm text-muted-foreground">
+                {webinar.speakerName}
+                {webinar.speakerTitle ? (
+                  <span className="text-muted-foreground/70"> · {webinar.speakerTitle}</span>
+                ) : null}
+              </p>
+            ) : null}
+          </div>
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ff6545]/10 text-[#ff6545]">
+            <Video className="h-5 w-5" />
+          </div>
+        </div>
 
-      <div className="mt-4 space-y-2 border-t border-border pt-4 text-xs text-muted-foreground">
-        <p className="flex items-center gap-2">
-          <CalendarDays className="h-3.5 w-3.5 text-[#ff6545]" />
-          {formatWebinarDate(webinar.startsAt)}
-        </p>
-        <p className="flex items-center gap-2">
-          <Clock className="h-3.5 w-3.5 text-[#ff6545]" />
-          {webinar.durationMinutes} minutes
-          <span className="ml-auto font-medium text-foreground">
-            {typeof webinar.priceInr !== "number"
-              ? "Price unavailable"
-              : webinar.priceInr === 0
-                ? "Free"
-                : `₹${webinar.priceInr}`}
+        {description ? (
+          <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+            {description}
+          </p>
+        ) : null}
+
+        {/* Meta — single clean row */}
+        <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/70 pt-4 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <CalendarDays className="h-3.5 w-3.5 text-[#ff6545]" />
+            {formatWebinarDate(webinar.startsAt)}
           </span>
-        </p>
+          <span className="inline-flex items-center gap-1.5">
+            <Clock className="h-3.5 w-3.5 text-[#ff6545]" />
+            {webinar.durationMinutes} min
+          </span>
+          <span className="ml-auto font-semibold tabular-nums text-foreground">{priceLabel}</span>
+        </div>
       </div>
 
-      <div className="flex items-center gap-2 pt-4">
-        {registration ? (
-          <Badge variant="outline" className="h-9 px-3 capitalize">
-            {registration.status.replace(/_/g, " ").toLowerCase()}
-          </Badge>
-        ) : phase === "past" ? (
-          <span className="text-xs text-muted-foreground">Registration closed</span>
-        ) : (
-          <Button size="sm" onClick={() => onRegister(webinar)}>
-            Register
+      {/* Footer CTA — one primary action */}
+      <div className="border-t border-border/70 bg-muted/20 px-5 py-3.5">
+        {!registration && phase === "past" && (
+          <p className="text-center text-sm text-muted-foreground">Registration closed</p>
+        )}
+
+        {!registration && phase !== "past" && (
+          <Button
+            className="h-10 w-full gap-2 rounded-xl bg-[#ff6545] text-white hover:bg-[#ed5638]"
+            onClick={() => onRegister(webinar)}
+          >
+            <Lock className="h-4 w-4" />
+            {webinar.priceInr === 0 ? "Register free" : `Unlock · ${priceLabel}`}
           </Button>
         )}
 
-        {registration && webinar.zoomJoinUrl && phase !== "past" && (
-          <Button asChild size="sm" className="ml-auto">
+        {pendingPayment && (
+          <Button
+            className="h-10 w-full gap-2 rounded-xl bg-[#ff6545] text-white hover:bg-[#ed5638]"
+            onClick={() => onRegister(webinar)}
+          >
+            <Lock className="h-4 w-4" />
+            Complete payment
+          </Button>
+        )}
+
+        {registration && !unlocked && !pendingPayment && phase !== "past" && (
+          <Button
+            variant="outline"
+            className="h-10 w-full gap-2 rounded-xl"
+            onClick={() => onRegister(webinar)}
+          >
+            <Lock className="h-4 w-4" />
+            Unlock with payment
+          </Button>
+        )}
+
+        {unlocked && webinar.zoomJoinUrl && phase !== "past" && (
+          <Button
+            asChild
+            className="h-10 w-full gap-2 rounded-xl bg-[#ff6545] text-white hover:bg-[#ed5638]"
+          >
             <a href={webinar.zoomJoinUrl} target="_blank" rel="noreferrer">
-              <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
-              Join
+              <ExternalLink className="h-4 w-4" />
+              Join webinar
             </a>
           </Button>
+        )}
+
+        {unlocked && !webinar.zoomJoinUrl && phase !== "past" && (
+          <p className="text-center text-sm text-muted-foreground">
+            Join link appears when the host goes live
+          </p>
+        )}
+
+        {unlocked && phase === "past" && (
+          <p className="text-center text-sm text-muted-foreground">Session ended · access recorded</p>
         )}
       </div>
     </article>
@@ -169,7 +266,7 @@ function WebinarGrid({
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
       {webinars.map((webinar) => (
         <WebinarCard
           key={webinar.id}
@@ -242,9 +339,13 @@ export default function MyWebinars() {
     [registrations]
   );
 
-  const registeredWebinars = registrations
+  // Only paid/unlocked webinars in "My Registered"
+  const paidRegistrations = registrations.filter((r) => isWebinarUnlocked(r));
+  const unlockedWebinars = paidRegistrations
     .map((registration) => registration.webinar)
     .filter((webinar): webinar is NonNullable<MyRegistration["webinar"]> => Boolean(webinar));
+
+  const pendingRegistrations = registrations.filter((r) => !isWebinarUnlocked(r));
 
   const sortedWebinars = useMemo(
     () =>
@@ -265,7 +366,8 @@ export default function MyWebinars() {
       <div>
         <h1 className="text-3xl font-bold text-foreground">Webinars</h1>
         <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-          Track your registrations and browse every upcoming and past Skylent session.
+          Your paid seats first. Webinar payment never unlocks programs — buy programs separately under
+          My Programs.
         </p>
       </div>
 
@@ -273,10 +375,10 @@ export default function MyWebinars() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg text-foreground">
             <Video className="h-5 w-5 text-[#ff6545]" />
-            My Registered Webinars
+            My unlocked webinars
           </CardTitle>
           <CardDescription>
-            Your reserved sessions, access links, and registration status.
+            Sessions you have paid for. Join link appears only after successful payment.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -284,23 +386,47 @@ export default function MyWebinars() {
             <p className="py-10 text-center text-sm text-muted-foreground">Loading...</p>
           ) : (
             <WebinarGrid
-              webinars={registeredWebinars}
+              webinars={unlockedWebinars}
               registrationsByWebinar={registrationsByWebinar}
-              emptyText="You have not registered for a webinar yet. Browse the available sessions below."
+              emptyText="No paid webinars yet. Register and pay for a session below to unlock access."
               onRegister={openRegistration}
             />
           )}
         </CardContent>
       </Card>
 
+      {pendingRegistrations.length > 0 && (
+        <Card className="border-amber-500/25 bg-card shadow-sm">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg text-foreground">
+              <Lock className="h-5 w-5 text-amber-600" />
+              Pending payment
+            </CardTitle>
+            <CardDescription>
+              You started registration but have not paid yet — these webinars stay locked.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <WebinarGrid
+              webinars={pendingRegistrations
+                .map((r) => r.webinar)
+                .filter((w): w is NonNullable<MyRegistration["webinar"]> => Boolean(w))}
+              registrationsByWebinar={registrationsByWebinar}
+              emptyText=""
+              onRegister={openRegistration}
+            />
+          </CardContent>
+        </Card>
+      )}
+
       <Card className="border-border bg-card shadow-sm">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg text-foreground">
             <Radio className="h-5 w-5 text-[#ff6545]" />
-            All Webinars
+            Browse webinars
           </CardTitle>
           <CardDescription>
-            Upcoming, live, and completed webinars managed by Skylent.
+            Upcoming and past sessions. Locked until you pay the registration fee.
           </CardDescription>
         </CardHeader>
         <CardContent>

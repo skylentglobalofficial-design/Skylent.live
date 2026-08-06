@@ -51,6 +51,7 @@ import PlatformProgramBuilder from "@/pages/platform/PlatformProgramBuilder";
 import WebinarPaymentReturn from "@/pages/WebinarPaymentReturn";
 import MyWebinars from "@/pages/lms/MyWebinars";
 import MyPrograms from "@/pages/lms/MyPrograms";
+import ProgramLearn from "@/pages/lms/ProgramLearn";
 import SkylentWalletPage from "@/pages/account/Wallet";
 import PurchaseHistory from "@/pages/account/PurchaseHistory";
 import LearnerSettings from "@/pages/account/LearnerSettings";
@@ -192,6 +193,10 @@ export const router = createBrowserRouter([
           {
             path: "lms/programs",
             element: <MyPrograms />,
+          },
+          {
+            path: "lms/programs/:slug",
+            element: <ProgramLearn />,
           },
           {
             path: "account/wallet",

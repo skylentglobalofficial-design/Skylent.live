@@ -117,6 +117,7 @@ export default function WebinarRegistrationModal({
   const navigate = useNavigate();
   const [step, setStep] = useState<Step>("form");
   const [submitting, setSubmitting] = useState(false);
+  const [bootstrapping, setBootstrapping] = useState(false);
   const [otp, setOtp] = useState("");
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [registrationId, setRegistrationId] = useState<string | null>(null);
@@ -135,7 +136,10 @@ export default function WebinarRegistrationModal({
   } | null>(null);
   const [resendIn, setResendIn] = useState(0);
   const isAuthenticatedLearner =
-    user?.role === "open_student" || user?.role === "OPEN_STUDENT";
+    user?.role === "open_student" ||
+    user?.role === "OPEN_STUDENT" ||
+    user?.role === "student" ||
+    user?.role === "STUDENT";
   const usesExistingAccount = viaGoogle || isAuthenticatedLearner;
 
   const form = useForm<RegistrationFormValues>({
@@ -145,24 +149,128 @@ export default function WebinarRegistrationModal({
 
   useEffect(() => {
     if (!open) return;
-    setStep("form");
-    setOtp("");
-    setChallengeId(null);
-    setRegistrationId(null);
-    setTicketData(null);
-    setResendIn(0);
-    setViaGoogle(false);
-    setGoogleAuthToken(null);
-    form.reset({
-      ...registrationDefaults,
-      fullName: user?.name || "",
-      email: user?.email || "",
-      mobileNumber: user?.phone || "",
-      ...initialValues,
-      password: "",
-      confirmPassword: "",
-    });
-  }, [open, form, initialValues, user]);
+
+    let cancelled = false;
+
+    const bootstrap = async () => {
+      setStep("form");
+      setOtp("");
+      setChallengeId(null);
+      setRegistrationId(null);
+      setTicketData(null);
+      setResendIn(0);
+      setViaGoogle(false);
+      setGoogleAuthToken(null);
+      form.reset({
+        ...registrationDefaults,
+        fullName: user?.name || "",
+        email: user?.email || "",
+        mobileNumber: user?.phone || "",
+        ...initialValues,
+        password: "",
+        confirmPassword: "",
+      });
+
+      // Signed-in learner: resolve existing registration before showing full form
+      if (
+        user &&
+        (user.role === "open_student" ||
+          user.role === "OPEN_STUDENT" ||
+          user.role === "student" ||
+          user.role === "STUDENT")
+      ) {
+        setBootstrapping(true);
+        try {
+          const { data } = await api.get(`/webinars/${webinarSlug}/my-access`);
+          if (cancelled) return;
+
+          if (data?.state === "paid") {
+            toast.success("You already paid for this webinar", {
+              description: data.registrationCode
+                ? `Pass #${data.registrationCode}`
+                : "Opening your webinar library",
+            });
+            onOpenChange(false);
+            navigate("/lms/webinars", { replace: true });
+            return;
+          }
+
+          if (data?.state === "resume_payment" && data.registrationId) {
+            const pre = data.prefill || {};
+            const filled = {
+              ...registrationDefaults,
+              fullName: pre.fullName || user.name || "",
+              email: pre.email || user.email || "",
+              mobileNumber: pre.mobile || user.phone || "",
+              collegeName: pre.collegeName || "",
+              graduationYear: pre.graduationYear || "2026",
+              currentStatus: pre.currentStatus || "Student",
+              password: "",
+              confirmPassword: "",
+            };
+            form.reset(filled);
+            setRegistrationId(data.registrationId);
+
+            if (data.detailsComplete) {
+              // Normalize status to PENDING_PAYMENT then open checkout
+              try {
+                const { data: regData } = await api.post(
+                  `/webinars/${webinarSlug}/register`,
+                  {
+                    fullName: filled.fullName,
+                    email: filled.email,
+                    mobile: filled.mobileNumber,
+                    collegeName: filled.collegeName,
+                    graduationYear: filled.graduationYear,
+                    currentStatus: filled.currentStatus,
+                  }
+                );
+                if (cancelled) return;
+                setRegistrationId(regData.registration.id);
+              } catch {
+                // Keep existing registrationId if resume update fails
+              }
+              if (cancelled) return;
+              setStep("payment");
+              toast.message("Continue to payment", {
+                description: "You already started this registration",
+              });
+            } else {
+              // Need college / phone / etc.
+              setStep("form");
+              toast.message("Complete a few details", {
+                description: "Then continue to payment for this webinar",
+              });
+            }
+            return;
+          }
+
+          if (data?.state === "new" && data.prefill) {
+            form.reset({
+              ...registrationDefaults,
+              fullName: data.prefill.fullName || user.name || "",
+              email: data.prefill.email || user.email || "",
+              mobileNumber: data.prefill.mobile || user.phone || "",
+              collegeName: data.prefill.collegeName || "",
+              graduationYear: data.prefill.graduationYear || "2026",
+              currentStatus: data.prefill.currentStatus || "Student",
+              password: "",
+              confirmPassword: "",
+            });
+          }
+        } catch {
+          // Fall through to normal form if resolve fails
+        } finally {
+          if (!cancelled) setBootstrapping(false);
+        }
+      }
+    };
+
+    void bootstrap();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, form, initialValues, user, webinarSlug, navigate, onOpenChange]);
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -286,13 +394,20 @@ export default function WebinarRegistrationModal({
       }
 
       if (checkData?.available === false && checkData?.reason === "ALREADY_REGISTERED") {
+        // Already paid — do not re-register
         setTicketData({
-          fullName: checkData.fullName,
-          email: checkData.email,
-          collegeName: checkData.collegeName,
+          fullName: checkData.fullName || values.fullName,
+          email: checkData.email || values.email,
+          collegeName: checkData.collegeName || values.collegeName,
           ticketId: checkData.registrationCode,
           status: checkData.status,
         });
+        if (isAuthenticatedLearner) {
+          toast.success("You already paid for this webinar");
+          onOpenChange(false);
+          navigate("/lms/webinars", { replace: true });
+          return;
+        }
         setStep("success");
         toast.info("You are already registered for this webinar", {
           description: `Pass #${checkData.registrationCode}`,
@@ -303,6 +418,52 @@ export default function WebinarRegistrationModal({
       if (checkData?.available === false) {
         toast.error(checkData.message || "Registration is not available");
         return;
+      }
+
+      // Resume unpaid registration — skip OTP when signed in; jump to payment if details complete
+      if (checkData?.resumable && checkData?.registrationId) {
+        if (checkData.fullName) {
+          form.setValue("fullName", checkData.fullName);
+        }
+        if (checkData.collegeName) {
+          form.setValue("collegeName", checkData.collegeName);
+        }
+        if (checkData.graduationYear) {
+          form.setValue("graduationYear", checkData.graduationYear);
+        }
+        if (checkData.currentStatus) {
+          form.setValue("currentStatus", checkData.currentStatus);
+        }
+
+        const detailsOk =
+          Boolean(values.fullName?.trim()) &&
+          Boolean(values.email?.trim()) &&
+          Boolean(values.mobileNumber?.trim()) &&
+          Boolean(values.collegeName?.trim()) &&
+          Boolean(values.graduationYear?.trim()) &&
+          Boolean(values.currentStatus?.trim());
+
+        if (isAuthenticatedLearner && detailsOk) {
+          // Ensure registration is linked/updated then pay
+          await createRegistration(values);
+          return;
+        }
+
+        if (!isAuthenticatedLearner && detailsOk && checkData.needsPayment) {
+          // Guest with existing pending reg — still need OTP once if not authenticated
+          // but if already PENDING_PAYMENT they verified before; allow resume to payment
+          if (
+            checkData.status === "PENDING_PAYMENT" ||
+            checkData.status === "OTP_VERIFIED"
+          ) {
+            setRegistrationId(checkData.registrationId);
+            setStep("payment");
+            toast.message("Continue to payment", {
+              description: "We found your earlier registration",
+            });
+            return;
+          }
+        }
       }
 
       if (isAuthenticatedLearner) {
@@ -377,54 +538,72 @@ export default function WebinarRegistrationModal({
     }
   };
 
-  const signInFromPayment = async (paid: {
-    token?: string;
-    user?: unknown;
-    registrationCode?: string;
-    status?: string;
-    needsPassword?: boolean;
-  }) => {
-    if (paid?.token && paid?.user) {
-      await applySession(paid.token, paid.user);
+  const signInFromPayment = async (paid: Record<string, unknown> | null | undefined) => {
+    if (!paid || typeof paid !== "object") return false;
+    const token =
+      (typeof paid.token === "string" && paid.token) ||
+      (typeof (paid as { data?: { token?: string } }).data?.token === "string"
+        ? (paid as { data: { token: string } }).data.token
+        : "");
+    const rawUser =
+      paid.user ??
+      (paid as { data?: { user?: unknown } }).data?.user ??
+      null;
+    if (token && rawUser) {
+      await applySession(token, rawUser);
+      return true;
+    }
+    // Already signed in as open learner — keep existing session
+    if (isAuthenticatedLearner && user) {
       return true;
     }
     return false;
   };
 
   const finishAfterPayment = async (
-    paid: {
-      registrationCode?: string;
-      status?: string;
-      needsPassword?: boolean;
-      token?: string;
-      user?: unknown;
-    },
+    paid: Record<string, unknown> | null | undefined,
     fallbackCode: string
   ) => {
     const values = form.getValues();
-    const code = paid.registrationCode || fallbackCode;
+    const code =
+      (typeof paid?.registrationCode === "string" && paid.registrationCode) ||
+      fallbackCode;
+    const status =
+      (typeof paid?.status === "string" && paid.status) || "PAID";
     setTicketData({
       fullName: values.fullName,
       email: values.email,
       collegeName: values.collegeName,
       ticketId: code,
-      status: paid.status || "PAID",
+      status,
     });
 
     const signedIn = await signInFromPayment(paid);
     setStep("success");
-    toast.success("Seat reserved");
+    toast.success("Seat reserved — webinar unlocked in your library");
     if (signedIn) {
       window.setTimeout(() => {
         onOpenChange(false);
-        navigate("/dashboard", { replace: true });
-      }, 1000);
+        // Webinar flow only — do not mix with programs
+        navigate("/lms/webinars", { replace: true });
+      }, 800);
+    } else {
+      toast.message("Sign in to open your library", {
+        description: "Use the email and password from registration",
+      });
     }
   };
 
   const goToDashboard = () => {
     onOpenChange(false);
-    navigate("/dashboard", { replace: true });
+    // Prefer private library when session exists; otherwise login with return path
+    if (user || isAuthenticatedLearner) {
+      navigate("/dashboard", { replace: true });
+    } else {
+      navigate(`/login?redirect=${encodeURIComponent("/dashboard")}`, {
+        replace: true,
+      });
+    }
   };
 
   const handlePay = async () => {
@@ -535,7 +714,7 @@ export default function WebinarRegistrationModal({
   };
 
   const titleByStep: Record<Step, string> = {
-    form: "Register for Webinar",
+    form: usesExistingAccount ? "Confirm webinar details" : "Register for Webinar",
     otp: "Verify mobile OTP",
     payment: "Complete payment",
     success: "Registration Confirmed!",
@@ -550,16 +729,27 @@ export default function WebinarRegistrationModal({
             <span>Exclusive Live Webinar · ₹{priceInr}</span>
           </div>
           <DialogTitle className="text-2xl font-semibold tracking-tight text-white">
-            {titleByStep[step]}
+            {bootstrapping ? "Checking your registration…" : titleByStep[step]}
           </DialogTitle>
           <DialogDescription className="text-sm text-white/60">
-            {step === "success"
-              ? "Save your official entry pass below."
-              : webinarTitle}
+            {bootstrapping
+              ? "Looking up your account for this webinar"
+              : step === "success"
+                ? "Save your official entry pass below."
+                : webinarTitle}
           </DialogDescription>
         </DialogHeader>
 
-        {step === "form" && (
+        {bootstrapping && (
+          <div className="flex flex-col items-center justify-center gap-3 py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-[#ff6545]" />
+            <p className="text-sm text-white/55">
+              Checking if you already registered or paid…
+            </p>
+          </div>
+        )}
+
+        {!bootstrapping && step === "form" && (
           <form onSubmit={form.handleSubmit(sendOtp)} className="space-y-4 mt-2">
             {!usesExistingAccount && (
               <div className="space-y-3 pb-1">
@@ -578,8 +768,8 @@ export default function WebinarRegistrationModal({
             {usesExistingAccount && (
               <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200/90">
                 {viaGoogle
-                  ? "Google details loaded. Add phone & college, then verify OTP."
-                  : "Signed-in details loaded. Confirm the remaining fields to continue."}
+                  ? "Google details loaded. Add phone & college, then continue to payment."
+                  : "You are signed in. Confirm phone, college and status — if you already registered unpaid, we will take you to payment."}
               </div>
             )}
 
@@ -786,7 +976,7 @@ export default function WebinarRegistrationModal({
           </form>
         )}
 
-        {step === "otp" && (
+        {!bootstrapping && step === "otp" && (
           <div className="space-y-5 mt-2">
             <p className="text-sm text-white/65">
               Enter the 6-digit code sent to your phone
@@ -846,7 +1036,7 @@ export default function WebinarRegistrationModal({
           </div>
         )}
 
-        {step === "payment" && (
+        {!bootstrapping && step === "payment" && (
           <div className="space-y-5 mt-2">
             <div className="rounded-2xl border border-white/10 bg-black/40 p-4 space-y-3">
               <div className="flex items-center justify-between text-sm">
@@ -890,7 +1080,7 @@ export default function WebinarRegistrationModal({
           </div>
         )}
 
-        {step === "success" && ticketData && (
+        {!bootstrapping && step === "success" && ticketData && (
           <div className="space-y-5 pt-2">
             <div className="relative rounded-2xl border border-[#ff6545]/30 bg-gradient-to-br from-[#181116] via-[#0d0f17] to-[#07080c] p-6 shadow-xl space-y-4">
               <div className="flex items-center justify-between border-b border-white/10 pb-4">

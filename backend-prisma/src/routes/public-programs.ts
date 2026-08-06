@@ -5,6 +5,7 @@ import { authenticate, requireRole, validate } from "../middleware/index.js";
 import {
   createPublicProgram,
   deletePublicProgram,
+  getMyEnrolledProgramForLearning,
   getPublicProgramBySlug,
   listMyPublicProgramEnrollments,
   listAdminPrograms,
@@ -151,6 +152,25 @@ router.get(
       res.json({
         status: "success",
         data: await listMyPublicProgramEnrollments(req.user!.id),
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/** In-dashboard learner player: full curriculum if purchased */
+router.get(
+  "/programs/:slug/learn",
+  authenticate,
+  requireRole(UserRole.OPEN_STUDENT, UserRole.STUDENT),
+  validate({ params: slugParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const { slug } = req.params as { slug: string };
+      res.json({
+        status: "success",
+        data: await getMyEnrolledProgramForLearning(req.user!.id, slug),
       });
     } catch (error) {
       next(error);
