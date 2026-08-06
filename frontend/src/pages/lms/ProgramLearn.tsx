@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
+import { toast } from "sonner";
 import {
   ArrowLeft,
   BookOpen,
@@ -21,35 +22,34 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-
-function getYoutubeId(url: string) {
-  const match = url.match(
-    /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/
-  );
-  return match?.[1] ?? null;
-}
+import { getYoutubeId, PROGRAM_MIN_WATCH_PCT } from "@/lib/youtube";
 
 function isDirectVideo(url: string) {
   return /\.(mp4|webm|ogg)(\?|$)/i.test(url) || url.includes("blob:");
 }
 
-function progressKey(programId: string) {
-  return `skylent_program_progress_${programId}`;
+/** Stable lesson key — do not use floating DB lesson ids that can drift across fetches. */
+function lessonKeyOf(programId: string, moduleIndex: number, lessonIndex: number) {
+  return `${programId}:m${moduleIndex}:l${lessonIndex}`;
 }
 
-function loadCompleted(programId: string): Set<string> {
+function progressStorageKey(programId: string) {
+  return `skylent_program_progress_v2_${programId}`;
+}
+
+function loadCompleted(programId: string): string[] {
   try {
-    const raw = localStorage.getItem(progressKey(programId));
-    if (!raw) return new Set();
+    const raw = localStorage.getItem(progressStorageKey(programId));
+    if (!raw) return [];
     const parsed = JSON.parse(raw) as string[];
-    return new Set(Array.isArray(parsed) ? parsed : []);
+    return Array.isArray(parsed) ? parsed.filter((k) => typeof k === "string") : [];
   } catch {
-    return new Set();
+    return [];
   }
 }
 
-function saveCompleted(programId: string, ids: Set<string>) {
-  localStorage.setItem(progressKey(programId), JSON.stringify([...ids]));
+function saveCompleted(programId: string, keys: string[]) {
+  localStorage.setItem(progressStorageKey(programId), JSON.stringify(keys));
 }
 
 type FlatLesson = {
@@ -60,11 +60,29 @@ type FlatLesson = {
   lessonIndex: number;
 };
 
+declare global {
+  interface Window {
+    YT?: {
+      Player: new (
+        el: string | HTMLElement,
+        opts: Record<string, unknown>
+      ) => {
+        getDuration: () => number;
+        getCurrentTime: () => number;
+        getPlayerState?: () => number;
+        destroy: () => void;
+      };
+    };
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
 export default function ProgramLearn() {
   const { slug = "" } = useParams<{ slug: string }>();
   const { data, isLoading, isError, error } = useProgramLearn(slug);
   const program = data?.program;
   const enrollment = data?.enrollment;
+  const programId = program?.id || "";
 
   const flatLessons = useMemo<FlatLesson[]>(() => {
     if (!program) return [];
@@ -72,7 +90,7 @@ export default function ProgramLearn() {
     program.modules.forEach((mod, moduleIndex) => {
       mod.lessons.forEach((lesson, lessonIndex) => {
         rows.push({
-          key: lesson.id || `${mod.id}-${lessonIndex}`,
+          key: lessonKeyOf(program.id, moduleIndex, lessonIndex),
           module: mod,
           lesson,
           moduleIndex,
@@ -83,39 +101,104 @@ export default function ProgramLearn() {
     return rows;
   }, [program]);
 
+  // Array state so React always re-renders when course progress changes
+  const [completedKeys, setCompletedKeys] = useState<string[]>([]);
   const [selectedKey, setSelectedKey] = useState("");
-  const [completed, setCompleted] = useState<Set<string>>(() => new Set());
+  const [watchPct, setWatchPct] = useState(0);
+
+  const completedSet = useMemo(() => new Set(completedKeys), [completedKeys]);
+
+  const nativeVideoRef = useRef<HTMLVideoElement | null>(null);
+  const ytHostRef = useRef<HTMLDivElement | null>(null);
+  const ytPlayerRef = useRef<{
+    getDuration: () => number;
+    getCurrentTime: () => number;
+    destroy: () => void;
+  } | null>(null);
+  const heartbeatRef = useRef<number | null>(null);
+  const completedKeysRef = useRef<string[]>([]);
+  const selectedKeyRef = useRef("");
 
   useEffect(() => {
-    if (!program?.id) return;
-    setCompleted(loadCompleted(program.id));
-  }, [program?.id]);
+    completedKeysRef.current = completedKeys;
+  }, [completedKeys]);
 
+  useEffect(() => {
+    selectedKeyRef.current = selectedKey;
+  }, [selectedKey]);
+
+  // Load saved progress once program is known
+  useEffect(() => {
+    if (!programId) return;
+    setCompletedKeys(loadCompleted(programId));
+  }, [programId]);
+
+  // Pick first incomplete lecture
   useEffect(() => {
     if (!flatLessons.length) return;
     if (selectedKey && flatLessons.some((row) => row.key === selectedKey)) return;
-    // Prefer first incomplete lesson
     const next =
-      flatLessons.find((row) => !completed.has(row.key)) || flatLessons[0];
+      flatLessons.find((row) => !completedSet.has(row.key)) || flatLessons[0];
     setSelectedKey(next.key);
-  }, [flatLessons, selectedKey, completed]);
+  }, [flatLessons, selectedKey, completedSet]);
 
-  const selected = flatLessons.find((row) => row.key === selectedKey) || flatLessons[0];
-  const completedCount = flatLessons.filter((row) => completed.has(row.key)).length;
-  const progressPct =
-    flatLessons.length === 0
-      ? 0
-      : Math.round((completedCount / flatLessons.length) * 100);
+  // Reset per-lecture watch meter when switching lectures
+  useEffect(() => {
+    setWatchPct(0);
+  }, [selectedKey]);
 
-  const markComplete = (key: string) => {
-    if (!program?.id) return;
-    setCompleted((prev) => {
-      const next = new Set(prev);
-      next.add(key);
-      saveCompleted(program.id, next);
-      return next;
-    });
-  };
+  const selected =
+    flatLessons.find((row) => row.key === selectedKey) || flatLessons[0];
+
+  const completedCount = useMemo(
+    () => flatLessons.filter((row) => completedSet.has(row.key)).length,
+    [flatLessons, completedSet]
+  );
+
+  const courseProgressPct = useMemo(() => {
+    if (flatLessons.length === 0) return 0;
+    return Math.round((completedCount / flatLessons.length) * 100);
+  }, [completedCount, flatLessons.length]);
+
+  const markComplete = useCallback(
+    (key: string, opts?: { fromWatch?: boolean }) => {
+      if (!programId || !key) return;
+
+      setCompletedKeys((prev) => {
+        if (prev.includes(key)) return prev;
+        const next = [...prev, key];
+        saveCompleted(programId, next);
+        return next;
+      });
+
+      // Toast after state schedule so UI update is not blocked
+      queueMicrotask(() => {
+        if (opts?.fromWatch) {
+          toast.success(`Watched ${PROGRAM_MIN_WATCH_PCT}%+ — lecture complete`);
+        } else {
+          toast.success("Lecture marked complete");
+        }
+      });
+    },
+    [programId]
+  );
+
+  /** Called from video timers — uses refs so intervals never go stale */
+  const handleWatchPct = useCallback(
+    (pct: number, lessonKey: string) => {
+      if (selectedKeyRef.current !== lessonKey) return;
+      const clamped = Math.min(100, Math.max(0, pct));
+      setWatchPct(clamped);
+
+      if (
+        clamped >= PROGRAM_MIN_WATCH_PCT &&
+        !completedKeysRef.current.includes(lessonKey)
+      ) {
+        markComplete(lessonKey, { fromWatch: true });
+      }
+    },
+    [markComplete]
+  );
 
   const goNext = () => {
     if (!selected) return;
@@ -124,6 +207,158 @@ export default function ProgramLearn() {
     const next = flatLessons[idx + 1];
     if (next) setSelectedKey(next.key);
   };
+
+  const videoUrl = selected?.lesson.video_url?.trim() || "";
+  const ytId = videoUrl ? getYoutubeId(videoUrl) : null;
+  const directVideo = Boolean(videoUrl && !ytId && isDirectVideo(videoUrl));
+  const embedOther = Boolean(videoUrl && !ytId && !directVideo);
+  const showWatchMeter = Boolean(ytId || directVideo);
+
+  // HTML5 video → course progress at 90%
+  useEffect(() => {
+    const videoEl = nativeVideoRef.current;
+    if (!videoEl || !selected || !directVideo) return;
+    const lessonKey = selected.key;
+
+    const onTimeUpdate = () => {
+      if (!videoEl.duration || !Number.isFinite(videoEl.duration) || videoEl.duration <= 0) {
+        return;
+      }
+      const pct = (videoEl.currentTime / videoEl.duration) * 100;
+      handleWatchPct(pct, lessonKey);
+    };
+    const onEnded = () => handleWatchPct(100, lessonKey);
+
+    videoEl.addEventListener("timeupdate", onTimeUpdate);
+    videoEl.addEventListener("ended", onEnded);
+    return () => {
+      videoEl.removeEventListener("timeupdate", onTimeUpdate);
+      videoEl.removeEventListener("ended", onEnded);
+    };
+  }, [selected?.key, directVideo, handleWatchPct]);
+
+  // YouTube IFrame API → course progress at 90%
+  useEffect(() => {
+    if (!selected || !ytId) return;
+    const lessonKey = selected.key;
+    let cancelled = false;
+
+    const clearHeartbeat = () => {
+      if (heartbeatRef.current != null) {
+        window.clearInterval(heartbeatRef.current);
+        heartbeatRef.current = null;
+      }
+    };
+
+    const destroyPlayer = () => {
+      clearHeartbeat();
+      if (ytPlayerRef.current?.destroy) {
+        try {
+          ytPlayerRef.current.destroy();
+        } catch {
+          /* ignore */
+        }
+        ytPlayerRef.current = null;
+      }
+    };
+
+    const startPolling = (player: {
+      getDuration: () => number;
+      getCurrentTime: () => number;
+    }) => {
+      clearHeartbeat();
+      heartbeatRef.current = window.setInterval(() => {
+        if (cancelled) return;
+        try {
+          const duration = Number(player.getDuration?.()) || 0;
+          const current = Number(player.getCurrentTime?.()) || 0;
+          // Duration is 0 until metadata loads / playback starts
+          if (!duration || duration < 1) return;
+          const pct = (current / duration) * 100;
+          handleWatchPct(pct, lessonKey);
+        } catch {
+          /* destroyed */
+        }
+      }, 1000);
+    };
+
+    const mountPlayer = () => {
+      if (cancelled || !window.YT?.Player) return;
+      const host = ytHostRef.current;
+      if (!host) return;
+
+      destroyPlayer();
+      host.replaceChildren();
+
+      const mountEl = document.createElement("div");
+      mountEl.style.width = "100%";
+      mountEl.style.height = "100%";
+      host.appendChild(mountEl);
+
+      ytPlayerRef.current = new window.YT.Player(mountEl, {
+        videoId: ytId,
+        width: "100%",
+        height: "100%",
+        playerVars: {
+          rel: 0,
+          modestbranding: 1,
+          playsinline: 1,
+          enablejsapi: 1,
+          origin: window.location.origin,
+        },
+        events: {
+          onReady: (event: {
+            target: { getDuration: () => number; getCurrentTime: () => number };
+          }) => {
+            if (!cancelled) startPolling(event.target);
+          },
+          onStateChange: (event: {
+            data: number;
+            target: { getDuration: () => number; getCurrentTime: () => number };
+          }) => {
+            // 1 = playing, 0 = ended, 2 = paused
+            if (event.data === 1) {
+              startPolling(event.target);
+            }
+            if (event.data === 0) {
+              handleWatchPct(100, lessonKey);
+            }
+          },
+        },
+      });
+    };
+
+    const ensureApi = () => {
+      if (window.YT?.Player) {
+        mountPlayer();
+        return;
+      }
+      const existing = document.getElementById("youtube-iframe-api");
+      if (!existing) {
+        const tag = document.createElement("script");
+        tag.id = "youtube-iframe-api";
+        tag.src = "https://www.youtube.com/iframe_api";
+        document.body.appendChild(tag);
+      }
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        try {
+          prev?.();
+        } catch {
+          /* ignore */
+        }
+        if (!cancelled) mountPlayer();
+      };
+    };
+
+    const t = window.setTimeout(ensureApi, 30);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+      destroyPlayer();
+    };
+  }, [selected?.key, ytId, handleWatchPct]);
 
   if (isLoading) {
     return (
@@ -151,9 +386,6 @@ export default function ProgramLearn() {
         <div className="rounded-2xl border border-dashed border-border px-6 py-16 text-center">
           <BookOpen className="mx-auto h-10 w-10 text-muted-foreground/40" />
           <p className="mt-4 text-sm font-medium text-foreground">{message}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Purchase this program from My Programs to unlock modules and lessons.
-          </p>
           <Button asChild className="mt-6 bg-[#ff6545] text-white hover:bg-[#ed5638]">
             <Link to="/lms/programs">Go to My Programs</Link>
           </Button>
@@ -162,14 +394,8 @@ export default function ProgramLearn() {
     );
   }
 
-  const videoUrl = selected?.lesson.video_url?.trim() || "";
-  const ytId = videoUrl ? getYoutubeId(videoUrl) : null;
-  const directVideo = videoUrl && !ytId && isDirectVideo(videoUrl);
-  const embedOther = videoUrl && !ytId && !directVideo;
-
   return (
     <div className="flex min-h-[calc(100vh-4rem)] flex-col bg-background lg:flex-row">
-      {/* Curriculum sidebar */}
       <aside className="flex w-full flex-col border-b border-border bg-muted/25 lg:w-[320px] lg:shrink-0 lg:border-b-0 lg:border-r">
         <div className="space-y-3 border-b border-border p-4">
           <Button asChild variant="ghost" size="sm" className="-ml-2 h-8 px-2 text-muted-foreground">
@@ -190,17 +416,26 @@ export default function ProgramLearn() {
           </div>
           <div>
             <div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
-              <span>Progress</span>
-              <span className="font-medium tabular-nums text-foreground">{progressPct}%</span>
+              <span>Course progress</span>
+              <span className="font-semibold tabular-nums text-foreground">
+                {courseProgressPct}%
+              </span>
             </div>
-            <Progress value={progressPct} className="h-1.5" />
+            <Progress
+              key={`course-progress-${completedCount}-${flatLessons.length}`}
+              value={courseProgressPct}
+              className="h-1.5"
+            />
             <p className="mt-1.5 text-[11px] text-muted-foreground">
-              {completedCount} of {flatLessons.length} lessons complete
+              {completedCount} of {flatLessons.length} lectures complete
+            </p>
+            <p className="mt-1 text-[10px] text-muted-foreground/80">
+              Videos auto-complete after {PROGRAM_MIN_WATCH_PCT}% watched
             </p>
           </div>
         </div>
 
-        <ScrollArea className="flex-1 max-h-[40vh] lg:max-h-none">
+        <ScrollArea className="max-h-[40vh] flex-1 lg:max-h-none">
           <div className="space-y-4 p-3 pb-6">
             {program.modules.length === 0 ? (
               <p className="px-2 py-6 text-center text-sm text-muted-foreground">
@@ -208,7 +443,7 @@ export default function ProgramLearn() {
               </p>
             ) : (
               program.modules.map((mod, moduleIndex) => (
-                <div key={mod.id}>
+                <div key={`${program.id}-mod-${moduleIndex}`}>
                   <div className="mb-1.5 flex items-center gap-2 px-2">
                     <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#ff6545]/10 text-[11px] font-bold text-[#ff6545]">
                       {moduleIndex + 1}
@@ -222,10 +457,11 @@ export default function ProgramLearn() {
                   </p>
                   <ul className="space-y-0.5">
                     {mod.lessons.map((lesson, lessonIndex) => {
-                      const key = lesson.id || `${mod.id}-${lessonIndex}`;
+                      const key = lessonKeyOf(program.id, moduleIndex, lessonIndex);
                       const active = key === selected?.key;
-                      const done = completed.has(key);
+                      const done = completedSet.has(key);
                       const hasVideo = Boolean(lesson.video_url?.trim());
+                      const isYt = hasVideo && Boolean(getYoutubeId(lesson.video_url));
                       return (
                         <li key={key}>
                           <button
@@ -235,7 +471,7 @@ export default function ProgramLearn() {
                               "flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2.5 text-left transition",
                               active
                                 ? "bg-[#ff6545]/12 text-foreground ring-1 ring-[#ff6545]/25"
-                                : "hover:bg-muted/80 text-muted-foreground hover:text-foreground"
+                                : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
                             )}
                           >
                             <span className="mt-0.5 shrink-0">
@@ -256,9 +492,15 @@ export default function ProgramLearn() {
                               <span className="block text-sm font-medium leading-snug">
                                 {lesson.title}
                               </span>
-                              {lesson.video_url ? (
+                              {hasVideo ? (
                                 <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-                                  <Video className="h-3 w-3" /> Video lesson
+                                  <Video className="h-3 w-3" />
+                                  {isYt ? "YouTube lecture" : "Video lecture"}
+                                  {done ? " · Done" : ""}
+                                </span>
+                              ) : done ? (
+                                <span className="mt-0.5 text-[11px] text-emerald-600 dark:text-emerald-400">
+                                  Complete
                                 </span>
                               ) : null}
                             </span>
@@ -266,11 +508,6 @@ export default function ProgramLearn() {
                         </li>
                       );
                     })}
-                    {mod.lessons.length === 0 ? (
-                      <li className="px-2.5 py-2 text-xs text-muted-foreground">
-                        No lessons in this module yet
-                      </li>
-                    ) : null}
                   </ul>
                 </div>
               ))
@@ -279,7 +516,6 @@ export default function ProgramLearn() {
         </ScrollArea>
       </aside>
 
-      {/* Player / content */}
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="border-b border-border px-4 py-3 sm:px-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -288,21 +524,24 @@ export default function ProgramLearn() {
                 <Badge variant="outline" className="border-[#ff6545]/25 text-[#ff6545]">
                   Module {(selected?.moduleIndex ?? 0) + 1}
                 </Badge>
-                {selected && completed.has(selected.key) ? (
+                {selected && completedSet.has(selected.key) ? (
                   <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-400">
                     Completed
                   </Badge>
                 ) : null}
+                {showWatchMeter && selected && !completedSet.has(selected.key) ? (
+                  <Badge variant="outline" className="tabular-nums text-muted-foreground">
+                    Watched {Math.round(watchPct)}% / {PROGRAM_MIN_WATCH_PCT}%
+                  </Badge>
+                ) : null}
               </div>
               <h2 className="mt-2 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-                {selected?.lesson.title || "Select a lesson"}
+                {selected?.lesson.title || "Select a lecture"}
               </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {selected?.module.title}
-              </p>
+              <p className="mt-1 text-sm text-muted-foreground">{selected?.module.title}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {selected && !completed.has(selected.key) ? (
+              {selected && !completedSet.has(selected.key) ? (
                 <Button
                   variant="outline"
                   size="sm"
@@ -312,43 +551,51 @@ export default function ProgramLearn() {
                   <CheckCircle2 className="h-4 w-4" /> Mark complete
                 </Button>
               ) : null}
-              {selected && flatLessons.findIndex((r) => r.key === selected.key) < flatLessons.length - 1 ? (
+              {selected &&
+              flatLessons.findIndex((r) => r.key === selected.key) <
+                flatLessons.length - 1 ? (
                 <Button
                   size="sm"
                   onClick={goNext}
                   className="gap-1.5 bg-[#ff6545] text-white hover:bg-[#ed5638]"
                 >
-                  Next lesson
+                  Next lecture
                 </Button>
               ) : null}
             </div>
           </div>
+          {showWatchMeter && selected && !completedSet.has(selected.key) ? (
+            <div className="mt-3 max-w-md">
+              <div className="mb-1 flex justify-between text-[10px] text-muted-foreground">
+                <span>Watch progress (this lecture)</span>
+                <span className="tabular-nums">{Math.round(watchPct)}%</span>
+              </div>
+              <Progress value={Math.min(100, watchPct)} className="h-1" />
+            </div>
+          ) : null}
         </div>
 
         <div className="flex-1 space-y-5 p-4 sm:p-6">
-          {/* Video stage */}
           <div className="overflow-hidden rounded-2xl border border-border bg-black shadow-lg">
             <div className="relative aspect-video w-full bg-[#0a0b10]">
               {!selected ? (
                 <div className="flex h-full items-center justify-center text-sm text-white/50">
-                  Choose a lesson from the sidebar
+                  Choose a lecture from the sidebar
                 </div>
               ) : ytId ? (
-                <iframe
-                  key={ytId + selected.key}
-                  title={selected.lesson.title}
-                  src={`https://www.youtube.com/embed/${ytId}?rel=0&modestbranding=1`}
-                  className="absolute inset-0 h-full w-full border-0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
+                <div
+                  ref={ytHostRef}
+                  key={`yt-${selected.key}-${ytId}`}
+                  className="absolute inset-0 h-full w-full"
                 />
               ) : directVideo ? (
                 <video
                   key={selected.key}
+                  ref={nativeVideoRef}
                   src={videoUrl}
                   controls
                   className="absolute inset-0 h-full w-full"
-                  onEnded={() => markComplete(selected.key)}
+                  playsInline
                 />
               ) : embedOther && videoUrl ? (
                 <iframe
@@ -364,21 +611,20 @@ export default function ProgramLearn() {
                   <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/5 ring-1 ring-white/10">
                     <FileText className="h-7 w-7 text-white/40" />
                   </div>
-                  <p className="text-sm font-medium text-white/80">Reading lesson</p>
+                  <p className="text-sm font-medium text-white/80">Reading lecture</p>
                   <p className="max-w-sm text-xs text-white/45">
-                    No video is attached to this lesson. Read the notes and resources below.
+                    No YouTube/video on this lecture. Use Mark complete when finished.
                   </p>
                 </div>
               )}
             </div>
           </div>
 
-          {/* Lesson body */}
           <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
             <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
               <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 <BookOpen className="h-4 w-4 text-[#ff6545]" />
-                Lesson notes
+                Lecture notes
               </h3>
               {selected?.lesson.content ? (
                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
@@ -386,7 +632,7 @@ export default function ProgramLearn() {
                 </p>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  No written notes for this lesson yet. Watch the video and use any linked resources.
+                  No written notes for this lecture yet.
                 </p>
               )}
             </div>
@@ -402,17 +648,28 @@ export default function ProgramLearn() {
                   </a>
                 </Button>
               ) : (
-                <p className="text-xs text-muted-foreground">No extra files for this lesson.</p>
+                <p className="text-xs text-muted-foreground">No extra files for this lecture.</p>
               )}
-
+              {ytId && videoUrl ? (
+                <Button asChild variant="outline" className="w-full justify-start gap-2">
+                  <a href={videoUrl} target="_blank" rel="noreferrer">
+                    <Video className="h-4 w-4" />
+                    Open on YouTube
+                    <ExternalLink className="ml-auto h-3.5 w-3.5 opacity-50" />
+                  </a>
+                </Button>
+              ) : null}
               <div className="space-y-2 border-t border-border pt-3 text-xs text-muted-foreground">
                 <p className="flex items-center gap-1.5">
                   <Layers3 className="h-3.5 w-3.5 text-[#ff6545]" />
-                  {program.modules.length} modules
+                  {program.modules.length} modules · {flatLessons.length} lectures
                 </p>
                 <p className="flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 text-[#ff6545]" />
                   {program.duration || "Self-paced"}
+                </p>
+                <p className="font-medium text-foreground">
+                  Course: {courseProgressPct}% complete
                 </p>
               </div>
             </div>

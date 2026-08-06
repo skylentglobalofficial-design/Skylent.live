@@ -51,6 +51,7 @@ import {
   cleanUploadUrl,
   notifyUploadsNotConfigured,
 } from "@/lib/uploads";
+import { getYoutubeId, isYouTubeUrl, youtubeEmbedUrl } from "@/lib/youtube";
 import type { ProgramRow } from "./PlatformPrograms";
 
 type ConfirmState =
@@ -195,23 +196,6 @@ function normalizeLesson(raw: unknown): LessonForm {
     duration: String(row.duration || ""),
     links: normalizeLinks(row.links),
   };
-}
-
-function isYouTubeUrl(value: string) {
-  try {
-    const url = new URL(value.trim());
-    const host = url.hostname.toLowerCase().replace(/^www\./, "");
-    if (!["youtube.com", "m.youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) {
-      return false;
-    }
-    return host === "youtu.be"
-      ? url.pathname.length > 1
-      : url.searchParams.has("v") ||
-          url.pathname.startsWith("/embed/") ||
-          url.pathname.startsWith("/shorts/");
-  } catch {
-    return false;
-  }
 }
 
 function moduleCountOf(items: CurriculumItem[]) {
@@ -2028,21 +2012,43 @@ function LessonEditor({
 
       <div className="h-px bg-border/60" />
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label className="text-sm font-medium text-foreground">
-          YouTube Video URL
+          YouTube video URL
         </Label>
         <Input
           value={lesson.videoUrl}
           onChange={(e) => onChange({ videoUrl: e.target.value })}
-          placeholder="https://youtube.com/watch?v=..."
+          placeholder="https://www.youtube.com/watch?v=… or youtu.be/… or /shorts/…"
           className="h-11"
         />
+        <p className="text-xs text-muted-foreground">
+          Learners watch this in the dashboard player. Progress auto-completes after{" "}
+          <span className="font-medium text-foreground">90%</span> watched.
+        </p>
         {youtubeDetected && (
-          <p className="flex items-center gap-1.5 text-xs text-emerald-500">
+          <p className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="h-3.5 w-3.5" />
-            YouTube link detected
+            YouTube link detected — preview below
           </p>
+        )}
+        {lesson.videoUrl.trim() && !youtubeDetected && (
+          <p className="text-xs text-amber-600 dark:text-amber-400">
+            Not a recognized YouTube URL. Use youtube.com/watch, youtu.be, embed, or shorts links.
+          </p>
+        )}
+        {youtubeDetected && getYoutubeId(lesson.videoUrl) && (
+          <div className="overflow-hidden rounded-xl border border-border bg-black shadow-sm">
+            <div className="relative aspect-video w-full">
+              <iframe
+                title="YouTube preview"
+                src={youtubeEmbedUrl(getYoutubeId(lesson.videoUrl)!)}
+                className="absolute inset-0 h-full w-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+          </div>
         )}
       </div>
 
