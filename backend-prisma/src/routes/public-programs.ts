@@ -6,8 +6,10 @@ import {
   createPublicProgram,
   deletePublicProgram,
   getPublicProgramBySlug,
+  listMyPublicProgramEnrollments,
   listAdminPrograms,
   listPublicPrograms,
+  purchasePublicProgram,
   updatePublicProgram,
 } from "../services/public-program.service.js";
 
@@ -134,6 +136,47 @@ router.get(
     try {
       const { slug } = req.params as { slug: string };
       res.json({ status: "success", data: await getPublicProgramBySlug(slug) });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/programs/me",
+  authenticate,
+  requireRole(UserRole.OPEN_STUDENT, UserRole.STUDENT),
+  async (req, res, next) => {
+    try {
+      res.json({
+        status: "success",
+        data: await listMyPublicProgramEnrollments(req.user!.id),
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/programs/:slug/purchase",
+  authenticate,
+  requireRole(UserRole.OPEN_STUDENT, UserRole.STUDENT),
+  validate({
+    params: slugParamsSchema,
+    body: z.object({ planName: z.string().trim().min(1).max(120).optional() }),
+  }),
+  async (req, res, next) => {
+    try {
+      const { slug } = req.params as { slug: string };
+      res.status(201).json({
+        status: "success",
+        data: await purchasePublicProgram({
+          slug,
+          userId: req.user!.id,
+          planName: req.body.planName,
+        }),
+      });
     } catch (error) {
       next(error);
     }

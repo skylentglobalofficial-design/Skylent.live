@@ -541,10 +541,11 @@ model User {
   feePaymentsRecorded    StudentFeePayment[]     @relation("FeePaymentRecorder")
 
   // Webinar acquisition funnel
-  wallet               Wallet?
-  webinarRegistrations WebinarRegistration[]
-  webinarsCreated      Webinar[]             @relation("WebinarCreator")
-  attendanceMarked     WebinarAttendance[]   @relation("AttendanceMarker")
+  wallet                   Wallet?
+  webinarRegistrations     WebinarRegistration[]
+  webinarsCreated          Webinar[]                 @relation("WebinarCreator")
+  attendanceMarked         WebinarAttendance[]       @relation("AttendanceMarker")
+  publicProgramEnrollments PublicProgramEnrollment[]
 
   @@index([organizationId])
   @@index([batchId])
@@ -1811,10 +1812,38 @@ model PublicProgram {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  modules PublicProgramModule[]
+  modules     PublicProgramModule[]
+  enrollments PublicProgramEnrollment[]
 
   @@index([status, sortOrder])
   @@map("public_programs")
+}
+
+enum PublicProgramEnrollmentStatus {
+  PENDING_PAYMENT
+  PAID
+  CANCELLED
+  REFUNDED
+}
+
+model PublicProgramEnrollment {
+  id          String                        @id @default(uuid())
+  programId   String
+  userId      String
+  planName    String?
+  amountInr   Int
+  status      PublicProgramEnrollmentStatus @default(PENDING_PAYMENT)
+  purchasedAt DateTime?
+  createdAt   DateTime                      @default(now())
+  updatedAt   DateTime                      @updatedAt
+
+  program PublicProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([programId, userId])
+  @@index([userId, status])
+  @@index([programId, status])
+  @@map("public_program_enrollments")
 }
 
 model PublicProgramModule {

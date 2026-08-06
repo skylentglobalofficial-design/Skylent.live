@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams, Link, useNavigate, Navigate } from "react-router";
+import { useParams, Link, useNavigate, Navigate, useSearchParams } from "react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
@@ -17,9 +17,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Layout from "@/components/Layout";
-import { useAuth } from "@/hooks/AuthProvider";
 import { useCourseBySlug } from "@/hooks/useCourses";
-import { useEnrollments, useEnroll } from "@/hooks/useEnrollments";
+import { useMyProgramEnrollments } from "@/hooks/useProgramPurchases";
 import { Skeleton } from "@/components/ui/skeleton";
 import StickyCTA from "@/components/StickyCTA";
 import ProgramEnquiryDialog from "@/components/ProgramEnquiryDialog";
@@ -27,19 +26,22 @@ import SEO from "@/components/SEO";
 import { isPublicCourse } from "@/lib/publicCourses";
 import { resolveSavedLabs } from "@/lib/labs";
 import AuroraBackdrop from "@/components/AuroraBackdrop";
+import ProgramPurchaseDialog from "@/components/program/ProgramPurchaseDialog";
 
 type DetailTab = "overview" | "curriculum" | "labs" | "certificate";
 
 const CourseDetail = () => {
   const { slug } = useParams<{ slug: string }>();
-  const { user } = useAuth();
-  const role = user?.role ?? "guest";
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { course, isLoading, isError } = useCourseBySlug(slug);
-  const { data: enrollments } = useEnrollments();
-  const enrollMutation = useEnroll();
+  const { data: enrollments } = useMyProgramEnrollments();
   const [expandedModule, setExpandedModule] = useState<string | null>(null);
   const [enquiryOpen, setEnquiryOpen] = useState(false);
+  const [purchaseOpen, setPurchaseOpen] = useState(
+    () => searchParams.get("purchase") === "1"
+  );
+  const [selectedPlan, setSelectedPlan] = useState<{ planName: string; price: number } | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>("overview");
 
   if (isLoading) {
@@ -67,7 +69,7 @@ const CourseDetail = () => {
 
   if (!course || !isPublicCourse(course)) return <Navigate to="/programs" replace />;
 
-  const enrolled = enrollments?.some((e) => e.course_id === course.id);
+  const enrolled = enrollments?.some((e) => e.programId === course.id);
   const plans = course.pricing_plans ?? [];
   // Only show plans configured in Super Admin — no hardcoded fallbacks
   const displayPlans = plans.map((plan) => ({
@@ -86,10 +88,33 @@ const CourseDetail = () => {
   const publishedLabs = resolveSavedLabs(course, course.labs).filter((lab) => lab.status === "published");
   const certificate = course.certificate;
 
+  const defaultPlan =
+    displayPlans.find((plan) => plan.is_popular) ??
+    [...displayPlans].sort((a, b) => a.price - b.price)[0];
+  const returnPlanName = searchParams.get("plan");
+  const returnPlan = returnPlanName
+    ? displayPlans.find((plan) => plan.plan_name === returnPlanName)
+    : undefined;
+  const purchasePlan =
+    selectedPlan ??
+    (returnPlan
+      ? { planName: returnPlan.plan_name, price: returnPlan.price }
+      : null);
+  const canPurchase =
+    Boolean(defaultPlan) || typeof course.starting_price === "number";
+
+  const openPurchase = (plan?: (typeof displayPlans)[number]) => {
+    const nextPlan = plan ?? defaultPlan;
+    setSelectedPlan(
+      nextPlan
+        ? { planName: nextPlan.plan_name, price: nextPlan.price }
+        : null
+    );
+    setPurchaseOpen(true);
+  };
+
   const handleFreeEnroll = async () => {
-    if (role === "guest") { navigate("/login"); return; }
-    await enrollMutation.mutateAsync(course.id);
-    navigate(`/student/courses/${course.slug}/learn`);
+    openPurchase(freePlan);
   };
 
   const tabs: { key: DetailTab; label: string; icon: typeof BookOpen }[] = [
@@ -151,7 +176,7 @@ const CourseDetail = () => {
                   <h3 className="font-bold text-white text-xl mb-2">You're Enrolled!</h3>
                   <p className="text-sm text-white/60 mb-5">Pick up where you left off.</p>
                   <Button asChild size="lg" className="w-full text-base py-6 gap-2 bg-[#ff6545] hover:bg-[#ed5638] text-white rounded-xl">
-                    <Link to={`/student/courses/${course.slug}/learn`}>Continue Learning <ArrowRight className="w-5 h-5" /></Link>
+                    <Link to="/lms/programs">Open My Programs <ArrowRight className="w-5 h-5" /></Link>
                   </Button>
                 </div>
               ) : freePlan ? (
@@ -161,8 +186,8 @@ const CourseDetail = () => {
                     <h3 className="mt-2 font-semibold text-white text-2xl">Free</h3>
                     <p className="text-sm text-white/60 mt-2">Sign in to add this programme to your learning dashboard.</p>
                   </div>
-                  <Button size="lg" className="w-full text-base py-6 gap-2 bg-[#ff6545] hover:bg-[#ed5638] text-white rounded-xl shadow-[0_8px_25px_rgba(255,101,69,0.25)]" onClick={handleFreeEnroll} disabled={enrollMutation.isPending}>
-                    {enrollMutation.isPending ? "Enrolling…" : "Enroll now"} <ArrowRight className="w-5 h-5" />
+                  <Button size="lg" className="w-full text-base py-6 gap-2 bg-[#ff6545] hover:bg-[#ed5638] text-white rounded-xl shadow-[0_8px_25px_rgba(255,101,69,0.25)]" onClick={handleFreeEnroll}>
+                    Enroll now <ArrowRight className="w-5 h-5" />
                   </Button>
                 </div>
               ) : (
@@ -171,11 +196,11 @@ const CourseDetail = () => {
                     <p className="text-xs uppercase tracking-[0.18em] text-[#ff8068]">Learning plans</p>
                     <h3 className="font-semibold text-white text-lg mt-1">Interested in this programme?</h3>
                     <p className="text-sm text-white/60 mt-2">
-                      Compare the available plans below, then request the option that fits your goal.
+                      Register or sign in first, then choose a learning plan and complete your purchase.
                     </p>
                   </div>
-                  <Button size="lg" className="w-full text-base py-6 gap-2 bg-[#ff6545] hover:bg-[#ed5638] text-white rounded-xl shadow-[0_8px_25px_rgba(255,101,69,0.25)]" onClick={() => setEnquiryOpen(true)}>
-                    <GraduationCap className="w-5 h-5" /> Contact Admissions
+                  <Button size="lg" className="w-full text-base py-6 gap-2 bg-[#ff6545] hover:bg-[#ed5638] text-white rounded-xl shadow-[0_8px_25px_rgba(255,101,69,0.25)]" onClick={() => canPurchase ? openPurchase() : setEnquiryOpen(true)}>
+                    <GraduationCap className="w-5 h-5" /> {canPurchase ? "Buy program" : "Contact Admissions"}
                   </Button>
                 </div>
               )}
@@ -285,8 +310,8 @@ const CourseDetail = () => {
                               ))}
                             </ul>
                           )}
-                          <Button className="mt-6 w-full bg-[#ff6545] hover:bg-[#ed5638] text-white rounded-xl" onClick={() => setEnquiryOpen(true)}>
-                            Request plan details
+                          <Button className="mt-6 w-full bg-[#ff6545] hover:bg-[#ed5638] text-white rounded-xl" onClick={() => openPurchase(plan)}>
+                            Buy this plan
                           </Button>
                         </article>
                       ))}
@@ -465,11 +490,11 @@ const CourseDetail = () => {
           </p>
           {enrolled ? (
             <Button asChild size="lg" className="gap-2 bg-[#ff6545] hover:bg-[#ed5638] text-white rounded-xl">
-              <Link to={`/student/courses/${course.slug}/learn`}>Continue learning <ArrowRight className="w-4 h-4" /></Link>
+              <Link to="/lms/programs">Open My Programs <ArrowRight className="w-4 h-4" /></Link>
             </Button>
-          ) : isProfessional ? (
-            <Button size="lg" className="gap-2 bg-[#ff6545] hover:bg-[#ed5638] text-white rounded-xl shadow-[0_8px_25px_rgba(255,101,69,0.25)]" onClick={() => setEnquiryOpen(true)}>
-              <GraduationCap className="w-4 h-4" /> Contact admissions
+          ) : canPurchase ? (
+            <Button size="lg" className="gap-2 bg-[#ff6545] hover:bg-[#ed5638] text-white rounded-xl shadow-[0_8px_25px_rgba(255,101,69,0.25)]" onClick={() => openPurchase()}>
+              <GraduationCap className="w-4 h-4" /> Buy program
             </Button>
           ) : (
             <Button size="lg" variant="outline" className="gap-2 border-white/15 bg-white/5 text-white hover:bg-white/10 rounded-xl" onClick={() => setEnquiryOpen(true)}>
@@ -481,8 +506,20 @@ const CourseDetail = () => {
 
       {/* Sticky CTA */}
       <StickyCTA
-        onEnroll={() => freePlan ? handleFreeEnroll() : setEnquiryOpen(true)}
+        onEnroll={() => canPurchase ? openPurchase(freePlan) : setEnquiryOpen(true)}
         enrolled={enrolled}
+      />
+
+      <ProgramPurchaseDialog
+        open={purchaseOpen && !enrolled}
+        onOpenChange={setPurchaseOpen}
+        program={{
+          slug: course.slug,
+          title: course.title,
+          startingPrice: course.starting_price,
+        }}
+        plan={purchasePlan}
+        onPurchased={() => navigate("/lms/programs")}
       />
 
       {/* Program Enquiry Dialog */}

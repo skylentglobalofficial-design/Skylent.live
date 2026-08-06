@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import {
   AttendanceSource,
   OtpPurpose,
+  PublicProgramEnrollmentStatus,
   UserRole,
   WebinarRegistrationStatus,
   WebinarStatus,
@@ -862,13 +863,26 @@ export async function listMyWebinarRegistrations(input: {
   });
 }
 
-/** Learner purchase history from webinar payments + program enrollments later. */
+/** Learner purchase history across webinars and public programs. */
 export async function listMyPurchases(input: {
   userId: string;
   email?: string | null;
 }) {
-  const regs = await listMyWebinarRegistrations(input);
-  return regs
+  const [regs, programEnrollments] = await Promise.all([
+    listMyWebinarRegistrations(input),
+    prisma.publicProgramEnrollment.findMany({
+      where: {
+        userId: input.userId,
+        status: PublicProgramEnrollmentStatus.PAID,
+      },
+      orderBy: { purchasedAt: "desc" },
+      include: {
+        program: { select: { slug: true, title: true } },
+      },
+    }),
+  ]);
+
+  const webinarPurchases = regs
     .filter(
       (r) =>
         Boolean(r.paidAt) ||
@@ -888,4 +902,19 @@ export async function listMyPurchases(input: {
         webinarSlug: r.webinar.slug,
       };
     });
+
+  const programPurchases = programEnrollments.map((enrollment) => ({
+    id: enrollment.id,
+    type: "program" as const,
+    title: enrollment.program.title,
+    amountInr: enrollment.amountInr,
+    status: enrollment.status,
+    paidAt: enrollment.purchasedAt || enrollment.createdAt,
+    reference: enrollment.planName || "Program purchase",
+    programSlug: enrollment.program.slug,
+  }));
+
+  return [...webinarPurchases, ...programPurchases].sort(
+    (a, b) => new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime()
+  );
 }

@@ -137,8 +137,8 @@ export default function Dashboard() {
 
     const quickLinks = [
       {
-        label: "My Courses",
-        to: "/lms/certificate-courses",
+        label: "My Programs",
+        to: "/lms/programs",
         icon: BookOpen,
         primary: true,
       },
@@ -569,7 +569,9 @@ function normalizeDashboardStats(role: string | undefined, data: any): Dashboard
   if (role === "open_student") {
     const continueCourse = data.continueCourse;
     return {
-      registeredCourses: data.stats?.certificateCourses ?? 0,
+      registeredCourses:
+        (data.stats?.certificateCourses ?? 0) +
+        (data.stats?.purchasedPrograms ?? 0),
       averageProgress: data.stats?.averageProgress ?? 0,
       completedCourses: data.stats?.completedCourses ?? 0,
       certificatesEarned: data.stats?.certificatesEarned ?? 0,

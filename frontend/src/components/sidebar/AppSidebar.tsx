@@ -130,6 +130,12 @@ export const sidebardata: { sections: NavSection[] } = {
           roles: ["teacher"],
         },
         {
+          title: "My Programs",
+          url: "/lms/programs",
+          icon: BookOpen,
+          roles: ["open_student"],
+        },
+        {
           title: "Certificate Courses",
           url: "/lms/certificate-courses",
           icon: Award,

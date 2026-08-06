@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -22,9 +22,23 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+function authErrorMessage(error: unknown, fallback: string) {
+  const requestError = error as {
+    response?: { data?: { message?: string } };
+    message?: string;
+  };
+  return requestError.response?.data?.message || requestError.message || fallback;
+}
+
 export default function Login() {
   const { user, loading, applySession } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedRedirect = searchParams.get("redirect");
+  const redirectTo =
+    requestedRedirect?.startsWith("/") && !requestedRedirect.startsWith("//")
+      ? requestedRedirect
+      : null;
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -38,7 +52,7 @@ export default function Login() {
 
   if (user && !loading) {
     const home = getHomeRouteForRole((user as { role?: string }).role);
-    return <Navigate to={home} replace />;
+    return <Navigate to={redirectTo || home} replace />;
   }
 
   const finishLogin = async (auth: { token: string; user: unknown }) => {
@@ -49,7 +63,7 @@ export default function Login() {
     // and Back does not return to /login (which would bounce to dashboard again).
     const nextUser = await applySession(auth.token, auth.user);
     toast.success("Signed in successfully!");
-    navigate(getHomeRouteForRole(nextUser.role), { replace: true });
+    navigate(redirectTo || getHomeRouteForRole(nextUser.role), { replace: true });
   };
 
   const onSubmit = async (values: FormValues) => {
@@ -60,10 +74,8 @@ export default function Login() {
         password: values.password,
       });
       await finishLogin(auth);
-    } catch (error: any) {
-      toast.error(
-        error.response?.data?.message || error.message || "Sign in failed"
-      );
+    } catch (error: unknown) {
+      toast.error(authErrorMessage(error, "Sign in failed"));
     } finally {
       setSubmitting(false);
     }
@@ -74,10 +86,8 @@ export default function Login() {
       setSubmitting(true);
       const { data: auth } = await api.post("/auth/google", { idToken });
       await finishLogin(auth);
-    } catch (error: any) {
-      toast.error(
-        error.response?.data?.message || error.message || "Google sign-in failed"
-      );
+    } catch (error: unknown) {
+      toast.error(authErrorMessage(error, "Google sign-in failed"));
     } finally {
       setSubmitting(false);
     }
