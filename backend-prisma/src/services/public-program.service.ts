@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, PublicProgramEnrollmentStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { ApiError } from "../lib/api-error.js";
 
@@ -567,6 +567,100 @@ export async function getPublicProgramBySlug(slug: string) {
   });
   if (!program) throw ApiError.notFound("Program not found");
   return serializeProgram(program, true);
+}
+
+export async function listMyPublicProgramEnrollments(userId: string) {
+  const enrollments = await prisma.publicProgramEnrollment.findMany({
+    where: {
+      userId,
+      status: PublicProgramEnrollmentStatus.PAID,
+    },
+    orderBy: { purchasedAt: "desc" },
+    include: {
+      program: { select: selectProgram },
+    },
+  });
+
+  return enrollments.map(({ program, ...enrollment }) => ({
+    ...enrollment,
+    program: serializeProgram(program, true),
+  }));
+}
+
+export async function purchasePublicProgram(input: {
+  slug: string;
+  userId: string;
+  planName?: string;
+}) {
+  const program = await prisma.publicProgram.findFirst({
+    where: { slug: input.slug, status: "published" },
+    select: selectProgram,
+  });
+  if (!program) throw ApiError.notFound("Program not found");
+
+  const existing = await prisma.publicProgramEnrollment.findUnique({
+    where: {
+      programId_userId: {
+        programId: program.id,
+        userId: input.userId,
+      },
+    },
+  });
+  if (existing?.status === PublicProgramEnrollmentStatus.PAID) {
+    return {
+      enrollment: existing,
+      program: serializeProgram(program, true),
+      alreadyPurchased: true,
+    };
+  }
+
+  const plans = cleanPricingPlans(program.pricingPlans) ?? [];
+  const requestedPlan = input.planName?.trim();
+  const selectedPlan = requestedPlan
+    ? plans.find((plan) => plan.planName === requestedPlan)
+    : plans.find((plan) => plan.isPopular) ??
+      [...plans].sort((a, b) => a.price - b.price)[0];
+
+  if (requestedPlan && !selectedPlan) {
+    throw ApiError.badRequest("The selected learning plan is no longer available");
+  }
+
+  const amountInr = selectedPlan?.price ?? program.startingPrice;
+  if (amountInr == null || !Number.isFinite(amountInr) || amountInr < 0) {
+    throw ApiError.badRequest("Pricing has not been configured for this program");
+  }
+
+  // Real program payments are not configured yet. Match the webinar mock
+  // checkout by recording the local purchase immediately after confirmation.
+  const purchasedAt = new Date();
+  const enrollment = await prisma.publicProgramEnrollment.upsert({
+    where: {
+      programId_userId: {
+        programId: program.id,
+        userId: input.userId,
+      },
+    },
+    create: {
+      programId: program.id,
+      userId: input.userId,
+      planName: selectedPlan?.planName ?? "Standard access",
+      amountInr: Math.round(amountInr),
+      status: PublicProgramEnrollmentStatus.PAID,
+      purchasedAt,
+    },
+    update: {
+      planName: selectedPlan?.planName ?? "Standard access",
+      amountInr: Math.round(amountInr),
+      status: PublicProgramEnrollmentStatus.PAID,
+      purchasedAt,
+    },
+  });
+
+  return {
+    enrollment,
+    program: serializeProgram(program, true),
+    alreadyPurchased: false,
+  };
 }
 
 export async function createPublicProgram(input: ProgramInput) {

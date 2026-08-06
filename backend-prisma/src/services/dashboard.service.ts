@@ -3,6 +3,7 @@ import {
   AttendanceStatus,
   DayOfWeek,
   ExamStatus,
+  PublicProgramEnrollmentStatus,
   UserRole,
   PaymentStatus,
 } from "@prisma/client";
@@ -271,6 +272,13 @@ export async function getOpenStudentDashboard(input: { studentId: string }) {
     where: { studentId: input.studentId },
   });
 
+  const purchasedPrograms = await prisma.publicProgramEnrollment.count({
+    where: {
+      userId: input.studentId,
+      status: PublicProgramEnrollmentStatus.PAID,
+    },
+  });
+
   const averageProgress =
     enrollments.length > 0
       ? Math.round(
@@ -288,6 +296,7 @@ export async function getOpenStudentDashboard(input: { studentId: string }) {
     user,
     stats: {
       certificateCourses: enrollments.length,
+      purchasedPrograms,
       completedCourses,
       averageProgress,
       certificatesEarned: certificates,
