@@ -22,10 +22,22 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { getAuthToken } from "@/lib/api";
 import { getYoutubeId, PROGRAM_MIN_WATCH_PCT } from "@/lib/youtube";
 
 function isDirectVideo(url: string) {
-  return /\.(mp4|webm|ogg)(\?|$)/i.test(url) || url.includes("blob:");
+  return (
+    /\.(mp4|webm|ogg)(\?|$)/i.test(url) ||
+    url.includes("/assets/stream?") ||
+    url.includes("blob:")
+  );
+}
+
+function resolveApiAssetUrl(url: string) {
+  if (!url.startsWith("/api/")) return url;
+  if (import.meta.env.DEV) return url;
+  const base = import.meta.env.VITE_API_BASE_URL || "http://localhost:5001/api";
+  return `${base.replace(/\/api\/?$/, "")}${url}`;
 }
 
 /** Stable lesson key — do not use floating DB lesson ids that can drift across fetches. */
@@ -213,6 +225,56 @@ export default function ProgramLearn() {
   const directVideo = Boolean(videoUrl && !ytId && isDirectVideo(videoUrl));
   const embedOther = Boolean(videoUrl && !ytId && !directVideo);
   const showWatchMeter = Boolean(ytId || directVideo);
+  const protectedStream = videoUrl.includes("/assets/stream?");
+  const [playbackReady, setPlaybackReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+
+    if (!protectedStream) {
+      setPlaybackReady(false);
+      return;
+    }
+
+    const createPlaybackSession = async () => {
+      try {
+        setPlaybackReady(false);
+        const response = await fetch(
+          `/api/programs/${encodeURIComponent(slug)}/playback-session`,
+          {
+            method: "POST",
+            credentials: "include",
+            signal: controller.signal,
+            headers: {
+              Authorization: `Bearer ${getAuthToken() || ""}`,
+            },
+          }
+        );
+        if (!response.ok) {
+          throw new Error(`Playback authorization failed (${response.status})`);
+        }
+        if (!cancelled) setPlaybackReady(true);
+      } catch (error) {
+        if (!cancelled && !(error instanceof DOMException && error.name === "AbortError")) {
+          setPlaybackReady(false);
+          toast.error(error instanceof Error ? error.message : "Unable to load video");
+        }
+      }
+    };
+
+    void createPlaybackSession();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [protectedStream, slug]);
+
+  const playableVideoUrl = protectedStream
+    ? playbackReady
+      ? videoUrl
+      : ""
+    : resolveApiAssetUrl(videoUrl);
 
   // HTML5 video → course progress at 90%
   useEffect(() => {
@@ -588,15 +650,22 @@ export default function ProgramLearn() {
                   key={`yt-${selected.key}-${ytId}`}
                   className="absolute inset-0 h-full w-full"
                 />
-              ) : directVideo ? (
+              ) : directVideo && (!protectedStream || playbackReady) ? (
                 <video
                   key={selected.key}
                   ref={nativeVideoRef}
-                  src={videoUrl}
+                  src={playableVideoUrl}
                   controls
+                  controlsList="nodownload noplaybackrate"
+                  disablePictureInPicture
+                  preload="metadata"
                   className="absolute inset-0 h-full w-full"
                   playsInline
                 />
+              ) : directVideo ? (
+                <div className="flex h-full items-center justify-center text-sm text-white/60">
+                  Loading protected video…
+                </div>
               ) : embedOther && videoUrl ? (
                 <iframe
                   key={selected.key}
