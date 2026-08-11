@@ -4,7 +4,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   BookOpen,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   ClipboardList,
@@ -49,9 +48,10 @@ import {
 import { cn } from "@/lib/utils";
 import {
   cleanUploadUrl,
+  isStoredAsset,
   notifyUploadsNotConfigured,
+  uploadProgramAsset,
 } from "@/lib/uploads";
-import { getYoutubeId, isYouTubeUrl, youtubeEmbedUrl } from "@/lib/youtube";
 import type { ProgramRow } from "./PlatformPrograms";
 
 type ConfirmState =
@@ -1006,6 +1006,7 @@ export default function PlatformProgramBuilder() {
           <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6 md:p-8">
             {selection.type === "settings" && (
               <ProgramSettingsPanel
+                programId={id || ""}
                 form={form}
                 setForm={setForm}
                 onStatusChange={requestStatusChange}
@@ -1041,6 +1042,7 @@ export default function PlatformProgramBuilder() {
                 selection.lessonIndex
               ] && (
                 <LessonEditor
+                  programId={id || ""}
                   lesson={
                     form.items[selection.itemIndex].lessons[
                       selection.lessonIndex
@@ -1183,14 +1185,36 @@ function LayersIcon({ className }: { className?: string }) {
 }
 
 function ProgramSettingsPanel({
+  programId,
   form,
   setForm,
   onStatusChange,
 }: {
+  programId: string;
   form: FormState;
   setForm: React.Dispatch<React.SetStateAction<FormState>>;
   onStatusChange: (next: ProgramStatus) => void;
 }) {
+  const [uploading, setUploading] = useState<string | null>(null);
+
+  const uploadSettingAsset = async (file: File, field: "brochureUrl" | "templateUrl") => {
+    if (!programId) {
+      toast.error("Save the program before uploading files");
+      return;
+    }
+    try {
+      setUploading(field);
+      const storageKey = await uploadProgramAsset(programId, file);
+      setForm((current) => ({ ...current, [field]: storageKey }));
+      toast.success("File uploaded to R2");
+    } catch (error) {
+      const response = (error as { response?: { data?: { message?: string } } }).response;
+      toast.error(response?.data?.message || (error instanceof Error ? error.message : "Upload failed"));
+    } finally {
+      setUploading(null);
+    }
+  };
+
   return (
     <section className="space-y-6">
       <div>
@@ -1309,11 +1333,17 @@ function ProgramSettingsPanel({
         <UploadZone
           label="Brochure (PDF)"
           url={form.brochureUrl}
+          accept="application/pdf"
+          uploading={uploading === "brochureUrl"}
+          onUpload={(file) => void uploadSettingAsset(file, "brochureUrl")}
           onClear={() => setForm((c) => ({ ...c, brochureUrl: "" }))}
         />
         <UploadZone
           label="Certificate Template"
           url={form.templateUrl}
+          accept="application/pdf,image/png,image/jpeg,image/webp"
+          uploading={uploading === "templateUrl"}
+          onUpload={(file) => void uploadSettingAsset(file, "templateUrl")}
           onClear={() => setForm((c) => ({ ...c, templateUrl: "" }))}
         />
       </div>
@@ -1943,17 +1973,39 @@ function ItemEditor({
 }
 
 function LessonEditor({
+  programId,
   lesson,
   moduleTitle,
   onChange,
   onRemove,
 }: {
+  programId: string;
   lesson: LessonForm;
   moduleTitle: string;
   onChange: (patch: Partial<LessonForm>) => void;
   onRemove: () => void;
 }) {
-  const youtubeDetected = isYouTubeUrl(lesson.videoUrl);
+  const [uploading, setUploading] = useState<"video" | "pdf" | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement | null>(null);
+
+  const uploadAsset = async (file: File, kind: "video" | "pdf") => {
+    if (!programId) {
+      toast.error("Save the program before uploading files");
+      return;
+    }
+    try {
+      setUploading(kind);
+      const storageKey = await uploadProgramAsset(programId, file);
+      onChange(kind === "video" ? { videoUrl: storageKey } : { resourceUrl: storageKey });
+      toast.success(kind === "video" ? "Video uploaded to R2" : "PDF uploaded to R2");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Upload failed";
+      toast.error(message);
+    } finally {
+      setUploading(null);
+    }
+  };
 
   return (
     <section className="space-y-6">
@@ -2014,42 +2066,40 @@ function LessonEditor({
 
       <div className="space-y-2">
         <Label className="text-sm font-medium text-foreground">
-          YouTube video URL
+          Private video
         </Label>
-        <Input
-          value={lesson.videoUrl}
-          onChange={(e) => onChange({ videoUrl: e.target.value })}
-          placeholder="https://www.youtube.com/watch?v=… or youtu.be/… or /shorts/…"
-          className="h-11"
-        />
         <p className="text-xs text-muted-foreground">
-          Learners watch this in the dashboard player. Progress auto-completes after{" "}
+          Upload the video to private R2 storage. Learners watch it in the dashboard player and progress auto-completes after{" "}
           <span className="font-medium text-foreground">90%</span> watched.
         </p>
-        {youtubeDetected && (
-          <p className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            YouTube link detected — preview below
-          </p>
-        )}
-        {lesson.videoUrl.trim() && !youtubeDetected && (
-          <p className="text-xs text-amber-600 dark:text-amber-400">
-            Not a recognized YouTube URL. Use youtube.com/watch, youtu.be, embed, or shorts links.
-          </p>
-        )}
-        {youtubeDetected && getYoutubeId(lesson.videoUrl) && (
-          <div className="overflow-hidden rounded-xl border border-border bg-black shadow-sm">
-            <div className="relative aspect-video w-full">
-              <iframe
-                title="YouTube preview"
-                src={youtubeEmbedUrl(getYoutubeId(lesson.videoUrl)!)}
-                className="absolute inset-0 h-full w-full border-0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={videoInputRef}
+            type="file"
+            accept="video/mp4,video/webm,video/ogg"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void uploadAsset(file, "video");
+            }}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={uploading !== null}
+            onClick={() => videoInputRef.current?.click()}
+          >
+            {uploading === "video" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1 h-3.5 w-3.5" />}
+            {uploading === "video" ? "Uploading…" : "Upload private video"}
+          </Button>
+          {isStoredAsset(lesson.videoUrl) && (
+            <span className="text-xs text-emerald-600 dark:text-emerald-400">
+              Private R2 video attached
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="space-y-1.5">
@@ -2060,25 +2110,32 @@ function LessonEditor({
           <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-muted/15 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="text-sm font-medium">Document attached</p>
-              <a
-                href={lesson.resourceUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-0.5 flex items-center gap-1 truncate text-xs text-primary underline"
-              >
-                <ExternalLink className="h-3 w-3 shrink-0" />
-                {lesson.resourceUrl}
-              </a>
+              {isStoredAsset(lesson.resourceUrl) ? (
+                <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-emerald-600 dark:text-emerald-400">
+                  Private R2 PDF attached
+                </p>
+              ) : (
+                <a
+                  href={lesson.resourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-0.5 flex items-center gap-1 truncate text-xs text-primary underline"
+                >
+                  <ExternalLink className="h-3 w-3 shrink-0" />
+                  {lesson.resourceUrl}
+                </a>
+              )}
             </div>
             <div className="flex shrink-0 gap-2">
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={notifyUploadsNotConfigured}
+                disabled={uploading !== null}
+                onClick={() => pdfInputRef.current?.click()}
               >
-                <Upload className="mr-1 h-3.5 w-3.5" />
-                Replace unavailable
+                {uploading === "pdf" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1 h-3.5 w-3.5" />}
+                {uploading === "pdf" ? "Uploading…" : "Replace PDF"}
               </Button>
               <Button
                 type="button"
@@ -2094,18 +2151,29 @@ function LessonEditor({
         ) : (
           <button
             type="button"
-            onClick={notifyUploadsNotConfigured}
+            onClick={() => pdfInputRef.current?.click()}
             className="flex min-h-[140px] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 px-4 py-8 text-center transition-colors hover:border-amber-500/70 hover:bg-amber-500/10"
           >
             <Upload className="h-7 w-7 text-amber-500" />
             <span className="text-sm font-medium text-foreground">
-              Uploads are not configured yet
+              Upload PDF to R2
             </span>
             <span className="text-xs text-muted-foreground">
-              File storage will be enabled later.
+              Private course material for purchased learners.
             </span>
           </button>
         )}
+        <input
+          ref={pdfInputRef}
+          type="file"
+          accept="application/pdf"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void uploadAsset(file, "pdf");
+          }}
+        />
         {/* Optional paste URL if upload is not preferred */}
         <Input
           value={lesson.resourceUrl}
@@ -2305,18 +2373,26 @@ function SkillsChipInput({
 function UploadZone({
   label,
   url,
+  accept,
+  uploading,
+  onUpload,
   onClear,
 }: {
   label: string;
   url: string;
+  accept: string;
+  uploading: boolean;
+  onUpload: (file: File) => void;
   onClear: () => void;
 }) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
   return (
     <div className="space-y-1.5">
       <Label className="text-muted-foreground">{label}</Label>
       <button
         type="button"
-        onClick={notifyUploadsNotConfigured}
+        onClick={() => inputRef.current?.click()}
+        disabled={uploading}
         className={cn(
           "flex min-h-[120px] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 px-4 py-6 text-center transition-colors hover:border-amber-500/70 hover:bg-amber-500/10",
           url && "border-solid border-border/80 bg-muted/10"
@@ -2324,10 +2400,10 @@ function UploadZone({
       >
         <Upload className="h-6 w-6 text-amber-500" />
         <span className="text-sm font-medium text-foreground">
-          Uploads are not configured yet
+          {uploading ? "Uploading to R2…" : url ? "Replace file" : "Upload file to R2"}
         </span>
         <span className="text-xs text-muted-foreground">
-          File storage will be enabled later.
+          Private file storage for this program.
         </span>
         {url && (
           <span className="max-w-full truncate text-xs text-primary underline">
@@ -2335,6 +2411,17 @@ function UploadZone({
           </span>
         )}
       </button>
+      <input
+        ref={inputRef}
+        type="file"
+        accept={accept}
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) onUpload(file);
+        }}
+      />
       {url && (
         <Button type="button" variant="ghost" size="sm" onClick={onClear}>
           Clear
