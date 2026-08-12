@@ -477,9 +477,28 @@ export function useCourses() {
 }
 
 export function useCourseBySlug(slug: string | undefined) {
-  const { data: courses, isLoading, isError, ...rest } = useCourses();
-  const course = courses?.find((c) => c.slug === slug);
-  return { course, isLoading, isError, ...rest };
+  const query = useQuery({
+    queryKey: ["course", slug],
+    queryFn: async () => {
+      const response = await api.get(
+        `/public/programs/${encodeURIComponent(slug || "")}`
+      );
+      return toCourse(response.data as PublicProgramApi);
+    },
+    enabled: Boolean(slug),
+    // Preview tokens and selections can change from Super Admin, so refresh
+    // the detail whenever this page is opened instead of reusing the catalogue cache.
+    staleTime: 0,
+    refetchOnMount: "always",
+    retry: 1,
+  });
+  const { data, isLoading, isError, ...rest } = query;
+  return {
+    course: data,
+    isLoading,
+    isError,
+    ...rest,
+  };
 }
 
 export function useCoursesByCategory(category: "professional" | "skill") {
