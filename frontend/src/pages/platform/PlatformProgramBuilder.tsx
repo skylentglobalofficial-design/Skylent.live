@@ -1220,7 +1220,7 @@ function ProgramSettingsPanel({
   };
 
   return (
-    <section className="space-y-6">
+    <section className="mx-auto max-w-4xl space-y-5 pb-8">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">
           Program Settings
@@ -1575,7 +1575,7 @@ function ItemEditor({
 
   return (
     <section className="space-y-6">
-      <div className="flex items-start justify-between gap-3">
+      <div className="rounded-2xl border border-border/70 bg-card/30 p-5 sm:p-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             {kindLabel} settings
@@ -2103,9 +2103,11 @@ function LessonEditor({
         </Button>
       </div>
 
-      <div className="h-px bg-border/60" />
-
-      <div className="space-y-2">
+      <div className="rounded-2xl border border-border/70 bg-card/20 p-5 sm:p-6">
+        <div className="mb-5">
+          <Label className="text-base font-semibold text-foreground">Video lesson</Label>
+          <p className="mt-1 text-sm text-muted-foreground">Upload once to keep the original in R2 and stream securely through Mux.</p>
+        </div>
         <Label className="text-sm font-medium text-foreground">
           Private video
         </Label>
@@ -2113,7 +2115,7 @@ function LessonEditor({
           The original stays in private R2 and Mux provides signed adaptive streaming. Progress auto-completes after{" "}
           <span className="font-medium text-foreground">90%</span> watched.
         </p>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/10 p-4 sm:flex-row sm:items-center sm:justify-between">
           <input
             ref={videoInputRef}
             type="file"
@@ -2166,10 +2168,11 @@ function LessonEditor({
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <Label className="text-sm font-medium text-foreground">
-          Notes / PDF Upload
-        </Label>
+      <div className="rounded-2xl border border-border/70 bg-card/20 p-5 sm:p-6">
+        <div className="mb-5">
+          <Label className="text-base font-semibold text-foreground">Lesson resource</Label>
+          <p className="mt-1 text-sm text-muted-foreground">Attach private notes or a PDF for enrolled learners.</p>
+        </div>
         {lesson.resourceUrl ? (
           <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-muted/15 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
@@ -2240,21 +2243,22 @@ function LessonEditor({
         />
         {/* Optional paste URL if upload is not preferred */}
         <Input
-          value={lesson.resourceUrl}
+          value={isStoredAsset(lesson.resourceUrl) ? "" : lesson.resourceUrl}
           onChange={(e) => onChange({ resourceUrl: e.target.value })}
           placeholder="Or paste a document URL…"
-          className="h-10 text-sm"
+          className={cn("h-10 text-sm", isStoredAsset(lesson.resourceUrl) && "hidden")}
         />
       </div>
 
-      <div className="space-y-1.5">
-        <Label className="text-sm font-medium text-foreground">Text Notes</Label>
+      <div className="rounded-2xl border border-border/70 bg-card/20 p-5 sm:p-6">
+        <Label className="text-base font-semibold text-foreground">Text notes</Label>
+        <p className="mt-1 text-sm text-muted-foreground">Add supporting context learners can read below the video.</p>
         <Textarea
           rows={5}
           value={lesson.description}
           onChange={(e) => onChange({ description: e.target.value })}
           placeholder="Additional notes for this lecture..."
-          className="min-h-[120px] resize-y"
+          className="mt-4 min-h-[140px] resize-y"
         />
       </div>
 
