@@ -2,6 +2,7 @@ import { Prisma, PublicProgramEnrollmentStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { ApiError } from "../lib/api-error.js";
 import { getStoredAssetObject, isStoredAsset } from "../lib/storage.js";
+import { createMuxPlaybackReference, isMuxVideo } from "../lib/mux.js";
 
 export type CurriculumLesson = {
   title: string;
@@ -94,6 +95,8 @@ const selectProgram = {
   certificate: true,
   pricingPlans: true,
   highlights: true,
+  previewVideoUrl: true,
+  previewLessonTitle: true,
   createdAt: true,
   updatedAt: true,
   modules: {
@@ -379,13 +382,16 @@ function serializeProgram(program: SelectedProgram, publicOnly: boolean) {
         .filter((item) => item.kind === "module" || !item.kind)
         .map((item) => ({
           ...item,
-          videoUrl: isStoredAsset(item.videoUrl) ? undefined : item.videoUrl,
+          videoUrl:
+            isStoredAsset(item.videoUrl) || isMuxVideo(item.videoUrl)
+              ? undefined
+              : item.videoUrl,
           resourceUrl: isStoredAsset(item.resourceUrl)
             ? undefined
             : item.resourceUrl,
           lessons: (item.lessons || []).map((lesson) => ({
             ...lesson,
-            videoUrl: isStoredAsset(lesson.videoUrl)
+            videoUrl: isStoredAsset(lesson.videoUrl) || isMuxVideo(lesson.videoUrl)
               ? undefined
               : lesson.videoUrl,
             resourceUrl: isStoredAsset(lesson.resourceUrl)
@@ -397,6 +403,7 @@ function serializeProgram(program: SelectedProgram, publicOnly: boolean) {
 
   return {
     ...base,
+    previewVideoUrl: publicOnly ? undefined : base.previewVideoUrl,
     certificate: cleanCertificate(certificate),
     curriculum: publicOnly ? publicCurriculum : curriculum,
   };
@@ -405,7 +412,15 @@ function serializeProgram(program: SelectedProgram, publicOnly: boolean) {
 async function signProgramAssets(program: ReturnType<typeof serializeProgram>) {
   if (!Array.isArray(program.curriculum)) return program;
 
-  const signAsset = async (value?: string) =>
+  const signVideoAsset = async (value?: string) => {
+    if (!value) return value;
+    if (isMuxVideo(value)) return createMuxPlaybackReference(value);
+    if (isStoredAsset(value)) {
+      return `/api/programs/${encodeURIComponent(program.slug)}/assets/stream?key=${encodeURIComponent(value)}`;
+    }
+    return value;
+  };
+  const signResourceAsset = async (value?: string) =>
     value && isStoredAsset(value)
       ? `/api/programs/${encodeURIComponent(program.slug)}/assets/stream?key=${encodeURIComponent(value)}`
       : value;
@@ -413,13 +428,13 @@ async function signProgramAssets(program: ReturnType<typeof serializeProgram>) {
   const curriculum = await Promise.all(
     program.curriculum.map(async (module) => ({
       ...module,
-      videoUrl: await signAsset(module.videoUrl),
-      resourceUrl: await signAsset(module.resourceUrl),
+      videoUrl: await signVideoAsset(module.videoUrl),
+      resourceUrl: await signResourceAsset(module.resourceUrl),
       lessons: await Promise.all(
         (module.lessons || []).map(async (lesson) => ({
           ...lesson,
-          videoUrl: await signAsset(lesson.videoUrl),
-          resourceUrl: await signAsset(lesson.resourceUrl),
+          videoUrl: await signVideoAsset(lesson.videoUrl),
+          resourceUrl: await signResourceAsset(lesson.resourceUrl),
         }))
       ),
     }))
@@ -643,7 +658,28 @@ export async function getPublicProgramBySlug(slug: string) {
     select: selectProgram,
   });
   if (!program) throw ApiError.notFound("Program not found");
-  return serializeProgram(program, true);
+  const result = serializeProgram(program, true);
+  return {
+    ...result,
+    previewVideoUrl: program.previewVideoUrl && isMuxVideo(program.previewVideoUrl)
+      ? createMuxPlaybackReference(program.previewVideoUrl)
+      : undefined,
+  };
+}
+
+export async function setProgramPreview(input: {
+  programId: string;
+  lessonTitle: string;
+  previewVideoUrl: string;
+}) {
+  return prisma.publicProgram.update({
+    where: { id: input.programId },
+    data: {
+      previewLessonTitle: input.lessonTitle.trim(),
+      previewVideoUrl: input.previewVideoUrl,
+    },
+    select: selectProgram,
+  });
 }
 
 export async function listMyPublicProgramEnrollments(userId: string) {

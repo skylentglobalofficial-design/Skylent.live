@@ -6,6 +6,7 @@ import { authenticate, requireRole, validate } from "../middleware/index.js";
 import { createPresignedUploadUrl } from "../lib/storage.js";
 import { clientOrigins, jwtSecret } from "../config/env.js";
 import { ApiError } from "../lib/api-error.js";
+import { createMuxPreviewClip, ingestR2VideoIntoMux } from "../lib/mux.js";
 import { randomUUID } from "node:crypto";
 import {
   createPublicProgram,
@@ -19,6 +20,7 @@ import {
   purchasePublicProgram,
   streamMyProgramAsset,
   updatePublicProgram,
+  setProgramPreview,
 } from "../services/public-program.service.js";
 
 const router = Router();
@@ -150,6 +152,16 @@ const assetStreamParamsSchema = z.object({
 
 const assetStreamQuerySchema = z.object({
   key: z.string().min(1).max(500),
+});
+
+const muxIngestSchema = z.object({
+  storageKey: z.string().startsWith("r2://").max(500),
+  filename: z.string().trim().min(1).max(180),
+});
+
+const previewSchema = z.object({
+  videoRef: z.string().startsWith("mux://").max(2000),
+  lessonTitle: z.string().trim().min(1).max(300),
 });
 
 router.get("/public/programs", async (_req, res, next) => {
@@ -305,6 +317,49 @@ router.post(
     } catch (error) {
       next(error);
     }
+  }
+);
+
+router.post(
+  "/admin/programs/:id/assets/mux-ingest",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  validate({ params: paramsSchema, body: muxIngestSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const result = await ingestR2VideoIntoMux({
+        programId: id,
+        storageKey: req.body.storageKey,
+        filename: req.body.filename,
+      });
+      res.status(201).json({ status: "success", data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/admin/programs/:id/preview",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  validate({ params: paramsSchema, body: previewSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const clip = await createMuxPreviewClip({
+        programId: id,
+        videoRef: req.body.videoRef,
+        lessonTitle: req.body.lessonTitle,
+      });
+      await setProgramPreview({
+        programId: id,
+        lessonTitle: req.body.lessonTitle,
+        previewVideoUrl: clip.videoRef,
+      });
+      res.status(201).json({ status: "success", data: clip });
+    } catch (error) { next(error); }
   }
 );
 
