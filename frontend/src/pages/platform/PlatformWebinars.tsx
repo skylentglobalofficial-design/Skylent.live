@@ -36,7 +36,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, Plus, RefreshCw, Video } from "lucide-react";
+import { Loader2, Plus, RefreshCw, Trash2, Video } from "lucide-react";
+import CustomAlert from "@/components/global/CustomAlert";
 
 type WebinarRow = {
   id: string;
@@ -116,6 +117,7 @@ export default function PlatformWebinars() {
   const [regsLoading, setRegsLoading] = useState(false);
   const [attendanceMinutes, setAttendanceMinutes] = useState<Record<string, string>>({});
   const [markingId, setMarkingId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<WebinarRow | null>(null);
 
   const loadWebinars = useCallback(async () => {
     try {
@@ -191,6 +193,31 @@ export default function PlatformWebinars() {
       toast.error(error.response?.data?.message || "Save failed");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    const webinar = pendingDelete;
+    setPendingDelete(null);
+    try {
+      await api.delete(`/admin/webinars/${webinar.id}`);
+      toast.success("Webinar deleted");
+      if (selected?.id === webinar.id) {
+        setDetailOpen(false);
+        setSelected(null);
+      }
+      await Promise.all([
+        loadWebinars(),
+        queryClient.invalidateQueries({ queryKey: ["public-webinars"] }),
+      ]);
+    } catch (error: unknown) {
+      const message =
+        error && typeof error === "object" && "response" in error
+          ? (error as { response?: { data?: { message?: string } } }).response
+              ?.data?.message
+          : undefined;
+      toast.error(message || "Could not delete webinar");
     }
   };
 
@@ -325,6 +352,14 @@ export default function PlatformWebinars() {
                       </Button>
                       <Button size="sm" variant="secondary" onClick={() => openEdit(w)}>
                         Edit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => setPendingDelete(w)}
+                      >
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -573,6 +608,21 @@ export default function PlatformWebinars() {
           )}
         </DialogContent>
       </Dialog>
+
+      <CustomAlert
+        isOpen={!!pendingDelete}
+        setIsOpen={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        handleDelete={() => void confirmDelete()}
+        title={
+          pendingDelete
+            ? `Delete “${pendingDelete.title}”?`
+            : "Delete webinar?"
+        }
+        description="This removes the webinar from the public page. Registrations for this session will be deleted too."
+        confirmLabel="Yes, delete"
+      />
     </div>
   );
 }

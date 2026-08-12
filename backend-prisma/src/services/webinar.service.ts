@@ -961,6 +961,13 @@ export async function adminUpdateWebinar(
   return prisma.webinar.update({ where: { id }, data: input });
 }
 
+export async function adminDeleteWebinar(id: string) {
+  const existing = await prisma.webinar.findUnique({ where: { id } });
+  if (!existing) throw ApiError.notFound("Webinar not found");
+  await prisma.webinar.delete({ where: { id } });
+  return { id };
+}
+
 export async function adminListRegistrations(webinarId: string) {
   return prisma.webinarRegistration.findMany({
     where: { webinarId },

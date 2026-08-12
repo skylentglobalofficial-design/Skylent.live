@@ -11,6 +11,7 @@ import { authRateLimiter } from "../lib/rate-limiter.js";
 import { sendOtp, verifyOtp } from "../services/otp.service.js";
 import {
   adminCreateWebinar,
+  adminDeleteWebinar,
   adminGetWebinar,
   adminListRegistrations,
   adminListWebinars,
@@ -665,6 +666,22 @@ router.patch(
         ...(body.agenda !== undefined ? { agenda: body.agenda } : {}),
         ...(body.faqs !== undefined ? { faqs: body.faqs } : {}),
       });
+      res.json({ status: "success", data });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.delete(
+  "/admin/webinars/:id",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  validate({ params: idParams }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const data = await adminDeleteWebinar(id);
       res.json({ status: "success", data });
     } catch (error) {
       next(error);
