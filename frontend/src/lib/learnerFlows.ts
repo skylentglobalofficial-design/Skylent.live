@@ -69,6 +69,7 @@ export function isPublicBrowsePath(pathname: string) {
   if (pathname === "/webinars" || pathname.startsWith("/webinars/")) return true;
   if (pathname === "/webinar" || pathname.startsWith("/webinar/")) return true;
   if (pathname === "/workshops" || pathname.startsWith("/workshops/")) return true;
+  if (pathname === "/blogs" || pathname.startsWith("/blogs/")) return true;
   if (pathname === "/about" || pathname === "/contact") return true;
   if (pathname === "/privacy" || pathname === "/terms" || pathname === "/refunds") return true;
   return false;

@@ -13,6 +13,7 @@ const publicLinks = [
   { label: "Home", to: "/" },
   { label: "Programs", to: "/programs" },
   { label: "Webinars", to: "/webinars" },
+  { label: "Blogs", to: "/blogs" },
   { label: "Workshops", to: "/workshops" },
   { label: "About", to: "/about" },
   { label: "Contact", to: "/contact" },
