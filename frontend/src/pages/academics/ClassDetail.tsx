@@ -28,6 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
+import CustomAlert from "@/components/global/CustomAlert";
 
 function getId(item?: { id?: string; _id?: string } | null) {
   return item?._id || item?.id || "";
@@ -58,6 +59,7 @@ export default function ClassDetail() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [loadingAvailable, setLoadingAvailable] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
 
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
@@ -173,15 +175,17 @@ export default function ClassDetail() {
 
   const removeStudent = async (userId: string) => {
     if (!id || !userId) return;
-    if (!confirm("Remove this student from the class? They will become unassigned.")) {
-      return;
-    }
     try {
       await api.delete(`/classes/${id}/students/${userId}`);
       toast.success("Student removed from class");
       load();
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to remove student");
+    } catch (error: unknown) {
+      const message =
+        error && typeof error === "object" && "response" in error
+          ? (error as { response?: { data?: { message?: string } } }).response
+              ?.data?.message
+          : undefined;
+      toast.error(message || "Failed to remove student");
     }
   };
 
@@ -287,7 +291,7 @@ export default function ClassDetail() {
                             size="sm"
                             variant="ghost"
                             className="text-red-600"
-                            onClick={() => removeStudent(sid)}
+                            onClick={() => setPendingRemoveId(sid)}
                           >
                             <UserMinus className="mr-1 h-4 w-4" />
                             Remove
@@ -410,6 +414,22 @@ export default function ClassDetail() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <CustomAlert
+        isOpen={!!pendingRemoveId}
+        setIsOpen={(open) => {
+          if (!open) setPendingRemoveId(null);
+        }}
+        handleDelete={() => {
+          if (!pendingRemoveId) return;
+          const userId = pendingRemoveId;
+          setPendingRemoveId(null);
+          void removeStudent(userId);
+        }}
+        title="Remove this student?"
+        description="They will be taken off this class roster and become unassigned. You can add them back later."
+        confirmLabel="Yes, remove"
+      />
     </div>
   );
 }

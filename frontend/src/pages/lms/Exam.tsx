@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import type { exam, Submission } from "@/types";
 import ExamRadio from "@/components/lms/ExamRadio";
+import CustomAlert from "@/components/global/CustomAlert";
 
 const Exam = () => {
   const { id } = useParams();
@@ -32,6 +33,7 @@ const Exam = () => {
   // Student Answers State: { [questionId]: "Selected Option" }
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submission, setSubmission] = useState<Submission | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const totalPoints = submission && exam ? exam.questions.length : 0;
   const percentage =
     submission && totalPoints > 0
@@ -95,12 +97,11 @@ const Exam = () => {
   }
 
   const handleTeacherDelete = async () => {
-    if (!confirm("Are you sure you want to delete this exam?")) return;
     try {
-      await api.delete(`/exams/${id}`); // Ensure delete route exists
+      await api.delete(`/exams/${id}`);
       toast.success("Exam deleted");
       navigate("/lms/exams");
-    } catch (error) {
+    } catch {
       toast.error("Failed to delete");
     }
   };
@@ -183,7 +184,7 @@ const Exam = () => {
               >
                 {exam.isActive ? "Unpublish Exam" : "Publish Exam"}
               </Button>
-              <Button variant="destructive" onClick={handleTeacherDelete}>
+              <Button variant="destructive" onClick={() => setDeleteOpen(true)}>
                 Delete Exam
               </Button>
             </div>
@@ -301,6 +302,14 @@ const Exam = () => {
           </Button>
         )}
       </div>
+      <CustomAlert
+        isOpen={deleteOpen}
+        setIsOpen={setDeleteOpen}
+        handleDelete={() => void handleTeacherDelete()}
+        title="Delete this exam?"
+        description="This exam and its questions will be removed. Students will no longer be able to take it."
+        confirmLabel="Yes, delete"
+      />
     </div>
   );
 };

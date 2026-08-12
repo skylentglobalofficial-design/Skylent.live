@@ -7,11 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import type { BlogPost } from "../Blogs";
+import CustomAlert from "@/components/global/CustomAlert";
 
 export default function PlatformBlogs() {
   const navigate = useNavigate();
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pendingDelete, setPendingDelete] = useState<BlogPost | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -27,8 +29,10 @@ export default function PlatformBlogs() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const remove = async (post: BlogPost) => {
-    if (!window.confirm(`Delete “${post.title}”?`)) return;
+  const confirmRemove = async () => {
+    if (!pendingDelete) return;
+    const post = pendingDelete;
+    setPendingDelete(null);
     try {
       await api.delete(`/admin/blogs/${post.id}`);
       toast.success("Blog deleted");
@@ -69,13 +73,24 @@ export default function PlatformBlogs() {
                 </div>
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline" onClick={() => navigate(`/platform/blogs/${post.id}/edit`)}><Edit3 className="mr-1 h-4 w-4" />Edit</Button>
-                  <Button size="sm" variant="ghost" className="text-destructive" onClick={() => void remove(post)}><Trash2 className="h-4 w-4" /></Button>
+                  <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setPendingDelete(post)}><Trash2 className="h-4 w-4" /></Button>
                 </div>
               </CardContent>
             </Card>
           ))}
         </div>
       )}
+
+      <CustomAlert
+        isOpen={!!pendingDelete}
+        setIsOpen={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        handleDelete={() => void confirmRemove()}
+        title={pendingDelete ? `Delete “${pendingDelete.title}”?` : "Delete blog?"}
+        description="This will remove the post from the site. You cannot undo this."
+        confirmLabel="Yes, delete"
+      />
     </div>
   );
 }
