@@ -5,6 +5,7 @@ import Layout from "@/components/Layout";
 import SEO from "@/components/SEO";
 import { api } from "@/lib/api";
 import type { BlogPost } from "./Blogs";
+import { publicBlogCoverUrl } from "@/lib/blogs";
 
 export default function BlogDetail() {
   const { slug } = useParams();
@@ -26,7 +27,7 @@ export default function BlogDetail() {
           <p className="mt-10 flex items-center gap-2 text-sm text-[#ff8068]"><CalendarDays className="h-4 w-4" />{new Date(post.publishedAt || post.createdAt).toLocaleDateString("en-IN", { dateStyle: "long" })}</p>
           <h1 className="mt-4 text-4xl font-bold leading-tight md:text-5xl">{post.title}</h1>
           {post.excerpt && <p className="mt-5 text-xl leading-8 text-white/60">{post.excerpt}</p>}
-          {post.coverImageUrl && <img src={post.coverImageUrl} alt="" className="mt-10 max-h-[480px] w-full rounded-2xl object-cover" />}
+          {post.coverImageUrl && <img src={publicBlogCoverUrl(post.slug, post.coverImageUrl)} alt="" className="mt-10 max-h-[480px] w-full rounded-2xl object-cover" />}
           <div className="mt-10 whitespace-pre-wrap text-base leading-8 text-white/75">{post.content}</div>
         </>}
       </div>

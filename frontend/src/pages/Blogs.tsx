@@ -4,6 +4,7 @@ import { ArrowRight, CalendarDays, Newspaper } from "lucide-react";
 import Layout from "@/components/Layout";
 import SEO from "@/components/SEO";
 import { api } from "@/lib/api";
+import { publicBlogCoverUrl } from "@/lib/blogs";
 
 export type BlogPost = {
   id: string;
@@ -44,7 +45,7 @@ export default function Blogs() {
             </div>
           ) : posts.map((post) => (
             <article key={post.id} className="group overflow-hidden rounded-2xl border border-white/10 bg-[#0a0b10] transition hover:-translate-y-1 hover:border-[#ff6545]/40">
-              {post.coverImageUrl ? <img src={post.coverImageUrl} alt="" className="h-48 w-full object-cover" /> : <div className="flex h-48 items-center justify-center bg-gradient-to-br from-[#ff6545]/20 to-white/[0.03]"><Newspaper className="h-12 w-12 text-[#ff8068]" /></div>}
+              {post.coverImageUrl ? <img src={publicBlogCoverUrl(post.slug, post.coverImageUrl)} alt="" className="h-48 w-full object-cover" /> : <div className="flex h-48 items-center justify-center bg-gradient-to-br from-[#ff6545]/20 to-white/[0.03]"><Newspaper className="h-12 w-12 text-[#ff8068]" /></div>}
               <div className="p-6">
                 <p className="flex items-center gap-2 text-xs text-white/40"><CalendarDays className="h-3.5 w-3.5" />{new Date(post.publishedAt || post.createdAt).toLocaleDateString("en-IN", { dateStyle: "medium" })}</p>
                 <h2 className="mt-3 text-xl font-semibold group-hover:text-[#ff8068]">{post.title}</h2>
