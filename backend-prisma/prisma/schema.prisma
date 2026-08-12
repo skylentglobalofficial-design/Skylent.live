@@ -1809,6 +1809,9 @@ model PublicProgram {
   pricingPlans  Json?
   /// Overview "what you will learn" bullets
   highlights    String[] @default([])
+  /// Separate ten-second Mux asset exposed on the public program page.
+  previewVideoUrl String?
+  previewLessonTitle String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -1817,6 +1820,22 @@ model PublicProgram {
 
   @@index([status, sortOrder])
   @@map("public_programs")
+}
+
+model BlogPost {
+  id            String   @id @default(uuid())
+  slug          String   @unique
+  title         String
+  excerpt       String?
+  content       String
+  coverImageUrl String?
+  status        String   @default("draft")
+  publishedAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([status, publishedAt])
+  @@map("blog_posts")
 }
 
 enum PublicProgramEnrollmentStatus {

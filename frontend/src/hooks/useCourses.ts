@@ -31,6 +31,8 @@ export interface DBCourse {
   labs: DBLab[];
   pricing_plans: DBPricingPlan[];
   starting_price: number | null;
+  preview_video_url?: string | null;
+  preview_lesson_title?: string | null;
   dynamicStatus: "live" | "ready" | "draft";
   /** Overview bullets from Super Admin */
   highlights?: string[];
@@ -55,6 +57,8 @@ export interface PublicProgramApi {
   category: string;
   thumbnailUrl: string | null;
   startingPrice: number | null;
+  previewVideoUrl?: string | null;
+  previewLessonTitle?: string | null;
   curriculum?: {
     title: string;
     lessons?: Array<string | {
@@ -346,6 +350,8 @@ export function toCourse(program: PublicProgramApi): DBCourse {
     labs: [],
     pricing_plans,
     starting_price: program.startingPrice,
+    preview_video_url: program.previewVideoUrl ?? null,
+    preview_lesson_title: program.previewLessonTitle ?? null,
     dynamicStatus: program.status === "published" ? "live" : "draft",
     highlights: program.highlights ?? [],
     certificate: program.certificate ?? null,
@@ -471,9 +477,28 @@ export function useCourses() {
 }
 
 export function useCourseBySlug(slug: string | undefined) {
-  const { data: courses, isLoading, isError, ...rest } = useCourses();
-  const course = courses?.find((c) => c.slug === slug);
-  return { course, isLoading, isError, ...rest };
+  const query = useQuery({
+    queryKey: ["course", slug],
+    queryFn: async () => {
+      const response = await api.get(
+        `/public/programs/${encodeURIComponent(slug || "")}`
+      );
+      return toCourse(response.data as PublicProgramApi);
+    },
+    enabled: Boolean(slug),
+    // Preview tokens and selections can change from Super Admin, so refresh
+    // the detail whenever this page is opened instead of reusing the catalogue cache.
+    staleTime: 0,
+    refetchOnMount: "always",
+    retry: 1,
+  });
+  const { data, isLoading, isError, ...rest } = query;
+  return {
+    course: data,
+    isLoading,
+    isError,
+    ...rest,
+  };
 }
 
 export function useCoursesByCategory(category: "professional" | "skill") {

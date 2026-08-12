@@ -10,6 +10,14 @@ export default defineConfig({
     // Avoid clash with other apps on 3000 / default Vite 5173
     port: 3001,
     strictPort: true,
+    proxy: {
+      // Keep protected media requests same-origin in the browser. The API still
+      // performs JWT, role, paid-enrollment, and program ownership checks.
+      '/api': {
+        target: 'http://localhost:5001',
+        changeOrigin: true,
+      },
+    },
   },
   preview: {
     port: 3001,

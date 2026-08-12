@@ -27,6 +27,7 @@ import certificateRoutes from "./certificates.js";
 import webinarRoutes from "./webinars.js";
 import publicProgramRoutes from "./public-programs.js";
 import contactRoutes from "./contact.js";
+import blogRoutes from "./blogs.js";
 
 const router = Router();
 
@@ -58,5 +59,6 @@ router.use("/api", studentFinanceRoutes);
 router.use("/api", academicRoutes);
 router.use("/api", webinarRoutes);
 router.use("/api", publicProgramRoutes);
+router.use("/api", blogRoutes);
 
 export default router;

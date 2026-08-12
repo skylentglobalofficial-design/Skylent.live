@@ -1,20 +1,30 @@
 import { Router } from "express";
 import { z } from "zod";
+import jwt from "jsonwebtoken";
 import { UserRole } from "@prisma/client";
 import { authenticate, requireRole, validate } from "../middleware/index.js";
+import { createPresignedUploadUrl } from "../lib/storage.js";
+import { clientOrigins, jwtSecret } from "../config/env.js";
+import { ApiError } from "../lib/api-error.js";
+import { createMuxPreviewClip, ingestR2VideoIntoMux } from "../lib/mux.js";
+import { randomUUID } from "node:crypto";
 import {
   createPublicProgram,
   deletePublicProgram,
+  assertMyPaidProgramAccess,
   getMyEnrolledProgramForLearning,
   getPublicProgramBySlug,
   listMyPublicProgramEnrollments,
   listAdminPrograms,
   listPublicPrograms,
   purchasePublicProgram,
+  streamMyProgramAsset,
   updatePublicProgram,
+  setProgramPreview,
 } from "../services/public-program.service.js";
 
 const router = Router();
+const PROGRAM_PLAYBACK_COOKIE = "skylent_program_playback";
 
 /** Optional URL-ish field — allow empty / null / any string while typing (auto-save). */
 const optionalUrlString = z
@@ -122,6 +132,38 @@ const slugParamsSchema = z.object({
   slug: z.string().min(1).max(120),
 });
 
+const programAssetSchema = z.object({
+  filename: z.string().trim().min(1).max(180),
+  contentType: z.enum([
+    "application/pdf",
+    "video/mp4",
+    "video/webm",
+    "video/ogg",
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "image/svg+xml",
+  ]),
+});
+
+const assetStreamParamsSchema = z.object({
+  slug: z.string().min(1).max(120),
+});
+
+const assetStreamQuerySchema = z.object({
+  key: z.string().min(1).max(500),
+});
+
+const muxIngestSchema = z.object({
+  storageKey: z.string().startsWith("r2://").max(500),
+  filename: z.string().trim().min(1).max(180),
+});
+
+const previewSchema = z.object({
+  videoRef: z.string().startsWith("mux://").max(2000),
+  lessonTitle: z.string().trim().min(1).max(300),
+});
+
 router.get("/public/programs", async (_req, res, next) => {
   try {
     res.json({ status: "success", data: await listPublicPrograms() });
@@ -156,6 +198,168 @@ router.get(
     } catch (error) {
       next(error);
     }
+  }
+);
+
+router.post(
+  "/programs/:slug/playback-session",
+  authenticate,
+  requireRole(UserRole.OPEN_STUDENT, UserRole.STUDENT),
+  validate({ params: assetStreamParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const { slug } = req.params as { slug: string };
+      await assertMyPaidProgramAccess(req.user!.id, slug);
+      const playbackToken = jwt.sign(
+        {
+          sub: req.user!.id,
+          slug,
+          purpose: "program_asset",
+        },
+        jwtSecret,
+        { expiresIn: "2h" }
+      );
+
+      res.cookie(PROGRAM_PLAYBACK_COOKIE, playbackToken, {
+        httpOnly: true,
+        sameSite: "strict",
+        secure: process.env.NODE_ENV === "production",
+        path: `/api/programs/${slug}/assets/stream`,
+        maxAge: 2 * 60 * 60 * 1000,
+      });
+      res.json({ status: "success", data: { expiresInSeconds: 7200 } });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/programs/:slug/assets/stream",
+  validate({ params: assetStreamParamsSchema, query: assetStreamQuerySchema }),
+  async (req, res, next) => {
+    try {
+      const requestOrigin = req.headers.origin;
+      if (requestOrigin && !clientOrigins.includes(requestOrigin)) {
+        throw ApiError.forbidden("Program assets can only be played from the Skylent platform");
+      }
+      const { slug } = req.params as { slug: string };
+      const { key } = req.query as { key: string };
+      const playbackToken = req.cookies?.[PROGRAM_PLAYBACK_COOKIE];
+      if (!playbackToken) throw ApiError.unauthorized("Playback session required");
+
+      let playback: { sub?: string; slug?: string; purpose?: string };
+      try {
+        playback = jwt.verify(playbackToken, jwtSecret) as typeof playback;
+      } catch {
+        throw ApiError.unauthorized("Playback session expired");
+      }
+      if (
+        !playback.sub ||
+        playback.slug !== slug ||
+        playback.purpose !== "program_asset"
+      ) {
+        throw ApiError.forbidden("Invalid playback session");
+      }
+      const object = await streamMyProgramAsset({
+        userId: playback.sub,
+        slug,
+        key,
+        range: req.headers.range,
+      });
+
+      res.status(object.ContentRange ? 206 : 200);
+      // The SPA and API can use different origins (for example localhost ports).
+      // Authentication + paid enrollment still protect the stream itself.
+      res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+      res.setHeader("Cache-Control", "private, no-store, max-age=0");
+      res.setHeader("Accept-Ranges", "bytes");
+      res.setHeader("Content-Disposition", "inline");
+      res.setHeader("Content-Type", object.ContentType || "application/octet-stream");
+      if (object.ContentLength != null) res.setHeader("Content-Length", String(object.ContentLength));
+      if (object.ContentRange) res.setHeader("Content-Range", object.ContentRange);
+      if (object.ETag) res.setHeader("ETag", object.ETag);
+      if (object.Body && typeof (object.Body as { pipe?: unknown }).pipe === "function") {
+        (object.Body as NodeJS.ReadableStream).pipe(res);
+        return;
+      }
+      res.end();
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/admin/programs/:id/assets/presign",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  validate({ params: paramsSchema, body: programAssetSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const safeFilename = req.body.filename
+        .replace(/[^a-zA-Z0-9._-]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(-120);
+      const result = await createPresignedUploadUrl({
+        key: `program-assets/${id}/${randomUUID()}-${safeFilename || "asset"}`,
+        contentType: req.body.contentType,
+      });
+
+      res.json({
+        status: "success",
+        data: {
+          ...result,
+          storageKey: `r2://${result.key}`,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/admin/programs/:id/assets/mux-ingest",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  validate({ params: paramsSchema, body: muxIngestSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const result = await ingestR2VideoIntoMux({
+        programId: id,
+        storageKey: req.body.storageKey,
+        filename: req.body.filename,
+      });
+      res.status(201).json({ status: "success", data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/admin/programs/:id/preview",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  validate({ params: paramsSchema, body: previewSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const clip = await createMuxPreviewClip({
+        programId: id,
+        videoRef: req.body.videoRef,
+        lessonTitle: req.body.lessonTitle,
+      });
+      await setProgramPreview({
+        programId: id,
+        lessonTitle: req.body.lessonTitle,
+        previewVideoUrl: clip.videoRef,
+      });
+      res.status(201).json({ status: "success", data: clip });
+    } catch (error) { next(error); }
   }
 );
 

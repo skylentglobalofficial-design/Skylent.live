@@ -29,6 +29,7 @@ import {
   Wallet,
   History,
   Settings,
+  Newspaper,
 } from "lucide-react";
 
 import { NavMain } from "@/components/sidebar/nav-main";
@@ -105,6 +106,11 @@ export const sidebardata: { sections: NavSection[] } = {
           title: "Webinars",
           url: "/platform/webinars",
           icon: Video,
+        },
+        {
+          title: "Blogs",
+          url: "/platform/blogs",
+          icon: Newspaper,
         },
         {
           title: "Activity Logs",

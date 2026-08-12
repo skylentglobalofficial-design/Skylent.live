@@ -1,6 +1,8 @@
 import { Prisma, PublicProgramEnrollmentStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { ApiError } from "../lib/api-error.js";
+import { getStoredAssetObject, isStoredAsset } from "../lib/storage.js";
+import { createMuxPlaybackReference, isMuxVideo } from "../lib/mux.js";
 
 export type CurriculumLesson = {
   title: string;
@@ -93,6 +95,8 @@ const selectProgram = {
   certificate: true,
   pricingPlans: true,
   highlights: true,
+  previewVideoUrl: true,
+  previewLessonTitle: true,
   createdAt: true,
   updatedAt: true,
   modules: {
@@ -373,15 +377,103 @@ function serializeProgram(program: SelectedProgram, publicOnly: boolean) {
     modules,
     curriculum: legacyCurriculum,
   });
+  const publicCurriculum = curriculum
+    ? curriculum
+        .filter((item) => item.kind === "module" || !item.kind)
+        .map((item) => ({
+          ...item,
+          videoUrl:
+            isStoredAsset(item.videoUrl) || isMuxVideo(item.videoUrl)
+              ? undefined
+              : item.videoUrl,
+          resourceUrl: isStoredAsset(item.resourceUrl)
+            ? undefined
+            : item.resourceUrl,
+          lessons: (item.lessons || []).map((lesson) => ({
+            ...lesson,
+            videoUrl: isStoredAsset(lesson.videoUrl) || isMuxVideo(lesson.videoUrl)
+              ? undefined
+              : lesson.videoUrl,
+            resourceUrl: isStoredAsset(lesson.resourceUrl)
+              ? undefined
+              : lesson.resourceUrl,
+          })),
+        }))
+    : curriculum;
 
   return {
     ...base,
+    previewVideoUrl: publicOnly ? undefined : base.previewVideoUrl,
     certificate: cleanCertificate(certificate),
-    curriculum:
-      publicOnly && curriculum
-        ? curriculum.filter((item) => item.kind === "module" || !item.kind)
-        : curriculum,
+    curriculum: publicOnly ? publicCurriculum : curriculum,
   };
+}
+
+async function signProgramAssets(program: ReturnType<typeof serializeProgram>) {
+  if (!Array.isArray(program.curriculum)) return program;
+
+  const signVideoAsset = async (value?: string) => {
+    if (!value) return value;
+    if (isMuxVideo(value)) return createMuxPlaybackReference(value);
+    if (isStoredAsset(value)) {
+      return `/api/programs/${encodeURIComponent(program.slug)}/assets/stream?key=${encodeURIComponent(value)}`;
+    }
+    return value;
+  };
+  const signResourceAsset = async (value?: string) =>
+    value && isStoredAsset(value)
+      ? `/api/programs/${encodeURIComponent(program.slug)}/assets/stream?key=${encodeURIComponent(value)}`
+      : value;
+
+  const curriculum = await Promise.all(
+    program.curriculum.map(async (module) => ({
+      ...module,
+      videoUrl: await signVideoAsset(module.videoUrl),
+      resourceUrl: await signResourceAsset(module.resourceUrl),
+      lessons: await Promise.all(
+        (module.lessons || []).map(async (lesson) => ({
+          ...lesson,
+          videoUrl: await signVideoAsset(lesson.videoUrl),
+          resourceUrl: await signResourceAsset(lesson.resourceUrl),
+        }))
+      ),
+    }))
+  );
+
+  return { ...program, curriculum };
+}
+
+export async function streamMyProgramAsset(input: {
+  userId: string;
+  slug: string;
+  key: string;
+  range?: string;
+}) {
+  const program = await assertMyPaidProgramAccess(input.userId, input.slug);
+
+  const key = input.key.replace(/^r2:\/\//, "");
+  if (!key.startsWith(`program-assets/${program.id}/`)) {
+    throw ApiError.forbidden("Asset does not belong to this program");
+  }
+
+  return getStoredAssetObject({ key, range: input.range });
+}
+
+export async function assertMyPaidProgramAccess(userId: string, slug: string) {
+  const program = await prisma.publicProgram.findFirst({
+    where: { slug, status: "published" },
+    select: { id: true },
+  });
+  if (!program) throw ApiError.notFound("Program not found");
+
+  const enrollment = await prisma.publicProgramEnrollment.findUnique({
+    where: { programId_userId: { programId: program.id, userId } },
+    select: { status: true },
+  });
+  if (!enrollment || enrollment.status !== PublicProgramEnrollmentStatus.PAID) {
+    throw ApiError.forbidden("Purchase this program to access the learning content");
+  }
+  return program;
 }
 
 /** At least one curriculum module (kind module or unset) with a title. */
@@ -566,7 +658,28 @@ export async function getPublicProgramBySlug(slug: string) {
     select: selectProgram,
   });
   if (!program) throw ApiError.notFound("Program not found");
-  return serializeProgram(program, true);
+  const result = serializeProgram(program, true);
+  return {
+    ...result,
+    previewVideoUrl: program.previewVideoUrl && isMuxVideo(program.previewVideoUrl)
+      ? createMuxPlaybackReference(program.previewVideoUrl)
+      : undefined,
+  };
+}
+
+export async function setProgramPreview(input: {
+  programId: string;
+  lessonTitle: string;
+  previewVideoUrl: string;
+}) {
+  return prisma.publicProgram.update({
+    where: { id: input.programId },
+    data: {
+      previewLessonTitle: input.lessonTitle.trim(),
+      previewVideoUrl: input.previewVideoUrl,
+    },
+    select: selectProgram,
+  });
 }
 
 export async function listMyPublicProgramEnrollments(userId: string) {
@@ -581,11 +694,11 @@ export async function listMyPublicProgramEnrollments(userId: string) {
     },
   });
 
-  return enrollments.map(({ program, ...enrollment }) => ({
+  return Promise.all(enrollments.map(async ({ program, ...enrollment }) => ({
     ...enrollment,
     // Full curriculum for the learner library (modules + lessons for in-app player)
-    program: serializeProgram(program, false),
-  }));
+    program: await signProgramAssets(serializeProgram(program, false)),
+  })));
 }
 
 /**
@@ -619,7 +732,7 @@ export async function getMyEnrolledProgramForLearning(
 
   return {
     enrollment,
-    program: serializeProgram(program, false),
+    program: await signProgramAssets(serializeProgram(program, false)),
   };
 }
 

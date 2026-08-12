@@ -28,6 +28,8 @@ import { isPublicCourse } from "@/lib/publicCourses";
 import { resolveSavedLabs } from "@/lib/labs";
 import AuroraBackdrop from "@/components/AuroraBackdrop";
 import ProgramPurchaseDialog from "@/components/program/ProgramPurchaseDialog";
+import MuxPlayer from "@mux/mux-player-react";
+import { parseMuxPlayback } from "@/lib/mux";
 
 type DetailTab = "overview" | "curriculum" | "labs" | "certificate";
 
@@ -97,6 +99,9 @@ const CourseDetail = () => {
   const isProfessional = course.category === "professional";
   const publishedLabs = resolveSavedLabs(course, course.labs).filter((lab) => lab.status === "published");
   const certificate = course.certificate;
+  const preview = course.preview_video_url
+    ? parseMuxPlayback(course.preview_video_url)
+    : null;
 
   const defaultPlan =
     displayPlans.find((plan) => plan.is_popular) ??
@@ -230,6 +235,23 @@ const CourseDetail = () => {
       </section>
 
       {/* ─── Tab Navigation ──────────────────────────────── */}
+      {preview && (
+        <section className="border-y border-white/10 bg-[#07080c] px-6 py-14 text-white">
+          <div className="container mx-auto grid max-w-5xl items-center gap-8 lg:grid-cols-[1fr_1.5fr]">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#ff8068]">Free lesson preview</p>
+              <h2 className="mt-3 text-3xl font-semibold">Watch 10 seconds before you enrol</h2>
+              <p className="mt-3 leading-7 text-white/60">
+                Preview {course.preview_lesson_title ? `“${course.preview_lesson_title}”` : "one lesson"}. The complete lecture unlocks only after purchasing the program.
+              </p>
+            </div>
+            <div className="aspect-video overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl">
+              <MuxPlayer playbackId={preview.playbackId} tokens={{ playback: preview.token }} streamType="on-demand" allowAdBlocker disableTracking disablePictureInPicture poster="" accentColor="#ff6545" className="h-full w-full" style={{ width: "100%", height: "100%" }} />
+            </div>
+          </div>
+        </section>
+      )}
+
       <div className="sticky top-16 z-30 bg-[#050609] border-b border-white/10 text-white">
         <div className="container mx-auto max-w-7xl px-6">
           <div className="flex gap-1 overflow-x-auto">
