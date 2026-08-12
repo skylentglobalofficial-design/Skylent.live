@@ -1,6 +1,6 @@
 import * as React from "react";
 import { format, isValid, parse } from "date-fns";
-import { CalendarIcon, Clock } from "lucide-react";
+import { CalendarIcon, ChevronDown, Clock } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -227,7 +227,8 @@ export function DatePicker({
 
 /**
  * Date + time picker. Value format: YYYY-MM-DDTHH:mm
- * Renders inline so it stays fully visible inside dialogs.
+ * Closed by default. Click the field to expand the calendar in-place
+ * (no floating popover, so dialogs don't clip it).
  */
 export function DateTimePicker({
   value,
@@ -236,9 +237,22 @@ export function DateTimePicker({
   disabled,
   className,
 }: SharedProps) {
+  const [open, setOpen] = React.useState(false);
+  const rootRef = React.useRef<HTMLDivElement>(null);
   const selected = parseDateTimeValue(value);
   const hour = selected ? pad2(selected.getHours()) : "10";
   const minute = selected ? pad2(selected.getMinutes()) : "00";
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
 
   const commit = (date: Date, h: string, m: string) => {
     const next = new Date(date);
@@ -264,27 +278,64 @@ export function DateTimePicker({
 
   return (
     <div
+      ref={rootRef}
       className={cn(
         "overflow-hidden rounded-lg border border-input bg-background",
         className
       )}
     >
-      <div className="flex items-center gap-2 border-b border-border px-3 py-2.5 text-sm">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setOpen((current) => !current)}
+        className={cn(
+          "flex h-11 w-full items-center gap-2 px-3 text-left text-sm",
+          "hover:bg-accent/40 disabled:cursor-not-allowed disabled:opacity-50",
+          open && "border-b border-border"
+        )}
+      >
         <CalendarIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
         <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <span className={selected ? "font-medium" : "text-muted-foreground"}>
-          {selected ? format(selected, "EEE, dd MMM yyyy · hh:mm a") : placeholder}
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate",
+            selected ? "font-medium" : "text-muted-foreground"
+          )}
+        >
+          {selected
+            ? format(selected, "EEE, dd MMM yyyy · hh:mm a")
+            : placeholder}
         </span>
-      </div>
-      <DateTimePanel
-        selected={selected}
-        hour={hour}
-        minute={minute}
-        disabled={disabled}
-        onPickDay={onPickDay}
-        onHour={onHour}
-        onMinute={onMinute}
-      />
+        <ChevronDown
+          className={cn(
+            "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
+            open && "rotate-180"
+          )}
+        />
+      </button>
+      {open && (
+        <>
+          <DateTimePanel
+            selected={selected}
+            hour={hour}
+            minute={minute}
+            disabled={disabled}
+            onPickDay={onPickDay}
+            onHour={onHour}
+            onMinute={onMinute}
+          />
+          <div className="border-t border-border px-3 py-2">
+            <Button
+              type="button"
+              size="sm"
+              className="w-full"
+              onClick={() => setOpen(false)}
+            >
+              Done
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
