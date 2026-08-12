@@ -469,26 +469,8 @@ export default function PlatformPrograms() {
 
                 <div className="mt-auto flex flex-col gap-2 pt-4">
                   {!isPublished && !canPublish(program) && (
-                    <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-center text-[11px] leading-snug text-amber-200/90">
-                      {publishBlockReason(program)}
-                      {(program.pricingPlans || []).length === 0 && (
-                        <>
-                          {" "}
-                          Open{" "}
-                          <button
-                            type="button"
-                            className="underline underline-offset-2 hover:text-amber-100"
-                            onClick={() =>
-                              navigate(
-                                `/platform/programs/${program.id}/edit`
-                              )
-                            }
-                          >
-                            Edit
-                          </button>{" "}
-                          → add a Pricing plan, then publish.
-                        </>
-                      )}
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      {publishBlockReason(program)}. Use Edit to finish setup, then publish.
                     </p>
                   )}
                   <div className="flex gap-2">

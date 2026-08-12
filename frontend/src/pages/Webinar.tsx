@@ -300,10 +300,12 @@ export default function Webinar() {
                   <motion.div
                     key={webinar.id}
                     whileHover={{ y: -4 }}
-                    className={`rounded-3xl border p-6 flex flex-col justify-between transition-all duration-300 backdrop-blur-xl ${
+                    className={`rounded-3xl border p-6 flex flex-col justify-between transition-all duration-300 ${
                       isSelected
-                        ? "border-[#ff6545]/60 bg-[#ff6545]/[0.06] shadow-[0_0_30px_rgba(255,101,69,0.15)]"
-                        : "border-white/10 bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.04]"
+                        ? "border-[#ff6545]/60 bg-[#1a0f0c] shadow-[0_0_30px_rgba(255,101,69,0.15)]"
+                        : isPast
+                          ? "border-white/12 bg-[#111214]"
+                          : "border-white/10 bg-[#111214] hover:border-white/20"
                     }`}
                   >
                     <div>
@@ -351,7 +353,7 @@ export default function Webinar() {
                     </div>
 
                     {isPast ? (
-                      <div className="mt-2 flex h-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-sm font-semibold text-white/50">
+                      <div className="mt-2 flex h-11 items-center justify-center rounded-xl bg-white/10 text-sm font-semibold text-white/80">
                         Session completed
                       </div>
                     ) : (
@@ -558,54 +560,6 @@ export default function Webinar() {
                   ))}
                 </div>
               </div>
-            </div>
-          </div>
-        </section>
-        )}
-
-        {/* 7. HOST SECTION */}
-        {activeWebinar?.speakerName && (
-        <section className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
-          <div className="rounded-[40px] border border-white/10 bg-gradient-to-br from-white/[0.04] to-transparent p-10 sm:p-16 flex flex-col md:flex-row items-center gap-12 shadow-2xl backdrop-blur-sm">
-            <div className="shrink-0 relative">
-              <div className="h-48 w-48 rounded-full border-4 border-[#ff6545]/30 p-1.5 overflow-hidden bg-black shadow-[0_0_40px_rgba(255,101,69,0.2)]">
-                {activeWebinar.speakerImageUrl ? (
-                  <img
-                    src={activeWebinar.speakerImageUrl}
-                    alt={activeWebinar.speakerName}
-                    className="h-full w-full rounded-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br from-gray-800 to-gray-900">
-                    <span className="text-4xl font-extrabold text-white/30">
-                      {activeWebinar.speakerName
-                        .split(/\s+/)
-                        .map((part) => part[0])
-                        .join("")
-                        .slice(0, 3)
-                        .toUpperCase()}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="text-center md:text-left space-y-5">
-              <h2 className="text-sm uppercase font-extrabold tracking-widest text-[#ff8068]">Meet Your Host</h2>
-              <div>
-                <h3 className="text-3xl font-extrabold text-white tracking-tight">
-                  {activeWebinar.speakerName}
-                </h3>
-                {activeWebinar.speakerTitle && (
-                  <p className="text-lg text-white/60 mt-1 font-medium">
-                    {activeWebinar.speakerTitle}
-                  </p>
-                )}
-              </div>
-              {activeWebinar.speakerBio && (
-                <p className="mt-6 text-base font-medium leading-relaxed text-white/75">
-                  {activeWebinar.speakerBio}
-                </p>
-              )}
             </div>
           </div>
         </section>

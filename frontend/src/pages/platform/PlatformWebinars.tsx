@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
-  CardDescription,
+
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -266,10 +266,6 @@ export default function PlatformWebinars() {
           <CardTitle className="flex items-center gap-2">
             <Video className="h-5 w-5" /> All webinars
           </CardTitle>
-          <CardDescription>
-            SUPER_ADMIN only. Public registrations use OTP + payment; attendance unlocks
-            wallet credits.
-          </CardDescription>
         </CardHeader>
         <CardContent>
           {loading ? (
