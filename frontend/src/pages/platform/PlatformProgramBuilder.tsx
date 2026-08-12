@@ -48,9 +48,13 @@ import {
 import { cn } from "@/lib/utils";
 import {
   cleanUploadUrl,
+  ingestProgramVideo,
+  isMuxVideo,
   isStoredAsset,
   notifyUploadsNotConfigured,
   uploadProgramAsset,
+  uploadProgramVideo,
+  createProgramLessonPreview,
 } from "@/lib/uploads";
 import type { ProgramRow } from "./PlatformPrograms";
 
@@ -1996,12 +2000,49 @@ function LessonEditor({
     }
     try {
       setUploading(kind);
-      const storageKey = await uploadProgramAsset(programId, file);
-      onChange(kind === "video" ? { videoUrl: storageKey } : { resourceUrl: storageKey });
-      toast.success(kind === "video" ? "Video uploaded to R2" : "PDF uploaded to R2");
+      if (kind === "video") {
+        const videoRef = await uploadProgramVideo(programId, file);
+        onChange({ videoUrl: videoRef });
+        toast.success("Original saved in R2; Mux is preparing secure playback");
+      } else {
+        const storageKey = await uploadProgramAsset(programId, file);
+        onChange({ resourceUrl: storageKey });
+        toast.success("PDF uploaded to R2");
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Upload failed";
       toast.error(message);
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  const migrateLegacyVideo = async () => {
+    if (!programId || !isStoredAsset(lesson.videoUrl)) return;
+    try {
+      setUploading("video");
+      const videoRef = await ingestProgramVideo(
+        programId,
+        lesson.videoUrl,
+        `${lesson.title || "lecture"}.mp4`
+      );
+      onChange({ videoUrl: videoRef });
+      toast.success("Mux is preparing secure playback; R2 original retained");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Mux migration failed");
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  const makePreview = async () => {
+    if (!programId || !isMuxVideo(lesson.videoUrl)) return;
+    try {
+      setUploading("video");
+      await createProgramLessonPreview(programId, lesson.videoUrl, lesson.title);
+      toast.success("10-second public preview created. Mux may take a moment to prepare it.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Preview creation failed");
     } finally {
       setUploading(null);
     }
@@ -2069,7 +2110,7 @@ function LessonEditor({
           Private video
         </Label>
         <p className="text-xs text-muted-foreground">
-          Upload the video to private R2 storage. Learners watch it in the dashboard player and progress auto-completes after{" "}
+          The original stays in private R2 and Mux provides signed adaptive streaming. Progress auto-completes after{" "}
           <span className="font-medium text-foreground">90%</span> watched.
         </p>
         <div className="flex flex-wrap items-center gap-2">
@@ -2094,10 +2135,33 @@ function LessonEditor({
             {uploading === "video" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1 h-3.5 w-3.5" />}
             {uploading === "video" ? "Uploading…" : "Upload private video"}
           </Button>
-          {isStoredAsset(lesson.videoUrl) && (
-            <span className="text-xs text-emerald-600 dark:text-emerald-400">
-              Private R2 video attached
-            </span>
+          {isMuxVideo(lesson.videoUrl) && (
+            <>
+              <span className="text-xs text-emerald-600 dark:text-emerald-400">
+                Mux secure stream attached · R2 original retained
+              </span>
+              <Button type="button" variant="secondary" size="sm" disabled={uploading !== null} onClick={() => void makePreview()}>
+                {uploading === "video" && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}
+                Use as 10-sec preview
+              </Button>
+            </>
+          )}
+          {isStoredAsset(lesson.videoUrl) && !isMuxVideo(lesson.videoUrl) && (
+            <>
+              <span className="text-xs text-amber-600 dark:text-amber-400">
+                Legacy R2 video · migrate for Mux playback
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={uploading !== null}
+                onClick={() => void migrateLegacyVideo()}
+              >
+                {uploading === "video" && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}
+                Migrate to Mux
+              </Button>
+            </>
           )}
         </div>
       </div>

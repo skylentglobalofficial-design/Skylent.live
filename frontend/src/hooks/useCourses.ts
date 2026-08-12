@@ -31,6 +31,8 @@ export interface DBCourse {
   labs: DBLab[];
   pricing_plans: DBPricingPlan[];
   starting_price: number | null;
+  preview_video_url?: string | null;
+  preview_lesson_title?: string | null;
   dynamicStatus: "live" | "ready" | "draft";
   /** Overview bullets from Super Admin */
   highlights?: string[];
@@ -55,6 +57,8 @@ export interface PublicProgramApi {
   category: string;
   thumbnailUrl: string | null;
   startingPrice: number | null;
+  previewVideoUrl?: string | null;
+  previewLessonTitle?: string | null;
   curriculum?: {
     title: string;
     lessons?: Array<string | {
@@ -346,6 +350,8 @@ export function toCourse(program: PublicProgramApi): DBCourse {
     labs: [],
     pricing_plans,
     starting_price: program.startingPrice,
+    preview_video_url: program.previewVideoUrl ?? null,
+    preview_lesson_title: program.previewLessonTitle ?? null,
     dynamicStatus: program.status === "published" ? "live" : "draft",
     highlights: program.highlights ?? [],
     certificate: program.certificate ?? null,
