@@ -58,6 +58,7 @@ import LearnerSettings from "@/pages/account/LearnerSettings";
 import Blogs from "@/pages/Blogs";
 import BlogDetail from "@/pages/BlogDetail";
 import PlatformBlogs from "@/pages/platform/PlatformBlogs";
+import PlatformBlogEditor from "@/pages/platform/PlatformBlogEditor";
 
 export const router = createBrowserRouter([
   {
@@ -103,6 +104,8 @@ export const router = createBrowserRouter([
           },
           { path: "platform/webinars", element: <PlatformWebinars /> },
           { path: "platform/blogs", element: <PlatformBlogs /> },
+          { path: "platform/blogs/new", element: <PlatformBlogEditor /> },
+          { path: "platform/blogs/:id/edit", element: <PlatformBlogEditor /> },
           { path: "activity-logs", element: <ActivityLogs /> },
           { path: "settings/academic-years", element: <AcademicYear /> },
           { path: "settings/general", element: <GeneralSettings /> },
