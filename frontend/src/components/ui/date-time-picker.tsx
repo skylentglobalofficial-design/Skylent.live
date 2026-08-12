@@ -36,7 +36,6 @@ export function parseDateValue(value?: string | null): Date | undefined {
 
 export function parseDateTimeValue(value?: string | null): Date | undefined {
   if (!value) return undefined;
-  // Prefer local parse of YYYY-MM-DDTHH:mm (avoids UTC shift from Date ISO parse)
   const match = value.match(
     /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/
   );
@@ -80,13 +79,13 @@ function TimeColumn({
   }, [value]);
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
+    <div className="flex w-[4.5rem] shrink-0 flex-col">
       <p className="mb-1.5 text-center text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
       <div
         ref={listRef}
-        className="h-36 overflow-y-auto overscroll-contain rounded-md border border-border bg-background/60 px-0.5 py-0.5 [scrollbar-width:thin]"
+        className="h-[252px] overflow-y-auto overscroll-contain rounded-md border border-border bg-background px-0.5 py-0.5 [scrollbar-width:thin]"
       >
         {options.map((option) => {
           const active = option === value;
@@ -108,6 +107,53 @@ function TimeColumn({
             </button>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+function DateTimePanel({
+  selected,
+  hour,
+  minute,
+  disabled,
+  onPickDay,
+  onHour,
+  onMinute,
+}: {
+  selected?: Date;
+  hour: string;
+  minute: string;
+  disabled?: boolean;
+  onPickDay: (date: Date | undefined) => void;
+  onHour: (value: string) => void;
+  onMinute: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+      <Calendar
+        mode="single"
+        selected={selected}
+        onSelect={onPickDay}
+        disabled={disabled}
+        autoFocus
+        className="p-2"
+      />
+      <div className="flex gap-2 border-t border-border px-2 pb-2 pt-3 sm:border-l sm:border-t-0 sm:px-3 sm:pt-2">
+        <TimeColumn
+          label="Hour"
+          options={HOURS}
+          value={hour}
+          onChange={onHour}
+          disabled={disabled}
+        />
+        <TimeColumn
+          label="Min"
+          options={MINUTES}
+          value={minute}
+          onChange={onMinute}
+          disabled={disabled}
+        />
       </div>
     </div>
   );
@@ -135,7 +181,7 @@ export function DatePicker({
   const selected = parseDateValue(value);
 
   return (
-    <Popover open={open} onOpenChange={setOpen} modal>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           id={id}
@@ -155,9 +201,11 @@ export function DatePicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-auto p-0 z-[100]"
+        className="w-auto p-0 z-[80]"
         align="start"
+        side="bottom"
         sideOffset={6}
+        collisionPadding={16}
       >
         <Calendar
           mode="single"
@@ -177,18 +225,18 @@ export function DatePicker({
   );
 }
 
-/** Date + time picker. Value format: YYYY-MM-DDTHH:mm */
+/**
+ * Date + time picker. Value format: YYYY-MM-DDTHH:mm
+ * Renders inline so it stays fully visible inside dialogs.
+ */
 export function DateTimePicker({
   value,
   onChange,
   placeholder = "Pick date & time",
   disabled,
   className,
-  id,
 }: SharedProps) {
-  const [open, setOpen] = React.useState(false);
   const selected = parseDateTimeValue(value);
-
   const hour = selected ? pad2(selected.getHours()) : "10";
   const minute = selected ? pad2(selected.getMinutes()) : "00";
 
@@ -207,85 +255,36 @@ export function DateTimePicker({
   };
 
   const onHour = (h: string) => {
-    const base = selected || new Date();
-    commit(base, h, minute);
+    commit(selected || new Date(), h, minute);
   };
 
   const onMinute = (m: string) => {
-    const base = selected || new Date();
-    commit(base, hour, m);
+    commit(selected || new Date(), hour, m);
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen} modal>
-      <PopoverTrigger asChild>
-        <Button
-          id={id}
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          className={cn(
-            "h-11 w-full justify-between px-3 text-left font-normal",
-            !selected && "text-muted-foreground",
-            className
-          )}
-        >
-          <span className="truncate">
-            {selected
-              ? format(selected, "dd MMM yyyy · hh:mm a")
-              : placeholder}
-          </span>
-          <span className="ml-2 flex shrink-0 items-center gap-1 opacity-50">
-            <CalendarIcon className="h-4 w-4" />
-            <Clock className="h-4 w-4" />
-          </span>
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        className="w-auto p-0 z-[100]"
-        align="start"
-        sideOffset={6}
-      >
-        <Calendar
-          mode="single"
-          selected={selected}
-          onSelect={onPickDay}
-          autoFocus
-        />
-        <div className="border-t border-border px-3 py-3">
-          <div className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Clock className="h-3.5 w-3.5" />
-            Time
-          </div>
-          <div className="flex items-stretch gap-2">
-            <TimeColumn
-              label="Hour"
-              options={HOURS}
-              value={hour}
-              onChange={onHour}
-              disabled={disabled}
-            />
-            <TimeColumn
-              label="Min"
-              options={MINUTES}
-              value={minute}
-              onChange={onMinute}
-              disabled={disabled}
-            />
-          </div>
-        </div>
-        <div className="border-t border-border px-3 py-2">
-          <Button
-            type="button"
-            size="sm"
-            className="w-full"
-            disabled={!selected}
-            onClick={() => setOpen(false)}
-          >
-            Done
-          </Button>
-        </div>
-      </PopoverContent>
-    </Popover>
+    <div
+      className={cn(
+        "overflow-hidden rounded-lg border border-input bg-background",
+        className
+      )}
+    >
+      <div className="flex items-center gap-2 border-b border-border px-3 py-2.5 text-sm">
+        <CalendarIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <span className={selected ? "font-medium" : "text-muted-foreground"}>
+          {selected ? format(selected, "EEE, dd MMM yyyy · hh:mm a") : placeholder}
+        </span>
+      </div>
+      <DateTimePanel
+        selected={selected}
+        hour={hour}
+        minute={minute}
+        disabled={disabled}
+        onPickDay={onPickDay}
+        onHour={onHour}
+        onMinute={onMinute}
+      />
+    </div>
   );
 }

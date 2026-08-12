@@ -379,14 +379,14 @@ export default function PlatformWebinars() {
 
       {/* Create / Edit dialog */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-h-[90vh] max-w-xl gap-0 overflow-y-auto p-0">
+        <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
           <DialogHeader className="border-b border-border px-6 pb-5 pt-6 pr-14">
             <DialogTitle>{editing ? "Edit webinar" : "Create webinar"}</DialogTitle>
             <DialogDescription>
               Configure the session schedule, pricing, and meeting access.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-5 px-6 py-6">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-6">
             <div className="space-y-2">
               <Label>Title</Label>
               <Input
@@ -410,15 +410,15 @@ export default function PlatformWebinars() {
                 onChange={(e) => setForm((f) => ({ ...f, slug: slugify(e.target.value) }))}
               />
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_180px]">
-              <div className="space-y-2">
-                <Label>Starts at</Label>
-                <DateTimePicker
-                  value={form.startsAt}
-                  onChange={(startsAt) => setForm((f) => ({ ...f, startsAt }))}
-                  placeholder="Pick start date & time"
-                />
-              </div>
+            <div className="space-y-2">
+              <Label>Starts at</Label>
+              <DateTimePicker
+                value={form.startsAt}
+                onChange={(startsAt) => setForm((f) => ({ ...f, startsAt }))}
+                placeholder="Pick start date & time"
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-2">
                 <Label>Status</Label>
                 <Select
@@ -437,8 +437,6 @@ export default function PlatformWebinars() {
                   </SelectContent>
                 </Select>
               </div>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="space-y-2">
                 <Label>Duration (min)</Label>
                 <Input
