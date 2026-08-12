@@ -76,13 +76,19 @@ export default function PlatformBlogEditor() {
   };
 
   const save = async () => {
-    if (!form.title.trim() || !form.slug.trim() || !form.content.trim()) {
-      toast.error("Title, slug, and content are required");
+    const title = form.title.trim();
+    const slug = (form.slug.trim() || slugify(title)).replace(/^-|-$/g, "");
+    if (!title || !form.content.trim()) {
+      toast.error("Title and content are required");
+      return;
+    }
+    if (!slug) {
+      toast.error("Add a title so we can create the blog URL");
       return;
     }
     try {
       setSaving(true);
-      const payload = { ...form, title: form.title.trim(), slug: form.slug.trim(), excerpt: form.excerpt.trim() || null, coverImageUrl: form.coverImageUrl || null };
+      const payload = { ...form, title, slug, excerpt: form.excerpt.trim() || null, coverImageUrl: form.coverImageUrl || null };
       if (id) await api.patch(`/admin/blogs/${id}`, payload);
       else await api.post("/admin/blogs", payload);
       toast.success(id ? "Blog updated" : "Blog created");
@@ -114,8 +120,27 @@ export default function PlatformBlogEditor() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Card><CardHeader><CardTitle>Article</CardTitle></CardHeader><CardContent className="space-y-5">
-          <div className="space-y-2"><Label>Title</Label><Input className="h-12 text-lg" value={form.title} onChange={(e) => { const title=e.target.value; setForm((current) => ({ ...current, title, slug: editing ? current.slug : slugify(title) })); }} placeholder="What’s new at Skylent?" /></div>
-          <div className="space-y-2"><Label>Slug</Label><div className="flex items-center rounded-md border bg-muted/20 pl-3 text-sm text-muted-foreground"><span>/blogs/</span><Input className="border-0 bg-transparent shadow-none focus-visible:ring-0" value={form.slug} onChange={(e) => setForm((current) => ({ ...current, slug: slugify(e.target.value) }))} /></div></div>
+          <div className="space-y-2">
+            <Label>Title</Label>
+            <Input
+              className="h-12 text-lg"
+              value={form.title}
+              onChange={(e) => {
+                const title = e.target.value;
+                setForm((current) => ({
+                  ...current,
+                  title,
+                  slug: editing ? current.slug : slugify(title),
+                }));
+              }}
+              placeholder="What’s new at Skylent?"
+            />
+            {(form.slug || form.title) && (
+              <p className="text-xs text-muted-foreground">
+                Public link: /blogs/{form.slug || slugify(form.title) || "…"}
+              </p>
+            )}
+          </div>
           <div className="space-y-2"><Label>Short summary</Label><Textarea rows={3} maxLength={500} value={form.excerpt} onChange={(e) => setForm((current) => ({ ...current, excerpt: e.target.value }))} placeholder="A short description shown on the blog listing…" /><p className="text-right text-xs text-muted-foreground">{form.excerpt.length}/500</p></div>
           <div className="space-y-2"><Label>Content</Label><Textarea rows={20} value={form.content} onChange={(e) => setForm((current) => ({ ...current, content: e.target.value }))} placeholder="Write the complete update…" className="min-h-[420px] resize-y leading-7" /></div>
         </CardContent></Card>
