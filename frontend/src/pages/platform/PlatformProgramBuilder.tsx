@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { DatePicker } from "@/components/ui/date-time-picker";
 import {
   Select,
   SelectContent,
@@ -1725,10 +1726,10 @@ function ItemEditor({
             </Field>
             {item.kind === "assignment" && (
               <Field label="Due date">
-                <Input
-                  type="date"
+                <DatePicker
                   value={item.dueDate}
-                  onChange={(e) => onChange({ dueDate: e.target.value })}
+                  onChange={(dueDate) => onChange({ dueDate })}
+                  placeholder="Pick due date"
                 />
               </Field>
             )}

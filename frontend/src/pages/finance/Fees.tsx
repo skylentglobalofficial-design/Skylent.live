@@ -21,6 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { DatePicker } from "@/components/ui/date-time-picker";
 
 type Batch = {
   _id?: string;
@@ -176,7 +177,11 @@ export default function Fees() {
           </div>
           <div className="space-y-2">
             <Label>Due Date</Label>
-            <Input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
+            <DatePicker
+              value={dueDate}
+              onChange={setDueDate}
+              placeholder="Pick due date"
+            />
           </div>
           <div className="space-y-2">
             <Label>Batch</Label>

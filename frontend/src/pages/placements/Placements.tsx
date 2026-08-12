@@ -23,6 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 
 type Company = {
   _id?: string;
@@ -253,18 +254,18 @@ export default function Placements() {
               </div>
               <div className="space-y-2">
                 <Label>Drive Date</Label>
-                <Input
-                  type="datetime-local"
+                <DateTimePicker
                   value={driveDate}
-                  onChange={(event) => setDriveDate(event.target.value)}
+                  onChange={setDriveDate}
+                  placeholder="Pick drive date & time"
                 />
               </div>
               <div className="space-y-2">
                 <Label>Last Apply Date</Label>
-                <Input
-                  type="datetime-local"
+                <DateTimePicker
                   value={lastApplyDate}
-                  onChange={(event) => setLastApplyDate(event.target.value)}
+                  onChange={setLastApplyDate}
+                  placeholder="Pick last apply date & time"
                 />
               </div>
               <div className="space-y-2">

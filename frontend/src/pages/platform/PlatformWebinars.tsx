@@ -38,6 +38,11 @@ import {
 } from "@/components/ui/select";
 import { Loader2, Plus, RefreshCw, Trash2, Video } from "lucide-react";
 import CustomAlert from "@/components/global/CustomAlert";
+import {
+  DateTimePicker,
+  parseDateTimeValue,
+  toDateTimeValue,
+} from "@/components/ui/date-time-picker";
 
 type WebinarRow = {
   id: string;
@@ -146,7 +151,9 @@ export default function PlatformWebinars() {
     setForm({
       title: w.title,
       slug: w.slug,
-      startsAt: w.startsAt ? new Date(w.startsAt).toISOString().slice(0, 16) : "",
+      startsAt: w.startsAt
+        ? toDateTimeValue(new Date(w.startsAt))
+        : "",
       durationMinutes: String(w.durationMinutes ?? 90),
       priceInr: String(w.priceInr ?? 99),
       status: w.status,
@@ -168,7 +175,7 @@ export default function PlatformWebinars() {
       const payload = {
         title: form.title.trim(),
         slug: form.slug.trim(),
-        startsAt: new Date(form.startsAt).toISOString(),
+        startsAt: (parseDateTimeValue(form.startsAt) || new Date(form.startsAt)).toISOString(),
         durationMinutes: Number(form.durationMinutes) || 90,
         priceInr: Number(form.priceInr),
         status: form.status,
@@ -406,11 +413,10 @@ export default function PlatformWebinars() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_180px]">
               <div className="space-y-2">
                 <Label>Starts at</Label>
-                <Input
-                  className="h-11"
-                  type="datetime-local"
+                <DateTimePicker
                   value={form.startsAt}
-                  onChange={(e) => setForm((f) => ({ ...f, startsAt: e.target.value }))}
+                  onChange={(startsAt) => setForm((f) => ({ ...f, startsAt }))}
+                  placeholder="Pick start date & time"
                 />
               </div>
               <div className="space-y-2">

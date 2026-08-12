@@ -23,6 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { DatePicker, toDateValue } from "@/components/ui/date-time-picker";
 
 type CourseOffering = {
   _id?: string;
@@ -70,7 +71,7 @@ export default function Attendance() {
   const [selectedSessionId, setSelectedSessionId] = useState("");
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [records, setRecords] = useState<Record<string, string>>({});
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => toDateValue(new Date()));
   const [topic, setTopic] = useState("");
   const [studentSummary, setStudentSummary] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -284,7 +285,7 @@ export default function Attendance() {
           </div>
           <div className="space-y-2">
             <Label>Date</Label>
-            <Input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+            <DatePicker value={date} onChange={setDate} placeholder="Pick date" />
           </div>
           <div className="space-y-2">
             <Label>Topic</Label>

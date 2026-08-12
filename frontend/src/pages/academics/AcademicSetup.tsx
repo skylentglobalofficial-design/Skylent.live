@@ -22,6 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { DatePicker } from "@/components/ui/date-time-picker";
 
 type Year = { id?: string; _id?: string; name: string; status?: string };
 type Program = { id?: string; _id?: string; name: string; code: string; durationYears?: number };
@@ -284,18 +285,18 @@ export default function AcademicSetup() {
               </div>
               <div className="space-y-2">
                 <Label>From</Label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={semesterFrom}
-                  onChange={(e) => setSemesterFrom(e.target.value)}
+                  onChange={setSemesterFrom}
+                  placeholder="Start date"
                 />
               </div>
               <div className="space-y-2">
                 <Label>To</Label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={semesterTo}
-                  onChange={(e) => setSemesterTo(e.target.value)}
+                  onChange={setSemesterTo}
+                  placeholder="End date"
                 />
               </div>
             </div>

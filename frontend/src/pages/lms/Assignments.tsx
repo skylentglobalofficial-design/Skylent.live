@@ -38,6 +38,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 
 type CourseOffering = {
   _id?: string;
@@ -392,10 +393,10 @@ export default function Assignments() {
             </div>
             <div className="space-y-2">
               <Label>Due date *</Label>
-              <Input
-                type="datetime-local"
+              <DateTimePicker
                 value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
+                onChange={setDueDate}
+                placeholder="Pick due date & time"
               />
             </div>
             <div className="space-y-2">

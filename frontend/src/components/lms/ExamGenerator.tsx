@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 
 type CourseOffering = {
   _id?: string;
@@ -242,20 +243,20 @@ const ExamGenerator = ({ open, onOpenChange, onSuccess }: Props) => {
             </div>
             <div className="space-y-2">
               <Label>Opens At</Label>
-              <Input
-                type="datetime-local"
+              <DateTimePicker
                 value={opensAt}
-                onChange={(event) => setOpensAt(event.target.value)}
+                onChange={setOpensAt}
                 disabled={loading}
+                placeholder="Pick open date & time"
               />
             </div>
             <div className="space-y-2">
               <Label>Closes At</Label>
-              <Input
-                type="datetime-local"
+              <DateTimePicker
                 value={closesAt}
-                onChange={(event) => setClosesAt(event.target.value)}
+                onChange={setClosesAt}
                 disabled={loading}
+                placeholder="Pick close date & time"
               />
             </div>
             <div className="space-y-2">
