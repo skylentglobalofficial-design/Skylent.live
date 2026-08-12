@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useParams, Link, useNavigate, Navigate, useSearchParams } from "react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -43,18 +43,19 @@ const CourseDetail = () => {
   const [expandedModule, setExpandedModule] = useState<string | null>(null);
   const [enquiryOpen, setEnquiryOpen] = useState(false);
   const [purchaseOpen, setPurchaseOpen] = useState(false);
+  const [urlPurchaseClosed, setUrlPurchaseClosed] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<{ planName: string; price: number } | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>("overview");
 
   // After login/register redirect: /courses/:slug?purchase=1&plan=… → open buy dialog once session is ready
-  useEffect(() => {
-    if (authLoading || isLoading) return;
-    if (searchParams.get("purchase") !== "1") return;
-    if (!course || !isPublicCourse(course)) return;
-    const alreadyEnrolled = enrollments?.some((e) => e.programId === course.id);
-    if (alreadyEnrolled) return;
-    setPurchaseOpen(true);
-  }, [authLoading, isLoading, searchParams, course, enrollments]);
+  const openPurchaseFromUrl =
+    !urlPurchaseClosed &&
+    !authLoading &&
+    !isLoading &&
+    searchParams.get("purchase") === "1" &&
+    !!course &&
+    isPublicCourse(course) &&
+    !enrollments?.some((e) => e.programId === course.id);
 
   if (isLoading) {
     return (
@@ -553,8 +554,11 @@ const CourseDetail = () => {
       />
 
       <ProgramPurchaseDialog
-        open={purchaseOpen && !enrolled}
-        onOpenChange={setPurchaseOpen}
+        open={(purchaseOpen || openPurchaseFromUrl) && !enrolled}
+        onOpenChange={(open) => {
+          setPurchaseOpen(open);
+          if (!open) setUrlPurchaseClosed(true);
+        }}
         program={{
           slug: course.slug,
           title: course.title,

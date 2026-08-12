@@ -18,7 +18,15 @@ export type BlogPost = {
   createdAt: string;
 };
 
-function unwrap<T>(value: any): T { return (value?.data?.data ?? value?.data ?? value) as T; }
+function unwrap<T>(value: unknown): T {
+  if (!value || typeof value !== "object") return value as T;
+  const root = value as { data?: unknown };
+  if (root.data && typeof root.data === "object" && "data" in (root.data as object)) {
+    return (root.data as { data: T }).data;
+  }
+  if ("data" in root) return root.data as T;
+  return value as T;
+}
 
 export default function Blogs() {
   const { data: posts = [], isLoading } = useQuery({

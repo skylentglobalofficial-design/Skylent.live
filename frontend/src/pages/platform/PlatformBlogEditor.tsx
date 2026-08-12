@@ -87,8 +87,13 @@ export default function PlatformBlogEditor() {
       else await api.post("/admin/blogs", payload);
       toast.success(id ? "Blog updated" : "Blog created");
       navigate("/platform/blogs");
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Could not save blog");
+    } catch (error: unknown) {
+      const message =
+        error && typeof error === "object" && "response" in error
+          ? (error as { response?: { data?: { message?: string } } }).response
+              ?.data?.message
+          : undefined;
+      toast.error(message || "Could not save blog");
     } finally {
       setSaving(false);
     }

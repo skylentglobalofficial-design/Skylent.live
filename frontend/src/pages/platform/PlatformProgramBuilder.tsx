@@ -396,8 +396,13 @@ export default function PlatformProgramBuilder() {
       requestAnimationFrame(() => {
         hydrated.current = true;
       });
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to load program");
+    } catch (error: unknown) {
+      const message =
+        error && typeof error === "object" && "response" in error
+          ? (error as { response?: { data?: { message?: string } } }).response
+              ?.data?.message
+          : undefined;
+      toast.error(message || "Failed to load program");
       navigate("/platform/programs", { replace: true });
     } finally {
       setLoading(false);
@@ -582,13 +587,26 @@ export default function PlatformProgramBuilder() {
         await api.patch(`/admin/programs/${id}`, buildPayload(state));
         if (!opts?.silent) toast.success("Program saved");
         await queryClient.invalidateQueries({ queryKey: ["courses"] });
-      } catch (error: any) {
-        const data = error.response?.data;
+      } catch (error: unknown) {
+        const data =
+          error && typeof error === "object" && "response" in error
+            ? (
+                error as {
+                  response?: { data?: { details?: unknown; message?: string } };
+                }
+              ).response?.data
+            : undefined;
         const details = data?.details;
         let detailMsg = "";
         if (Array.isArray(details) && details.length) {
           detailMsg = details
-            .map((d: any) => d?.message || d?.path?.join(".") || String(d))
+            .map((d) => {
+              if (d && typeof d === "object") {
+                const row = d as { message?: string; path?: string[] };
+                return row.message || row.path?.join(".") || String(d);
+              }
+              return String(d);
+            })
             .filter(Boolean)
             .slice(0, 3)
             .join("; ");
