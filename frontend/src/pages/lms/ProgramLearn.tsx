@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
+import MuxPlayer from "@mux/mux-player-react";
 import {
   ArrowLeft,
   BookOpen,
@@ -23,6 +24,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { getAuthToken } from "@/lib/api";
+import { parseMuxPlayback } from "@/lib/mux";
 import { getYoutubeId, PROGRAM_MIN_WATCH_PCT } from "@/lib/youtube";
 
 function isDirectVideo(url: string) {
@@ -221,10 +223,11 @@ export default function ProgramLearn() {
   };
 
   const videoUrl = selected?.lesson.video_url?.trim() || "";
+  const muxPlayback = videoUrl ? parseMuxPlayback(videoUrl) : null;
   const ytId = videoUrl ? getYoutubeId(videoUrl) : null;
-  const directVideo = Boolean(videoUrl && !ytId && isDirectVideo(videoUrl));
-  const embedOther = Boolean(videoUrl && !ytId && !directVideo);
-  const showWatchMeter = Boolean(ytId || directVideo);
+  const directVideo = Boolean(videoUrl && !muxPlayback && !ytId && isDirectVideo(videoUrl));
+  const embedOther = Boolean(videoUrl && !muxPlayback && !ytId && !directVideo);
+  const showWatchMeter = Boolean(muxPlayback || ytId || directVideo);
   const protectedStream = videoUrl.includes("/assets/stream?");
   const [playbackReady, setPlaybackReady] = useState(false);
 
@@ -644,6 +647,37 @@ export default function ProgramLearn() {
                 <div className="flex h-full items-center justify-center text-sm text-white/50">
                   Choose a lecture from the sidebar
                 </div>
+              ) : muxPlayback ? (
+                <MuxPlayer
+                  key={`mux-${selected.key}-${muxPlayback.playbackId}`}
+                  playbackId={muxPlayback.playbackId}
+                  tokens={{ playback: muxPlayback.token }}
+                  streamType="on-demand"
+                  allowAdBlocker
+                  disableTracking
+                  poster=""
+                  disablePictureInPicture
+                  accentColor="#ff6545"
+                  metadata={{
+                    video_id: muxPlayback.playbackId,
+                    video_title: selected.lesson.title,
+                    viewer_user_id: enrollment?.userId || "learner",
+                  }}
+                  onTimeUpdate={(event) => {
+                    const player = event.target as unknown as {
+                      duration: number;
+                      currentTime: number;
+                    };
+                    if (!player.duration || !Number.isFinite(player.duration)) return;
+                    handleWatchPct(
+                      (player.currentTime / player.duration) * 100,
+                      selected.key
+                    );
+                  }}
+                  onEnded={() => handleWatchPct(100, selected.key)}
+                  className="absolute inset-0 h-full w-full"
+                  style={{ width: "100%", height: "100%" }}
+                />
               ) : ytId ? (
                 <div
                   ref={ytHostRef}

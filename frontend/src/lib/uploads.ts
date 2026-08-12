@@ -7,6 +7,10 @@ export function isStoredAsset(value: unknown): value is string {
   return typeof value === "string" && value.startsWith("r2://");
 }
 
+export function isMuxVideo(value: unknown): value is string {
+  return typeof value === "string" && value.startsWith("mux://");
+}
+
 export function notifyUploadsNotConfigured() {
   toast.info(UPLOADS_NOT_CONFIGURED_MESSAGE);
 }
@@ -68,4 +72,53 @@ export async function uploadProgramAsset(programId: string, file: File) {
   }
 
   return String(data.storageKey || `r2://${data.key}`);
+}
+
+export async function uploadProgramVideo(programId: string, file: File) {
+  if (!["video/mp4", "video/webm", "video/ogg"].includes(file.type)) {
+    throw new Error("Only MP4, WebM, and Ogg videos are supported");
+  }
+
+  // Retain the original in private R2 first, then let Mux ingest it through a
+  // temporary server-generated R2 URL for adaptive signed playback.
+  const storageKey = await uploadProgramAsset(programId, file);
+  return ingestProgramVideo(programId, storageKey, file.name);
+}
+
+export async function ingestProgramVideo(
+  programId: string,
+  storageKey: string,
+  filename = "program-video"
+) {
+  try {
+    const { data } = await api.post(`/admin/programs/${programId}/assets/mux-ingest`, {
+      storageKey,
+      filename,
+    });
+    if (!data?.videoRef) throw new Error("Mux did not return a video reference");
+    return String(data.videoRef);
+  } catch (error) {
+    const response = (error as { response?: { data?: { message?: string } } }).response;
+    throw new Error(
+      response?.data?.message ||
+        (error instanceof Error ? error.message : "Mux video processing could not start")
+    );
+  }
+}
+
+export async function createProgramLessonPreview(
+  programId: string,
+  videoRef: string,
+  lessonTitle: string
+) {
+  try {
+    const { data } = await api.post(`/admin/programs/${programId}/preview`, {
+      videoRef,
+      lessonTitle,
+    });
+    return data;
+  } catch (error) {
+    const response = (error as { response?: { data?: { message?: string } } }).response;
+    throw new Error(response?.data?.message || "Could not create the lesson preview");
+  }
 }
