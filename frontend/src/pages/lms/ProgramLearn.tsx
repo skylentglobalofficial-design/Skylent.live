@@ -12,9 +12,12 @@ import {
   ExternalLink,
   FileText,
   Layers3,
+  PanelLeft,
+  PanelLeftClose,
   PlayCircle,
   Video,
 } from "lucide-react";
+import { useSidebar } from "@/components/ui/sidebar";
 import { useProgramLearn } from "@/hooks/useProgramPurchases";
 import type { DBLesson, DBModule } from "@/hooks/useCourses";
 import { Button } from "@/components/ui/button";
@@ -108,6 +111,7 @@ declare global {
 
 export default function ProgramLearn() {
   const { slug = "" } = useParams<{ slug: string }>();
+  const { setOpen, setOpenMobile } = useSidebar();
   const { data, isLoading, isError, error } = useProgramLearn(slug);
   const program = data?.program;
   const enrollment = data?.enrollment;
@@ -134,6 +138,7 @@ export default function ProgramLearn() {
   const [completedKeys, setCompletedKeys] = useState<string[]>([]);
   const [selectedKey, setSelectedKey] = useState("");
   const [watchPct, setWatchPct] = useState(0);
+  const [curriculumOpen, setCurriculumOpen] = useState(true);
 
   const completedSet = useMemo(() => new Set(completedKeys), [completedKeys]);
 
@@ -188,6 +193,15 @@ export default function ProgramLearn() {
     if (flatLessons.length === 0) return 0;
     return Math.round((completedCount / flatLessons.length) * 100);
   }, [completedCount, flatLessons.length]);
+
+  const enterWatchMode = useCallback(() => {
+    setCurriculumOpen(false);
+    setOpen(false);
+    setOpenMobile(false);
+  }, [setOpen, setOpenMobile]);
+
+  const enterWatchModeRef = useRef(enterWatchMode);
+  enterWatchModeRef.current = enterWatchMode;
 
   const markComplete = useCallback(
     (key: string, opts?: { fromWatch?: boolean }) => {
@@ -313,9 +327,12 @@ export default function ProgramLearn() {
     };
     const onEnded = () => handleWatchPct(100, lessonKey);
 
+    const onPlay = () => enterWatchModeRef.current();
+    videoEl.addEventListener("play", onPlay);
     videoEl.addEventListener("timeupdate", onTimeUpdate);
     videoEl.addEventListener("ended", onEnded);
     return () => {
+      videoEl.removeEventListener("play", onPlay);
       videoEl.removeEventListener("timeupdate", onTimeUpdate);
       videoEl.removeEventListener("ended", onEnded);
     };
@@ -402,6 +419,7 @@ export default function ProgramLearn() {
           }) => {
             // 1 = playing, 0 = ended, 2 = paused
             if (event.data === 1) {
+              enterWatchModeRef.current();
               startPolling(event.target);
             }
             if (event.data === 0) {
@@ -480,13 +498,30 @@ export default function ProgramLearn() {
 
   return (
     <div className="flex min-h-[calc(100vh-4rem)] flex-col bg-background lg:flex-row">
-      <aside className="flex w-full flex-col border-b border-border bg-muted/25 lg:w-[320px] lg:shrink-0 lg:border-b-0 lg:border-r">
+      <aside
+        className={cn(
+          "flex w-full flex-col border-b border-border bg-muted/25 lg:shrink-0 lg:border-b-0 lg:border-r",
+          curriculumOpen ? "lg:w-[320px]" : "hidden"
+        )}
+      >
         <div className="space-y-3 border-b border-border p-4">
-          <Button asChild variant="ghost" size="sm" className="-ml-2 h-8 px-2 text-muted-foreground">
-            <Link to="/lms/programs">
-              <ArrowLeft className="mr-1.5 h-4 w-4" /> My Programs
-            </Link>
-          </Button>
+          <div className="flex items-center justify-between gap-2">
+            <Button asChild variant="ghost" size="sm" className="-ml-2 h-8 px-2 text-muted-foreground">
+              <Link to="/lms/programs">
+                <ArrowLeft className="mr-1.5 h-4 w-4" /> My Programs
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 px-2 text-muted-foreground"
+              onClick={() => setCurriculumOpen(false)}
+            >
+              <PanelLeftClose className="mr-1.5 h-4 w-4" />
+              Hide
+            </Button>
+          </div>
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#ff6545]">
               Learning
@@ -625,6 +660,20 @@ export default function ProgramLearn() {
               <p className="mt-1 text-sm text-muted-foreground">{selected?.module.title}</p>
             </div>
             <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => setCurriculumOpen((open) => !open)}
+              >
+                {curriculumOpen ? (
+                  <PanelLeftClose className="h-4 w-4" />
+                ) : (
+                  <PanelLeft className="h-4 w-4" />
+                )}
+                {curriculumOpen ? "Hide lectures" : "Lectures"}
+              </Button>
               {selected && !completedSet.has(selected.key) ? (
                 <Button
                   variant="outline"
@@ -693,6 +742,7 @@ export default function ProgramLearn() {
                       selected.key
                     );
                   }}
+                  onPlay={() => enterWatchMode()}
                   onEnded={() => handleWatchPct(100, selected.key)}
                   className="absolute inset-0 h-full w-full"
                   style={{ width: "100%", height: "100%" }}
@@ -714,6 +764,7 @@ export default function ProgramLearn() {
                   preload="metadata"
                   className="absolute inset-0 h-full w-full"
                   playsInline
+                  onPlay={() => enterWatchMode()}
                 />
               ) : directVideo ? (
                 <div className="flex h-full items-center justify-center text-sm text-white/60">
