@@ -95,14 +95,11 @@ export async function ingestProgramVideo(
       storageKey,
       filename,
     });
-    if (!data?.videoRef) throw new Error("Mux did not return a video reference");
-    return String(data.videoRef);
-  } catch (error) {
-    const response = (error as { response?: { data?: { message?: string } } }).response;
-    throw new Error(
-      response?.data?.message ||
-        (error instanceof Error ? error.message : "Mux video processing could not start")
-    );
+    if (data?.videoRef) return String(data.videoRef);
+    return storageKey;
+  } catch {
+    // Super Admin upload already landed in R2. Learner playback uses that file.
+    return storageKey;
   }
 }
 

@@ -43,8 +43,18 @@ function resolveApiAssetUrl(url: string) {
 
 function withPlaybackToken(url: string, token?: string | null) {
   if (!url || !token) return url;
+  if (/[?&]token=/.test(url)) return url;
   const joiner = url.includes("?") ? "&" : "?";
   return `${url}${joiner}token=${encodeURIComponent(token)}`;
+}
+
+function tokenFromAssetUrl(url?: string | null) {
+  if (!url) return null;
+  try {
+    return new URL(url, "https://skylent.live").searchParams.get("token");
+  } catch {
+    return null;
+  }
 }
 
 /** Stable lesson key — do not use floating DB lesson ids that can drift across fetches. */
@@ -237,11 +247,20 @@ export default function ProgramLearn() {
   const protectedStream = videoUrl.includes("/assets/stream?");
   const needsPlaybackSession =
     protectedStream || resourceUrl.includes("/assets/stream?");
-  const [playbackToken, setPlaybackToken] = useState<string | null>(null);
-  const playbackReady = Boolean(playbackToken);
+  const embeddedToken =
+    tokenFromAssetUrl(videoUrl) || tokenFromAssetUrl(resourceUrl);
+  const [playbackToken, setPlaybackToken] = useState<string | null>(
+    embeddedToken
+  );
+  const playbackReady = Boolean(playbackToken || embeddedToken);
 
   useEffect(() => {
     let cancelled = false;
+    const already = tokenFromAssetUrl(videoUrl) || tokenFromAssetUrl(resourceUrl);
+    if (already) {
+      setPlaybackToken(already);
+      return;
+    }
 
     if (!slug || !needsPlaybackSession) {
       setPlaybackToken(null);
@@ -271,7 +290,7 @@ export default function ProgramLearn() {
     return () => {
       cancelled = true;
     };
-  }, [needsPlaybackSession, slug]);
+  }, [needsPlaybackSession, slug, videoUrl, resourceUrl]);
 
   const playableVideoUrl = protectedStream
     ? playbackReady

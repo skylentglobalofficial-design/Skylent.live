@@ -332,12 +332,28 @@ router.post(
   async (req, res, next) => {
     try {
       const { id } = req.params as { id: string };
-      const result = await ingestR2VideoIntoMux({
-        programId: id,
-        storageKey: req.body.storageKey,
-        filename: req.body.filename,
-      });
-      res.status(201).json({ status: "success", data: result });
+      try {
+        const result = await ingestR2VideoIntoMux({
+          programId: id,
+          storageKey: req.body.storageKey,
+          filename: req.body.filename,
+        });
+        res.status(201).json({ status: "success", data: result });
+      } catch (error) {
+        // Mux quota / ingest failure must not block Super Admin uploads.
+        // The private R2 original still plays through the learner stream.
+        res.status(201).json({
+          status: "success",
+          data: {
+            videoRef: req.body.storageKey,
+            fallback: "r2",
+            message:
+              error instanceof Error
+                ? error.message
+                : "Mux ingest unavailable; video stored on R2",
+          },
+        });
+      }
     } catch (error) {
       next(error);
     }

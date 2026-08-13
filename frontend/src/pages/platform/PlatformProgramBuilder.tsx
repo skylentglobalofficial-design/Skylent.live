@@ -2022,7 +2022,11 @@ function LessonEditor({
       if (kind === "video") {
         const videoRef = await uploadProgramVideo(programId, file);
         onChange({ videoUrl: videoRef });
-        toast.success("Original saved in R2; Mux is preparing secure playback");
+        toast.success(
+          videoRef.startsWith("mux://")
+            ? "Video uploaded. Mux is preparing secure playback."
+            : "Video uploaded to storage and is ready to play."
+        );
       } else {
         const storageKey = await uploadProgramAsset(programId, file);
         onChange({ resourceUrl: storageKey });

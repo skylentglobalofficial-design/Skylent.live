@@ -2,6 +2,8 @@ import { Prisma, PublicProgramEnrollmentStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { ApiError } from "../lib/api-error.js";
 import { getStoredAssetObject, isStoredAsset } from "../lib/storage.js";
+import jwt from "jsonwebtoken";
+import { jwtSecret, publicApiOrigin } from "../config/env.js";
 import { createMuxPlaybackReference, isMuxVideo } from "../lib/mux.js";
 
 export type CurriculumLesson = {
@@ -409,20 +411,38 @@ function serializeProgram(program: SelectedProgram, publicOnly: boolean) {
   };
 }
 
-async function signProgramAssets(program: ReturnType<typeof serializeProgram>) {
+export function createProgramAssetToken(userId: string, slug: string) {
+  return jwt.sign(
+    { sub: userId, slug, purpose: "program_asset" },
+    jwtSecret,
+    { expiresIn: "2h" }
+  );
+}
+
+function programAssetStreamUrl(slug: string, storageKey: string, token?: string) {
+  const path = `/api/programs/${encodeURIComponent(slug)}/assets/stream?key=${encodeURIComponent(storageKey)}`;
+  const origin = publicApiOrigin();
+  const url = origin ? `${origin}${path}` : path;
+  return token ? `${url}&token=${encodeURIComponent(token)}` : url;
+}
+
+async function signProgramAssets(
+  program: ReturnType<typeof serializeProgram>,
+  playbackToken?: string
+) {
   if (!Array.isArray(program.curriculum)) return program;
 
   const signVideoAsset = async (value?: string) => {
     if (!value) return value;
     if (isMuxVideo(value)) return createMuxPlaybackReference(value);
     if (isStoredAsset(value)) {
-      return `/api/programs/${encodeURIComponent(program.slug)}/assets/stream?key=${encodeURIComponent(value)}`;
+      return programAssetStreamUrl(program.slug, value, playbackToken);
     }
     return value;
   };
   const signResourceAsset = async (value?: string) =>
     value && isStoredAsset(value)
-      ? `/api/programs/${encodeURIComponent(program.slug)}/assets/stream?key=${encodeURIComponent(value)}`
+      ? programAssetStreamUrl(program.slug, value, playbackToken)
       : value;
 
   const curriculum = await Promise.all(
@@ -697,7 +717,10 @@ export async function listMyPublicProgramEnrollments(userId: string) {
   return Promise.all(enrollments.map(async ({ program, ...enrollment }) => ({
     ...enrollment,
     // Full curriculum for the learner library (modules + lessons for in-app player)
-    program: await signProgramAssets(serializeProgram(program, false)),
+    program: await signProgramAssets(
+      serializeProgram(program, false),
+      createProgramAssetToken(userId, program.slug)
+    ),
   })));
 }
 
@@ -732,7 +755,10 @@ export async function getMyEnrolledProgramForLearning(
 
   return {
     enrollment,
-    program: await signProgramAssets(serializeProgram(program, false)),
+    program: await signProgramAssets(
+      serializeProgram(program, false),
+      createProgramAssetToken(userId, slug)
+    ),
   };
 }
 

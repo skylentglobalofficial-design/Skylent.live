@@ -17,9 +17,30 @@ function getCsvEnv(name: string) {
     .filter(Boolean);
 }
 
-export const clientOrigins =
+const configuredOrigins =
   getCsvEnv("CLIENT_URLS") ??
   getCsvEnv("CLIENT_URL") ?? ["http://localhost:3001"];
+
+const productionAppOrigins = [
+  process.env.PUBLIC_APP_URL?.trim(),
+  "https://www.skylent.live",
+  "https://skylent.live",
+].filter((value): value is string => Boolean(value));
+
+export const clientOrigins = Array.from(
+  new Set([...configuredOrigins, ...productionAppOrigins])
+);
+
+/** API origin used for learner media URLs (never the frontend host). */
+export function publicApiOrigin() {
+  const raw =
+    process.env.PUBLIC_API_URL?.trim() ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
+      : "");
+  if (!raw) return "";
+  return raw.replace(/\/$/, "").replace(/\/api$/i, "");
+}
 
 function getPositiveIntEnv(name: string, fallback: number) {
   const rawValue = process.env[name]?.trim();
