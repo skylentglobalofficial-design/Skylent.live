@@ -131,6 +131,7 @@ function isTab(value: string | null): value is TabId {
 
 export default function MyCourses() {
   const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const [searchParams, setSearchParams] = useSearchParams();
   const [offerings, setOfferings] = useState<Offering[]>([]);
   const [students, setStudents] = useState<Enrollment[]>([]);
@@ -171,9 +172,10 @@ export default function MyCourses() {
       if (!facultyId) return;
       try {
         setLoading(true);
-        const { data } = await api.get(
-          `/course-offerings?facultyId=${facultyId}&mode=ACADEMIC`
-        );
+        const path = isAdmin
+          ? "/course-offerings"
+          : `/course-offerings?facultyId=${facultyId}&mode=ACADEMIC`;
+        const { data } = await api.get(path);
         setOfferings(Array.isArray(data) ? data : []);
       } catch (error) {
         console.error(error);
@@ -183,7 +185,7 @@ export default function MyCourses() {
       }
     };
     load();
-  }, [user]);
+  }, [user, isAdmin]);
 
   // Load data for the active tab without leaving the course page
   useEffect(() => {
@@ -652,10 +654,11 @@ export default function MyCourses() {
   return (
     <div className="space-y-6 p-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">My Courses</h1>
+        <h1 className="text-3xl font-bold tracking-tight">
+          {isAdmin ? "Courses" : "My Courses"}
+        </h1>
         <p className="text-muted-foreground">
-          Open a course to manage students, materials, assignments, and more in
-          one place — without losing your place.
+          Open a course to manage materials, modules, assignments, and students.
         </p>
       </div>
 
@@ -668,8 +671,9 @@ export default function MyCourses() {
       ) : offerings.length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center text-muted-foreground">
-            No teaching assignments yet. Ask an admin to create a course offering
-            and assign you as faculty.
+            {isAdmin
+              ? "No course offerings yet. Create one under Course Offerings."
+              : "No teaching assignments yet. Ask an admin to create a course offering and assign you as faculty."}
           </CardContent>
         </Card>
       ) : (

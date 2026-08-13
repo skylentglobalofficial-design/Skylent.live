@@ -133,7 +133,7 @@ export const sidebardata: { sections: NavSection[] } = {
           title: "My Courses",
           url: "/lms/my-courses",
           icon: Presentation,
-          roles: ["teacher"],
+          roles: ["teacher", "admin"],
         },
         {
           title: "My Programs",

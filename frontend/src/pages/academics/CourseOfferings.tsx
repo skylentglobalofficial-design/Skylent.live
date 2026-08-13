@@ -626,6 +626,11 @@ export default function CourseOfferings() {
                         >
                           Edit image
                         </Button>
+                        <Button size="sm" variant="outline" asChild>
+                          <Link to={`/lms/my-courses?course=${oid}&tab=materials`}>
+                            Edit course
+                          </Link>
+                        </Button>
                         <Button
                           size="sm"
                           variant="outline"
