@@ -2,10 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { notifyUploadsNotConfigured } from "@/lib/uploads";
 import { useAuth } from "@/hooks/AuthProvider";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -272,51 +271,16 @@ export default function CourseOfferings() {
     <div className="space-y-6 p-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Course Offerings</h1>
-        <p className="text-muted-foreground">
-          Subjects are global. An offering is that subject taught to one or more classes this term.
-          Pick multiple classes (e.g. CSE + CS) and skip others (e.g. AIML).
-        </p>
       </div>
-
-      <Card className="border-[#ff6545]/20 bg-[#ff6545]/5 dark:bg-[#ff6545]/10 dark:border-[#ff6545]/25">
-        <CardContent className="pt-4 text-sm text-muted-foreground space-y-1">
-          <p className="font-medium text-foreground">Recommended order</p>
-          <ol className="list-decimal list-inside space-y-0.5">
-            <li>
-              <Link className="text-primary underline" to="/academics/setup">
-                Academic setup
-              </Link>{" "}
-              (year, program, semester)
-            </li>
-            <li>
-              <Link className="text-primary underline" to="/subjects">
-                Subjects
-              </Link>{" "}
-              catalog
-            </li>
-            <li>
-              <Link className="text-primary underline" to="/classes">
-                Classes
-              </Link>{" "}
-              + student roster
-            </li>
-            <li>Create offerings here (auto-enroll class students)</li>
-          </ol>
-        </CardContent>
-      </Card>
 
       {isAdmin && (
       <Card>
         <CardHeader>
           <CardTitle>Create course offering</CardTitle>
-          <CardDescription>
-            Academic = class LMS. Certificate = self-paced track. One subject can be assigned to
-            many classes in a single action.
-          </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <div className="space-y-2">
-            <Label>Course mode *</Label>
+            <Label>Course mode</Label>
             <Select
               value={mode}
               onValueChange={(value: "ACADEMIC" | "CERTIFICATE") => {
@@ -335,7 +299,7 @@ export default function CourseOfferings() {
           </div>
 
           <div className="space-y-2">
-            <Label>Subject *</Label>
+            <Label>Subject</Label>
             <Select value={subjectId} onValueChange={setSubjectId}>
               <SelectTrigger>
                 <SelectValue placeholder="Select subject" />
@@ -352,7 +316,7 @@ export default function CourseOfferings() {
           </div>
 
           <div className="space-y-2">
-            <Label>Program / Branch *</Label>
+            <Label>Program / Branch</Label>
             <Select
               value={programId}
               onValueChange={(v) => {
@@ -374,7 +338,7 @@ export default function CourseOfferings() {
           </div>
 
           <div className="space-y-2">
-            <Label>Academic Year *</Label>
+            <Label>Academic Year</Label>
             <Select value={yearId} onValueChange={setYearId}>
               <SelectTrigger>
                 <SelectValue placeholder="Select year" />
@@ -390,7 +354,7 @@ export default function CourseOfferings() {
           </div>
 
           <div className="space-y-2">
-            <Label>Semester *</Label>
+            <Label>Semester</Label>
             <Select value={semesterId} onValueChange={setSemesterId}>
               <SelectTrigger>
                 <SelectValue placeholder="Select semester" />
@@ -422,25 +386,16 @@ export default function CourseOfferings() {
           </div>
 
           <div className="space-y-2 md:col-span-2 xl:col-span-3">
-            <Label>Classes / batches * (multi-select)</Label>
+            <Label>Classes</Label>
             <MultiSelect values={batchIds} onValuesChange={setBatchIds}>
               <MultiSelectTrigger className="w-full">
-                <MultiSelectValue
-                  placeholder={
-                    programId
-                      ? "Select one or more classes for this program"
-                      : "Select program first (optional filter), then classes"
-                  }
-                />
+                <MultiSelectValue placeholder="Select classes" />
               </MultiSelectTrigger>
               <MultiSelectContent>
                 <MultiSelectGroup>
                   {batchOptions.length === 0 ? (
                     <div className="px-2 py-3 text-sm text-muted-foreground">
-                      No classes match.{" "}
-                      <Link to="/classes" className="text-primary underline">
-                        Create a class
-                      </Link>
+                      No classes found
                     </div>
                   ) : (
                     batchOptions.map((opt) => (
@@ -452,56 +407,29 @@ export default function CourseOfferings() {
                 </MultiSelectGroup>
               </MultiSelectContent>
             </MultiSelect>
-            <p className="text-xs text-muted-foreground">
-              Same subject can go to CSE and CS, but not AIML — only select the classes you want.
-              We create one offering per class under the hood.
-            </p>
           </div>
 
-          <div className="space-y-2 md:col-span-2 xl:col-span-2">
-            <Label>Base title (optional)</Label>
+          <div className="space-y-2 md:col-span-2">
+            <Label>Title</Label>
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={
-                mode === "CERTIFICATE"
-                  ? "Python Basics"
-                  : "Defaults to subject name; batch name appended when multi"
-              }
+              placeholder="Course title"
             />
           </div>
 
-          <div className="space-y-2 md:col-span-2 xl:col-span-3">
-            <Label>Cover image (optional)</Label>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-              <Input
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="https://… image URL for course cards"
-                className="flex-1"
-              />
-              <div className="flex items-center gap-2">
-                <Input
-                  type="file"
-                  accept="image/*"
-                  className="max-w-[220px] cursor-pointer"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    notifyUploadsNotConfigured();
-                  }}
-                  title="Uploads are not configured yet"
-                />
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Paste a URL to use a cover. File uploads are not configured yet. Shown on My Subjects
-              / Certificate Courses cards (PW-style covers).
-            </p>
+          <div className="space-y-2">
+            <Label>Cover image URL</Label>
+            <Input
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              placeholder="https://"
+            />
             {imageUrl.trim() && (
               <div className="mt-2 overflow-hidden rounded-xl border max-w-xs aspect-video bg-muted">
                 <img
                   src={imageUrl.trim()}
-                  alt="Cover preview"
+                  alt=""
                   className="h-full w-full object-cover"
                   referrerPolicy="no-referrer"
                 />
@@ -512,15 +440,15 @@ export default function CourseOfferings() {
           {mode === "CERTIFICATE" && (
             <>
               <div className="space-y-2">
-                <Label>Certificate title (optional)</Label>
+                <Label>Certificate title</Label>
                 <Input
                   value={certificateTitle}
                   onChange={(e) => setCertificateTitle(e.target.value)}
-                  placeholder="Printed name on certificate"
+                  placeholder="Certificate title"
                 />
               </div>
               <div className="space-y-2">
-                <Label>Min watch % to complete a video</Label>
+                <Label>Watch % to complete</Label>
                 <Input
                   type="number"
                   min={1}
@@ -540,7 +468,7 @@ export default function CourseOfferings() {
                 onCheckedChange={(checked) => setIsCertificateEnabled(Boolean(checked))}
               />
               <Label htmlFor="cert-enabled" className="font-normal">
-                Also allow certificate when 100% complete
+                Issue certificate on completion
               </Label>
             </div>
           )}
@@ -552,7 +480,7 @@ export default function CourseOfferings() {
               onCheckedChange={(checked) => setEnrollBatchStudents(Boolean(checked))}
             />
             <Label htmlFor="enroll-batch" className="font-normal">
-              Auto-enroll all students in each selected class
+              Enroll students in selected classes
             </Label>
           </div>
 
@@ -586,9 +514,6 @@ export default function CourseOfferings() {
       <Card>
         <CardHeader>
           <CardTitle>Active offerings</CardTitle>
-          <CardDescription>
-            One row per class instance. Use “Sync class enroll” if students were added after create.
-          </CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
@@ -612,8 +537,7 @@ export default function CourseOfferings() {
               ) : offerings.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="text-muted-foreground">
-                    No offerings yet. Create subjects and classes first, add students to classes,
-                    then create offerings above.
+                    No offerings yet.
                   </TableCell>
                 </TableRow>
               ) : (
