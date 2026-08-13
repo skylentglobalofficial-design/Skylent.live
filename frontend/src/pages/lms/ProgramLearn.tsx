@@ -750,16 +750,6 @@ export default function ProgramLearn() {
                   {curriculumOpen ? "Hide lectures" : "Lectures"}
                 </Button>
               ) : null}
-              {selected && !completedSet.has(selected.key) ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => markComplete(selected.key)}
-                  className="gap-1.5"
-                >
-                  <CheckCircle2 className="h-4 w-4" /> Mark complete
-                </Button>
-              ) : null}
               {selected &&
               flatLessons.findIndex((r) => r.key === selected.key) <
                 flatLessons.length - 1 ? (
@@ -881,7 +871,7 @@ export default function ProgramLearn() {
                   </div>
                   <p className="text-sm font-medium text-white/80">Reading lecture</p>
                   <p className="max-w-sm text-xs text-white/45">
-                    No YouTube/video on this lecture. Use Mark complete when finished.
+                    No YouTube/video on this lecture. Use Next lecture when finished.
                   </p>
                 </div>
               )}
