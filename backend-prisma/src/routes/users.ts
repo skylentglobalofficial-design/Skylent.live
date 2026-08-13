@@ -12,6 +12,11 @@ import {
   listUsers,
   updateUser,
 } from "../services/user.service.js";
+import {
+  getUserFeatureAccess,
+  setUserFeatureAccess,
+} from "../services/feature-grant.service.js";
+import { ORG_FEATURES } from "../lib/features.js";
 
 const router = Router();
 
@@ -280,6 +285,60 @@ router.patch(
         data: { role: nextRole },
       });
       res.json({ status: "success", data: user });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/features/catalog",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  (_req, res) => {
+    res.json({ status: "success", data: ORG_FEATURES });
+  }
+);
+
+router.get(
+  "/:id/features",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  validate({ params: idParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      res.json({
+        status: "success",
+        data: await getUserFeatureAccess(id),
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.put(
+  "/:id/features",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  validate({
+    params: idParamsSchema,
+    body: z.object({
+      fullAccess: z.boolean(),
+      features: z.array(z.string()).max(40),
+    }),
+  }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      const access = await setUserFeatureAccess({
+        userId: id,
+        actorId: req.user!.id,
+        fullAccess: req.body.fullAccess,
+        features: req.body.features,
+      });
+      res.json({ status: "success", data: access });
     } catch (error) {
       next(error);
     }

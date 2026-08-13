@@ -33,11 +33,15 @@ export interface user {
   name: string;
   email: string;
   phone?: string | null;
+  googleId?: string | null;
   role: UserRole;
   organization?: organization | null;
   organizationId?: string;
   studentClass?: Class;
   teacherSubjects?: subject[];
+  /** null = Super Admin has not limited this user */
+  featureKeys?: string[] | null;
+  featureFullAccess?: boolean;
 }
 
 export interface academicYear {

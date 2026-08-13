@@ -34,6 +34,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "sonner";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ORG_FEATURES } from "@/lib/features";
 
 const ASSIGNABLE_ROLES = [
   { value: "ORG_ADMIN", label: "Admin" },
@@ -73,6 +83,11 @@ export default function CollegeDetailPage() {
   const [billingLoading, setBillingLoading] = useState(false);
   const [activity, setActivity] = useState<ActivityRow[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
+  const [featureUser, setFeatureUser] = useState<TenantUser | null>(null);
+  const [featureFullAccess, setFeatureFullAccess] = useState(true);
+  const [featureKeys, setFeatureKeys] = useState<string[]>([]);
+  const [featuresLoading, setFeaturesLoading] = useState(false);
+  const [featuresSaving, setFeaturesSaving] = useState(false);
 
   const loadCollege = useCallback(async () => {
     try {
@@ -147,6 +162,45 @@ export default function CollegeDetailPage() {
     if (tab === "billing") loadBilling();
     if (tab === "activity") loadActivity();
   }, [tab, college?.id, loadUsers, loadBilling, loadActivity]);
+
+  const openFeatures = async (person: TenantUser) => {
+    setFeatureUser(person);
+    setFeaturesLoading(true);
+    try {
+      const { data } = await api.get(`/users/${person.id}/features`);
+      const fullAccess = Boolean(data?.fullAccess);
+      setFeatureFullAccess(fullAccess);
+      setFeatureKeys(
+        fullAccess
+          ? ORG_FEATURES.map((feature) => feature.key)
+          : Array.isArray(data?.features)
+            ? data.features
+            : []
+      );
+    } catch {
+      toast.error("Failed to load features");
+      setFeatureUser(null);
+    } finally {
+      setFeaturesLoading(false);
+    }
+  };
+
+  const saveFeatures = async () => {
+    if (!featureUser) return;
+    try {
+      setFeaturesSaving(true);
+      await api.put(`/users/${featureUser.id}/features`, {
+        fullAccess: featureFullAccess,
+        features: featureFullAccess ? [] : featureKeys,
+      });
+      toast.success("Features updated");
+      setFeatureUser(null);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || "Failed to save features");
+    } finally {
+      setFeaturesSaving(false);
+    }
+  };
 
   const assignRole = async (userId: string, role: string) => {
     try {
@@ -311,7 +365,7 @@ export default function CollegeDetailPage() {
             <div>
               <h2 className="text-xl font-semibold">Users & role assignment</h2>
               <p className="text-sm text-muted-foreground">
-                Assign a role to any user in this tenant.
+                Change a user&apos;s role, then choose which college features they can use.
               </p>
             </div>
             <Button variant="outline" size="sm" onClick={loadUsers} disabled={usersLoading}>
@@ -327,18 +381,19 @@ export default function CollegeDetailPage() {
                     <TableHead>Email</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="w-[200px]">Role</TableHead>
+                    <TableHead className="w-[120px]">Features</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {usersLoading ? (
                     <TableRow>
-                      <TableCell colSpan={4} className="h-20 text-center">
+                      <TableCell colSpan={5} className="h-20 text-center">
                         Loading users...
                       </TableCell>
                     </TableRow>
                   ) : users.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={4} className="h-20 text-center text-muted-foreground">
+                      <TableCell colSpan={5} className="h-20 text-center text-muted-foreground">
                         No users in this tenant.
                       </TableCell>
                     </TableRow>
@@ -370,6 +425,16 @@ export default function CollegeDetailPage() {
                               )}
                             </SelectContent>
                           </Select>
+                        </TableCell>
+                        <TableCell>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={u.role === "SUPER_ADMIN"}
+                            onClick={() => openFeatures(u)}
+                          >
+                            Features
+                          </Button>
                         </TableCell>
                       </TableRow>
                     ))
@@ -563,6 +628,62 @@ export default function CollegeDetailPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      <Dialog open={Boolean(featureUser)} onOpenChange={(open) => !open && setFeatureUser(null)}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Features for {featureUser?.name}</DialogTitle>
+            <DialogDescription>
+              Choose what this person can use in {college.name}. Role stays the same.
+            </DialogDescription>
+          </DialogHeader>
+          {featuresLoading ? (
+            <p className="text-sm text-muted-foreground">Loading features…</p>
+          ) : (
+            <div className="space-y-4">
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={featureFullAccess}
+                  onCheckedChange={(checked) => {
+                    const next = Boolean(checked);
+                    setFeatureFullAccess(next);
+                    if (next) {
+                      setFeatureKeys(ORG_FEATURES.map((feature) => feature.key));
+                    }
+                  }}
+                />
+                Full college access
+              </label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {ORG_FEATURES.map((feature) => (
+                  <label key={feature.key} className="flex items-start gap-2 text-sm">
+                    <Checkbox
+                      checked={featureKeys.includes(feature.key)}
+                      disabled={featureFullAccess}
+                      onCheckedChange={(checked) => {
+                        setFeatureKeys((current) =>
+                          checked
+                            ? [...current, feature.key]
+                            : current.filter((key) => key !== feature.key)
+                        );
+                      }}
+                    />
+                    <span>{feature.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setFeatureUser(null)}>
+              Cancel
+            </Button>
+            <Button onClick={saveFeatures} disabled={featuresLoading || featuresSaving}>
+              {featuresSaving ? "Saving…" : "Save features"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

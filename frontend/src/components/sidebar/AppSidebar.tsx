@@ -50,6 +50,7 @@ import { useAuth } from "@/hooks/AuthProvider";
 import { useMemo } from "react";
 import { toast } from "sonner";
 import { formatPersonName } from "@/lib/greeting";
+import { pathAllowedByFeatures } from "@/lib/features";
 
 import { Button } from "@/components/ui/button";
 import { ThemeToogle } from "./ThemeToogle";
@@ -381,11 +382,20 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     .replace(/^faculty$/, "teacher") as UserRole;
 
   const filteredSections = useMemo(() => {
+    const featureKeys = user?.featureKeys;
+    const restrictAdmin =
+      userRole === "admin" && Array.isArray(featureKeys);
+
     return sidebardata.sections
       .filter((section) => !section.roles || section.roles.includes(userRole))
       .map((section) => {
         const items = section.items
           .filter((item) => !item.roles || item.roles.includes(userRole))
+          .filter((item) => {
+            if (!restrictAdmin) return true;
+            if (item.url === "/dashboard") return true;
+            return pathAllowedByFeatures(featureKeys, item.url);
+          })
           .map((item) => ({
             ...item,
             isActive:
@@ -395,7 +405,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         return { ...section, items };
       })
       .filter((section) => section.items.length > 0);
-  }, [pathname, userRole]);
+  }, [pathname, userRole, user?.featureKeys]);
 
   const logout = async () => {
     try {

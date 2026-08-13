@@ -59,7 +59,16 @@ async function toAuthResponse(user: {
 }) {
   const token = signSession(user);
   const { password: _password, ...safeUser } = user;
-  return { token, user: safeUser };
+  const { getUserFeatureAccess } = await import("./feature-grant.service.js");
+  const access = await getUserFeatureAccess(user.id);
+  return {
+    token,
+    user: {
+      ...safeUser,
+      featureFullAccess: access.fullAccess,
+      featureKeys: access.fullAccess ? null : access.features,
+    },
+  };
 }
 
 export async function login(rawEmail: string, password: string) {

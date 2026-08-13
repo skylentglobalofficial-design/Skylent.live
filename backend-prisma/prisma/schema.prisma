@@ -418,6 +418,7 @@ model Organization {
   attendanceSessions   AttendanceSession[]
   timetables           Timetable[]
   userRoleAssignments  UserRoleAssignment[]
+  featureGrants        UserFeatureGrant[]
   studentProfiles      StudentProfile[]
   admissionRecords     AdmissionRecord[]
   studentDocuments     StudentDocument[]
@@ -546,6 +547,8 @@ model User {
   webinarsCreated          Webinar[]                 @relation("WebinarCreator")
   attendanceMarked         WebinarAttendance[]       @relation("AttendanceMarker")
   publicProgramEnrollments PublicProgramEnrollment[]
+  featureGrants            UserFeatureGrant[]        @relation("UserFeatureGrants")
+  featuresGranted          UserFeatureGrant[]        @relation("FeatureGrantedBy")
 
   @@index([organizationId])
   @@index([batchId])
@@ -2155,6 +2158,23 @@ model UserRoleAssignment {
   @@unique([userId, roleId, organizationId])
   @@index([organizationId])
   @@map("user_role_assignments")
+}
+
+model UserFeatureGrant {
+  id             String   @id @default(uuid())
+  userId         String
+  organizationId String
+  featureKey     String
+  grantedById    String?
+  createdAt      DateTime @default(now())
+
+  user         User          @relation("UserFeatureGrants", fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  grantedBy    User?         @relation("FeatureGrantedBy", fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, featureKey])
+  @@index([organizationId])
+  @@map("user_feature_grants")
 }
 
 // ============================================================

@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { AccountStatus, UserRole } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { ApiError } from "../lib/api-error.js";
+import { getUserFeatureAccess } from "./feature-grant.service.js";
 
 const ORG_REQUIRED_ROLES: UserRole[] = [
   UserRole.ORG_ADMIN,
@@ -318,7 +319,12 @@ export async function getUserProfile(id: string) {
   }
 
   const { password: _password, ...safeUser } = user;
-  return safeUser;
+  const access = await getUserFeatureAccess(id);
+  return {
+    ...safeUser,
+    featureFullAccess: access.fullAccess,
+    featureKeys: access.fullAccess ? null : access.features,
+  };
 }
 
 export async function updateUser(input: {
