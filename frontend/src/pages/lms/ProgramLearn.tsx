@@ -904,24 +904,6 @@ export default function ProgramLearn() {
                   {flatLessons.length}
                 </span>
               </button>
-              <div className="absolute left-14 top-3 z-30 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setCurriculumOpen(true)}
-                  className="flex items-center gap-2 rounded-full bg-[#ff6545] px-3 py-2 text-sm font-semibold text-white shadow-lg shadow-black/30 transition hover:bg-[#ed5638]"
-                >
-                  <PanelLeft className="h-4 w-4" />
-                  Lectures
-                </button>
-                <button
-                  type="button"
-                  onClick={exitWatchMode}
-                  className="flex items-center gap-2 rounded-full bg-white px-3 py-2 text-sm font-semibold text-zinc-900 shadow-lg shadow-black/30 transition hover:bg-zinc-100"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  Course page
-                </button>
-              </div>
               {curriculumOpen ? (
                 <>
                   <button
