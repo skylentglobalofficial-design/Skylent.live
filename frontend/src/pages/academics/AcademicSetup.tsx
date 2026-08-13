@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -130,61 +129,12 @@ export default function AcademicSetup() {
     <div className="space-y-6 p-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Academic Setup</h1>
-        <p className="text-muted-foreground">
-          Configure year → branch/program → semester. Then create classes/batches and
-          course offerings.
-        </p>
-      </div>
-
-      <div className="grid gap-3 rounded-xl border border-[#ff6545]/20 bg-[#ff6545]/5 p-4 text-sm text-slate-700 dark:text-slate-200 dark:bg-[#ff6545]/10 dark:border-[#ff6545]/25 md:grid-cols-2 xl:grid-cols-3">
-        <div>
-          <p className="font-semibold text-slate-900 dark:text-white">1. Academic Year</p>
-          <p className="text-muted-foreground">Settings → Academic Years</p>
-        </div>
-        <div>
-          <p className="font-semibold text-slate-900 dark:text-white">2. Program / Branch</p>
-          <p className="text-muted-foreground">CSE, CS, AIML… (this page)</p>
-        </div>
-        <div>
-          <p className="font-semibold text-slate-900 dark:text-white">3. Semester</p>
-          <p className="text-muted-foreground">Sem I–VIII under a year (this page)</p>
-        </div>
-        <div>
-          <p className="font-semibold text-slate-900 dark:text-white">4. Subjects</p>
-          <p className="text-muted-foreground">
-            Global catalog —{" "}
-            <Link className="text-primary underline" to="/subjects">
-              Subjects
-            </Link>
-          </p>
-        </div>
-        <div>
-          <p className="font-semibold text-slate-900 dark:text-white">5. Classes + students</p>
-          <p className="text-muted-foreground">
-            <Link className="text-primary underline" to="/classes">
-              Classes
-            </Link>{" "}
-            → open roster → add students
-          </p>
-        </div>
-        <div>
-          <p className="font-semibold text-slate-900 dark:text-white">6. Course offerings</p>
-          <p className="text-muted-foreground">
-            <Link className="text-primary underline" to="/course-offerings">
-              Subject × selected classes
-            </Link>{" "}
-            → auto-enroll
-          </p>
-        </div>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Programs / Branches</CardTitle>
-            <CardDescription>
-              Create degree programs or branches under the institute.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-3 md:grid-cols-3">
@@ -254,9 +204,6 @@ export default function AcademicSetup() {
         <Card>
           <CardHeader>
             <CardTitle>Semesters</CardTitle>
-            <CardDescription>
-              Attach semesters to an academic year for batch progression.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-3 md:grid-cols-2">
