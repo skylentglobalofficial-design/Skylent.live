@@ -139,6 +139,7 @@ export default function ProgramLearn() {
   const [selectedKey, setSelectedKey] = useState("");
   const [watchPct, setWatchPct] = useState(0);
   const [curriculumOpen, setCurriculumOpen] = useState(true);
+  const [watchMode, setWatchMode] = useState(false);
 
   const completedSet = useMemo(() => new Set(completedKeys), [completedKeys]);
 
@@ -195,6 +196,7 @@ export default function ProgramLearn() {
   }, [completedCount, flatLessons.length]);
 
   const enterWatchMode = useCallback(() => {
+    setWatchMode(true);
     setCurriculumOpen(false);
     setOpen(false);
     setOpenMobile(false);
@@ -496,14 +498,13 @@ export default function ProgramLearn() {
     );
   }
 
-  return (
-    <div className="flex min-h-[calc(100vh-4rem)] flex-col bg-background lg:flex-row">
-      <aside
-        className={cn(
-          "flex w-full flex-col border-b border-border bg-muted/25 lg:shrink-0 lg:border-b-0 lg:border-r",
-          curriculumOpen ? "lg:w-[320px]" : "hidden"
-        )}
-      >
+  const selectLecture = (key: string) => {
+    setSelectedKey(key);
+    if (watchMode) setCurriculumOpen(false);
+  };
+
+  const curriculumPanel = (
+    <>
         <div className="space-y-3 border-b border-border p-4">
           <div className="flex items-center justify-between gap-2">
             <Button asChild variant="ghost" size="sm" className="-ml-2 h-8 px-2 text-muted-foreground">
@@ -585,7 +586,7 @@ export default function ProgramLearn() {
                         <li key={key}>
                           <button
                             type="button"
-                            onClick={() => setSelectedKey(key)}
+                            onClick={() => selectLecture(key)}
                             className={cn(
                               "flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2.5 text-left transition",
                               active
@@ -633,47 +634,83 @@ export default function ProgramLearn() {
             )}
           </div>
         </ScrollArea>
-      </aside>
+    </>
+  );
 
-      <main className="flex min-w-0 flex-1 flex-col">
-        <div className="border-b border-border px-4 py-3 sm:px-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="border-[#ff6545]/25 text-[#ff6545]">
-                  Module {(selected?.moduleIndex ?? 0) + 1}
-                </Badge>
-                {selected && completedSet.has(selected.key) ? (
-                  <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-400">
-                    Completed
+  return (
+    <div
+      className={cn(
+        "flex bg-background",
+        watchMode
+          ? "h-[calc(100dvh-3rem)] overflow-hidden sm:h-[calc(100dvh-3.5rem)]"
+          : "min-h-[calc(100vh-4rem)] flex-col lg:flex-row"
+      )}
+    >
+      {!watchMode && curriculumOpen ? (
+        <aside className="flex w-full flex-col border-b border-border bg-muted/25 lg:w-[320px] lg:shrink-0 lg:border-b-0 lg:border-r">
+          {curriculumPanel}
+        </aside>
+      ) : null}
+
+      <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div
+          className={cn(
+            "shrink-0 border-b border-border",
+            watchMode ? "px-3 py-2 sm:px-4" : "px-4 py-3 sm:px-6"
+          )}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              {watchMode ? (
+                <div className="flex min-w-0 items-center gap-2">
+                  <h2 className="truncate text-sm font-semibold text-foreground sm:text-base">
+                    {selected?.lesson.title || "Select a lecture"}
+                  </h2>
+                  <Badge variant="outline" className="hidden shrink-0 border-[#ff6545]/25 text-[#ff6545] sm:inline-flex">
+                    Module {(selected?.moduleIndex ?? 0) + 1}
                   </Badge>
-                ) : null}
-                {showWatchMeter && selected && !completedSet.has(selected.key) ? (
-                  <Badge variant="outline" className="tabular-nums text-muted-foreground">
-                    Watched {Math.round(watchPct)}% / {PROGRAM_MIN_WATCH_PCT}%
-                  </Badge>
-                ) : null}
-              </div>
-              <h2 className="mt-2 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-                {selected?.lesson.title || "Select a lecture"}
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">{selected?.module.title}</p>
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline" className="border-[#ff6545]/25 text-[#ff6545]">
+                      Module {(selected?.moduleIndex ?? 0) + 1}
+                    </Badge>
+                    {selected && completedSet.has(selected.key) ? (
+                      <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-400">
+                        Completed
+                      </Badge>
+                    ) : null}
+                    {showWatchMeter && selected && !completedSet.has(selected.key) ? (
+                      <Badge variant="outline" className="tabular-nums text-muted-foreground">
+                        Watched {Math.round(watchPct)}% / {PROGRAM_MIN_WATCH_PCT}%
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <h2 className="mt-2 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                    {selected?.lesson.title || "Select a lecture"}
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">{selected?.module.title}</p>
+                </>
+              )}
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="gap-1.5"
-                onClick={() => setCurriculumOpen((open) => !open)}
-              >
-                {curriculumOpen ? (
-                  <PanelLeftClose className="h-4 w-4" />
-                ) : (
-                  <PanelLeft className="h-4 w-4" />
-                )}
-                {curriculumOpen ? "Hide lectures" : "Lectures"}
-              </Button>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {!watchMode ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => setCurriculumOpen((open) => !open)}
+                >
+                  {curriculumOpen ? (
+                    <PanelLeftClose className="h-4 w-4" />
+                  ) : (
+                    <PanelLeft className="h-4 w-4" />
+                  )}
+                  {curriculumOpen ? "Hide lectures" : "Lectures"}
+                </Button>
+              ) : null}
               {selected && !completedSet.has(selected.key) ? (
                 <Button
                   variant="outline"
@@ -697,7 +734,7 @@ export default function ProgramLearn() {
               ) : null}
             </div>
           </div>
-          {showWatchMeter && selected && !completedSet.has(selected.key) ? (
+          {!watchMode && showWatchMeter && selected && !completedSet.has(selected.key) ? (
             <div className="mt-3 max-w-md">
               <div className="mb-1 flex justify-between text-[10px] text-muted-foreground">
                 <span>Watch progress (this lecture)</span>
@@ -708,9 +745,28 @@ export default function ProgramLearn() {
           ) : null}
         </div>
 
-        <div className="flex-1 space-y-5 p-4 sm:p-6">
-          <div className="overflow-hidden rounded-2xl border border-border bg-black shadow-lg">
-            <div className="relative aspect-video w-full bg-[#0a0b10]">
+        <div
+          className={cn(
+            "relative flex min-h-0 flex-1 flex-col",
+            watchMode ? "overflow-hidden bg-black" : "space-y-5 overflow-y-auto p-4 sm:p-6"
+          )}
+        >
+          <div
+            className={cn(
+              "relative overflow-hidden bg-[#0a0b10]",
+              watchMode
+                ? "flex min-h-0 flex-1 items-center justify-center"
+                : "rounded-2xl border border-border shadow-lg"
+            )}
+          >
+            <div
+              className={cn(
+                "relative bg-[#0a0b10]",
+                watchMode
+                  ? "aspect-video max-h-full w-[min(100%,calc((100dvh-7rem)*16/9))]"
+                  : "aspect-video w-full"
+              )}
+            >
               {!selected ? (
                 <div className="flex h-full items-center justify-center text-sm text-white/50">
                   Choose a lecture from the sidebar
@@ -793,6 +849,47 @@ export default function ProgramLearn() {
             </div>
           </div>
 
+          {watchMode ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setCurriculumOpen(true)}
+                className="absolute left-0 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-2 rounded-r-xl bg-[#ff6545] px-2 py-4 text-white shadow-lg shadow-black/40 transition hover:bg-[#ed5638] hover:pl-3"
+                aria-label="Open lecture list"
+              >
+                <PanelLeft className="h-4 w-4" />
+                <span className="[writing-mode:vertical-rl] rotate-180 text-[11px] font-semibold tracking-[0.18em]">
+                  Lectures
+                </span>
+                <span className="rounded-full bg-white/20 px-1.5 text-[10px] font-bold tabular-nums">
+                  {flatLessons.length}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurriculumOpen(true)}
+                className="absolute left-14 top-3 z-30 flex items-center gap-2 rounded-full bg-[#ff6545] px-3 py-2 text-sm font-semibold text-white shadow-lg shadow-black/30 transition hover:bg-[#ed5638]"
+              >
+                <PanelLeft className="h-4 w-4" />
+                Show lectures
+              </button>
+              {curriculumOpen ? (
+                <>
+                  <button
+                    type="button"
+                    className="absolute inset-0 z-40 bg-black/50"
+                    aria-label="Close lecture list"
+                    onClick={() => setCurriculumOpen(false)}
+                  />
+                  <aside className="absolute inset-y-0 left-0 z-50 flex w-[min(20rem,92vw)] flex-col overflow-hidden border-r border-border bg-background shadow-2xl">
+                    {curriculumPanel}
+                  </aside>
+                </>
+              ) : null}
+            </>
+          ) : null}
+
+          {!watchMode ? (
           <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
             <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
               <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -854,6 +951,7 @@ export default function ProgramLearn() {
               </div>
             </div>
           </div>
+          ) : null}
         </div>
       </main>
     </div>
