@@ -202,6 +202,13 @@ export default function ProgramLearn() {
     setOpenMobile(false);
   }, [setOpen, setOpenMobile]);
 
+  const exitWatchMode = useCallback(() => {
+    setWatchMode(false);
+    setCurriculumOpen(true);
+    setOpen(true);
+    setOpenMobile(false);
+  }, [setOpen, setOpenMobile]);
+
   const enterWatchModeRef = useRef(enterWatchMode);
   enterWatchModeRef.current = enterWatchMode;
 
@@ -634,6 +641,28 @@ export default function ProgramLearn() {
             )}
           </div>
         </ScrollArea>
+        {watchMode && selected ? (
+          <div className="shrink-0 space-y-2 border-t border-border p-4">
+            <p className="text-xs font-semibold text-foreground">This lecture</p>
+            {selected.lesson.content ? (
+              <p className="line-clamp-5 text-xs leading-relaxed text-muted-foreground">
+                {selected.lesson.content}
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">No description for this lecture.</p>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full gap-1.5"
+              onClick={exitWatchMode}
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Open full course page
+            </Button>
+          </div>
+        ) : null}
     </>
   );
 
@@ -663,6 +692,16 @@ export default function ProgramLearn() {
             <div className="min-w-0 flex-1">
               {watchMode ? (
                 <div className="flex min-w-0 items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 gap-1.5 border-[#ff6545]/40 bg-[#ff6545]/10 text-[#ff6545] hover:bg-[#ff6545]/15"
+                    onClick={exitWatchMode}
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    Course page
+                  </Button>
                   <h2 className="truncate text-sm font-semibold text-foreground sm:text-base">
                     {selected?.lesson.title || "Select a lecture"}
                   </h2>
@@ -865,14 +904,24 @@ export default function ProgramLearn() {
                   {flatLessons.length}
                 </span>
               </button>
-              <button
-                type="button"
-                onClick={() => setCurriculumOpen(true)}
-                className="absolute left-14 top-3 z-30 flex items-center gap-2 rounded-full bg-[#ff6545] px-3 py-2 text-sm font-semibold text-white shadow-lg shadow-black/30 transition hover:bg-[#ed5638]"
-              >
-                <PanelLeft className="h-4 w-4" />
-                Show lectures
-              </button>
+              <div className="absolute left-14 top-3 z-30 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCurriculumOpen(true)}
+                  className="flex items-center gap-2 rounded-full bg-[#ff6545] px-3 py-2 text-sm font-semibold text-white shadow-lg shadow-black/30 transition hover:bg-[#ed5638]"
+                >
+                  <PanelLeft className="h-4 w-4" />
+                  Lectures
+                </button>
+                <button
+                  type="button"
+                  onClick={exitWatchMode}
+                  className="flex items-center gap-2 rounded-full bg-white px-3 py-2 text-sm font-semibold text-zinc-900 shadow-lg shadow-black/30 transition hover:bg-zinc-100"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  Course page
+                </button>
+              </div>
               {curriculumOpen ? (
                 <>
                   <button
