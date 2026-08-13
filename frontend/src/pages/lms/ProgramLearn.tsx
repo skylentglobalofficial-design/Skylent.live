@@ -23,7 +23,7 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { getAuthToken } from "@/lib/api";
+import { api } from "@/lib/api";
 import { parseMuxPlayback } from "@/lib/mux";
 import { getYoutubeId, PROGRAM_MIN_WATCH_PCT } from "@/lib/youtube";
 
@@ -37,9 +37,14 @@ function isDirectVideo(url: string) {
 
 function resolveApiAssetUrl(url: string) {
   if (!url.startsWith("/api/")) return url;
-  if (import.meta.env.DEV) return url;
   const base = import.meta.env.VITE_API_BASE_URL || "http://localhost:5001/api";
   return `${base.replace(/\/api\/?$/, "")}${url}`;
+}
+
+function withPlaybackToken(url: string, token?: string | null) {
+  if (!url || !token) return url;
+  const joiner = url.includes("?") ? "&" : "?";
+  return `${url}${joiner}token=${encodeURIComponent(token)}`;
 }
 
 /** Stable lesson key — do not use floating DB lesson ids that can drift across fetches. */
@@ -228,40 +233,36 @@ export default function ProgramLearn() {
   const directVideo = Boolean(videoUrl && !muxPlayback && !ytId && isDirectVideo(videoUrl));
   const embedOther = Boolean(videoUrl && !muxPlayback && !ytId && !directVideo);
   const showWatchMeter = Boolean(muxPlayback || ytId || directVideo);
+  const resourceUrl = selected?.lesson.ppt_url?.trim() || "";
   const protectedStream = videoUrl.includes("/assets/stream?");
-  const [playbackReady, setPlaybackReady] = useState(false);
+  const needsPlaybackSession =
+    protectedStream || resourceUrl.includes("/assets/stream?");
+  const [playbackToken, setPlaybackToken] = useState<string | null>(null);
+  const playbackReady = Boolean(playbackToken);
 
   useEffect(() => {
     let cancelled = false;
-    const controller = new AbortController();
 
-    if (!protectedStream) {
-      setPlaybackReady(false);
+    if (!slug || !needsPlaybackSession) {
+      setPlaybackToken(null);
       return;
     }
 
     const createPlaybackSession = async () => {
       try {
-        setPlaybackReady(false);
-        const response = await fetch(
-          `/api/programs/${encodeURIComponent(slug)}/playback-session`,
-          {
-            method: "POST",
-            credentials: "include",
-            signal: controller.signal,
-            headers: {
-              Authorization: `Bearer ${getAuthToken() || ""}`,
-            },
-          }
+        setPlaybackToken(null);
+        const { data } = await api.post(
+          `/programs/${encodeURIComponent(slug)}/playback-session`
         );
-        if (!response.ok) {
-          throw new Error(`Playback authorization failed (${response.status})`);
-        }
-        if (!cancelled) setPlaybackReady(true);
+        const token = String(data?.token || "").trim();
+        if (!token) throw new Error("Playback authorization failed");
+        if (!cancelled) setPlaybackToken(token);
       } catch (error) {
-        if (!cancelled && !(error instanceof DOMException && error.name === "AbortError")) {
-          setPlaybackReady(false);
-          toast.error(error instanceof Error ? error.message : "Unable to load video");
+        if (!cancelled) {
+          setPlaybackToken(null);
+          toast.error(
+            error instanceof Error ? error.message : "Unable to load video"
+          );
         }
       }
     };
@@ -269,13 +270,12 @@ export default function ProgramLearn() {
     void createPlaybackSession();
     return () => {
       cancelled = true;
-      controller.abort();
     };
-  }, [protectedStream, slug]);
+  }, [needsPlaybackSession, slug]);
 
   const playableVideoUrl = protectedStream
     ? playbackReady
-      ? videoUrl
+      ? withPlaybackToken(resolveApiAssetUrl(videoUrl), playbackToken)
       : ""
     : resolveApiAssetUrl(videoUrl);
 
@@ -744,7 +744,14 @@ export default function ProgramLearn() {
               <h3 className="text-sm font-semibold text-foreground">Resources</h3>
               {selected?.lesson.ppt_url ? (
                 <Button asChild variant="outline" className="w-full justify-start gap-2">
-                  <a href={selected.lesson.ppt_url} target="_blank" rel="noreferrer">
+                  <a
+                    href={withPlaybackToken(
+                      resolveApiAssetUrl(selected.lesson.ppt_url),
+                      playbackToken
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
                     <Download className="h-4 w-4" />
                     Open resource
                     <ExternalLink className="ml-auto h-3.5 w-3.5 opacity-50" />

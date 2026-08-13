@@ -152,6 +152,7 @@ const assetStreamParamsSchema = z.object({
 
 const assetStreamQuerySchema = z.object({
   key: z.string().min(1).max(500),
+  token: z.string().min(1).max(4000).optional(),
 });
 
 const muxIngestSchema = z.object({
@@ -222,12 +223,15 @@ router.post(
 
       res.cookie(PROGRAM_PLAYBACK_COOKIE, playbackToken, {
         httpOnly: true,
-        sameSite: "strict",
-        secure: process.env.NODE_ENV === "production",
+        sameSite: "none",
+        secure: true,
         path: `/api/programs/${slug}/assets/stream`,
         maxAge: 2 * 60 * 60 * 1000,
       });
-      res.json({ status: "success", data: { expiresInSeconds: 7200 } });
+      res.json({
+        status: "success",
+        data: { expiresInSeconds: 7200, token: playbackToken },
+      });
     } catch (error) {
       next(error);
     }
@@ -244,8 +248,8 @@ router.get(
         throw ApiError.forbidden("Program assets can only be played from the Skylent platform");
       }
       const { slug } = req.params as { slug: string };
-      const { key } = req.query as { key: string };
-      const playbackToken = req.cookies?.[PROGRAM_PLAYBACK_COOKIE];
+      const { key, token } = req.query as { key: string; token?: string };
+      const playbackToken = token || req.cookies?.[PROGRAM_PLAYBACK_COOKIE];
       if (!playbackToken) throw ApiError.unauthorized("Playback session required");
 
       let playback: { sub?: string; slug?: string; purpose?: string };
