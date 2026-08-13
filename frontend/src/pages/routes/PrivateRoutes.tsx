@@ -44,7 +44,7 @@ function ProgramEditorSidebarState() {
 }
 
 const PrivateRoutes = () => {
-  const { loading, user, year } = useAuth();
+  const { loading, user } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -64,22 +64,9 @@ const PrivateRoutes = () => {
     return <Navigate to={loginTo} replace />;
   }
 
-  // Independent certification learners / platform super admins are not tied to org years.
-  // Accept both API enum and UI role strings (payment session may set either briefly).
-  const role = String(user.role || "").toLowerCase();
-  const isOpenStudent = role === "open_student";
-  const isSuperAdmin = role === "super_admin";
-  const isAdmin = role === "admin" || role === "org_admin";
-
-  // Only org admins must set up an academic year. Teachers, students, and parents
-  // stay on the dashboard even when GET /academic-years fails (403 / empty) —
-  // redirecting them to /login while the session is still valid caused a
-  // login ↔ dashboard bounce and History API spam.
-  if (!year && isAdmin && !isOpenStudent && !isSuperAdmin) {
-    if (location.pathname !== "/settings/academic-years") {
-      return <Navigate to="/settings/academic-years" replace />;
-    }
-  }
+  // Org pages load their own academic years. Do not trap college admins on
+  // /settings/academic-years when AuthContext.year is still null (profile
+  // refresh failed, or years exist but the session year has not loaded).
 
   return (
     <SidebarProvider>

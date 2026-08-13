@@ -26,6 +26,7 @@ type AuthContextValue = {
   /** After login/register: set user + load academic year without full page reload */
   applySession: (token: string, rawUser: unknown) => Promise<user>;
   refreshSession: () => Promise<void>;
+  refreshYear: () => Promise<void>;
   logout: () => void;
 };
 
@@ -38,6 +39,7 @@ const AuthContext = createContext<AuthContextValue>({
     throw new Error("AuthProvider not mounted");
   },
   refreshSession: async () => {},
+  refreshYear: async () => {},
   logout: () => {},
 });
 
@@ -46,14 +48,21 @@ function shouldSkipAcademicYears(role?: string | null) {
   return r === "open_student" || r === "super_admin";
 }
 
+function yearsFromResponse(data: unknown): academicYear[] {
+  if (Array.isArray(data)) return data as academicYear[];
+  if (data && typeof data === "object") {
+    const payload = data as { years?: unknown; data?: unknown };
+    if (Array.isArray(payload.years)) return payload.years as academicYear[];
+    if (Array.isArray(payload.data)) return payload.data as academicYear[];
+  }
+  return [];
+}
+
 async function fetchCurrentYear(): Promise<academicYear | null> {
   try {
     const yearsRes = await api.get("/academic-years");
-    const years = yearsRes.data?.years || yearsRes.data || [];
-    const list = Array.isArray(years) ? years : [];
-    return (
-      list.find((item: academicYear) => item.isCurrent) || list[0] || null
-    );
+    const list = yearsFromResponse(yearsRes.data);
+    return list.find((item) => item.isCurrent) || list[0] || null;
   } catch {
     return null;
   }
@@ -104,6 +113,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         clearAuthSession();
         setUser(null);
         setYear(null);
+      } else {
+        const cached = readCachedUser();
+        if (cached && !shouldSkipAcademicYears(cached.role)) {
+          setYear(await fetchCurrentYear());
+        }
       }
     } finally {
       setLoading(false);
@@ -129,6 +143,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setLoading(false);
     return nextUser;
   }, []);
+
+  const refreshYear = useCallback(async () => {
+    const role = user?.role ?? readCachedUser()?.role;
+    if (shouldSkipAcademicYears(role)) {
+      setYear(null);
+      return;
+    }
+    setYear(await fetchCurrentYear());
+  }, [user?.role]);
 
   const logout = useCallback(() => {
     clearAuthSession();
@@ -166,6 +189,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         year,
         applySession,
         refreshSession,
+        refreshYear,
         logout,
       }}
     >

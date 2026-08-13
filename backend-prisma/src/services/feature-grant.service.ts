@@ -3,20 +3,30 @@ import { ApiError } from "../lib/api-error.js";
 import { ORG_FEATURE_KEYS, isOrgFeatureKey } from "../lib/features.js";
 import { prisma } from "../lib/prisma.js";
 
+function fullCollegeAccess() {
+  return { fullAccess: true, features: [...ORG_FEATURE_KEYS] };
+}
+
 export async function getUserFeatureAccess(userId: string) {
-  const grants = await prisma.userFeatureGrant.findMany({
-    where: { userId },
-    select: { featureKey: true },
-  });
-  if (grants.length === 0) {
-    return { fullAccess: true, features: [...ORG_FEATURE_KEYS] };
+  try {
+    const grants = await prisma.userFeatureGrant.findMany({
+      where: { userId },
+      select: { featureKey: true },
+    });
+    if (grants.length === 0) {
+      return fullCollegeAccess();
+    }
+    return {
+      fullAccess: false,
+      features: grants
+        .map((grant) => grant.featureKey)
+        .filter((key) => key !== "_none"),
+    };
+  } catch (error) {
+    // Missing table (migration not deployed) must not 500 login/profile.
+    console.error("getUserFeatureAccess failed; defaulting to full access", error);
+    return fullCollegeAccess();
   }
-  return {
-    fullAccess: false,
-    features: grants
-      .map((grant) => grant.featureKey)
-      .filter((key) => key !== "_none"),
-  };
 }
 
 export async function setUserFeatureAccess(input: {

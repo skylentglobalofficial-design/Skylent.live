@@ -6,12 +6,14 @@ import { Button } from "@/components/ui/button";
 // import Alert from "@/components/global/alert";
 import type { academicYear } from "@/types";
 import { api } from "@/lib/api";
+import { useAuth } from "@/hooks/AuthProvider";
 import AcademicYearTable from "@/components/academic-year/academic-year-table";
 import Search from "@/components/global/Search";
 import AcademicYearForm from "@/components/academic-year/AcademicYearForm";
 import CustomAlert from "@/components/global/CustomAlert";
 
 const AcademicYear = () => {
+  const { refreshYear } = useAuth();
   const [years, setYears] = useState<academicYear[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -46,6 +48,7 @@ const AcademicYear = () => {
       if (data.years) {
         setYears(data.years);
         setTotalPages(data.pagination.pages);
+        void refreshYear();
       } else {
         setYears([]);
       }
