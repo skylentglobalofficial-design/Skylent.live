@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
@@ -17,14 +16,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
   MultiSelect,
   MultiSelectContent,
   MultiSelectGroup,
@@ -32,6 +23,21 @@ import {
   MultiSelectTrigger,
   MultiSelectValue,
 } from "@/components/ui/multi-select";
+import { CourseCard } from "@/components/lms/CourseCard";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { MoreHorizontal } from "lucide-react";
 
 type IdName = { id?: string; _id?: string; name: string; code?: string };
 type Offering = {
@@ -511,142 +517,99 @@ export default function CourseOfferings() {
         </Card>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Active offerings</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Cover</TableHead>
-                <TableHead>Course</TableHead>
-                <TableHead>Mode</TableHead>
-                <TableHead>Class</TableHead>
-                <TableHead>Teacher</TableHead>
-                <TableHead>Students</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow>
-                  <TableCell colSpan={8}>Loading…</TableCell>
-                </TableRow>
-              ) : offerings.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={8} className="text-muted-foreground">
-                    No offerings yet.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                offerings.map((offering) => {
-                  const oid = getId(offering);
-                  const teacher =
-                    offering.teachingAssignments?.[0]?.faculty?.name || "Unassigned";
-                  const isEditing = editingImageId === oid;
-                  return (
-                    <TableRow key={oid}>
-                      <TableCell>
-                        <div className="h-12 w-20 overflow-hidden rounded-md border bg-muted">
-                          {offering.imageUrl ? (
-                            <img
-                              src={offering.imageUrl}
-                              alt=""
-                              className="h-full w-full object-cover"
-                              referrerPolicy="no-referrer"
-                            />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center text-[10px] text-muted-foreground">
-                              Auto
-                            </div>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="font-medium">{offering.title}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {offering.subject?.code || offering.subject?.name} ·{" "}
-                          {offering.semester?.name || "—"}
-                        </div>
-                        {isEditing && (
-                          <div className="mt-2 flex flex-col gap-2 max-w-sm">
-                            <Input
-                              value={editingImageUrl}
-                              onChange={(e) => setEditingImageUrl(e.target.value)}
-                              placeholder="Image URL"
-                              className="h-8 text-xs"
-                            />
-                            <div className="flex gap-2">
-                              <Button
-                                size="sm"
-                                disabled={savingImage}
-                                onClick={() => saveOfferingImage(oid)}
-                              >
-                                {savingImage ? "Saving…" : "Save image"}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => {
-                                  setEditingImageId("");
-                                  setEditingImageUrl("");
-                                }}
-                              >
-                                Cancel
-                              </Button>
-                            </div>
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            offering.mode === "CERTIFICATE" ? "default" : "outline"
-                          }
-                        >
-                          {offering.mode === "CERTIFICATE" ? "Certificate" : "Academic"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{offering.batch?.name || "—"}</TableCell>
-                      <TableCell>{teacher}</TableCell>
-                      <TableCell>{offering._count?.enrollments || 0}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{offering.status || "—"}</Badge>
-                      </TableCell>
-                      <TableCell className="space-x-2 whitespace-nowrap">
-                        <Button
-                          size="sm"
-                          variant="outline"
+      <div className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight">Active offerings</h2>
+        {loading ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : offerings.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No offerings yet.</p>
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {offerings.map((offering) => {
+              const oid = getId(offering);
+              const teacher =
+                offering.teachingAssignments?.[0]?.faculty?.name || "Unassigned";
+              const students = offering._count?.enrollments || 0;
+              return (
+                <CourseCard
+                  key={oid}
+                  title={offering.title}
+                  subtitle={offering.batch?.name || "No class"}
+                  meta={`${teacher} · ${students} student${students === 1 ? "" : "s"}`}
+                  imageUrl={offering.imageUrl}
+                  subjectName={offering.subject?.name}
+                  subjectCode={offering.subject?.code}
+                  badge={offering.mode === "CERTIFICATE" ? "Certificate" : "Academic"}
+                  badgeVariant={offering.mode === "CERTIFICATE" ? "default" : "outline"}
+                  ctaLabel="Edit course"
+                  ctaTo={`/lms/my-courses?course=${oid}&tab=materials`}
+                  footer={
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button size="sm" variant="outline" className="px-2">
+                          <MoreHorizontal className="h-4 w-4" />
+                          <span className="sr-only">More</span>
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
                           onClick={() => {
                             setEditingImageId(oid);
                             setEditingImageUrl(offering.imageUrl || "");
                           }}
                         >
-                          Edit image
-                        </Button>
-                        <Button size="sm" variant="outline" asChild>
-                          <Link to={`/lms/my-courses?course=${oid}&tab=materials`}>
-                            Edit course
-                          </Link>
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => enrollFromBatch(oid)}
-                        >
-                          Sync class enroll
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+                          Change cover
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => enrollFromBatch(oid)}>
+                          Enroll class students
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  }
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <Dialog
+        open={Boolean(editingImageId)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditingImageId("");
+            setEditingImageUrl("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Cover image</DialogTitle>
+          </DialogHeader>
+          <Input
+            value={editingImageUrl}
+            onChange={(e) => setEditingImageUrl(e.target.value)}
+            placeholder="https://"
+          />
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setEditingImageId("");
+                setEditingImageUrl("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={savingImage || !editingImageId}
+              onClick={() => saveOfferingImage(editingImageId)}
+            >
+              {savingImage ? "Saving…" : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
