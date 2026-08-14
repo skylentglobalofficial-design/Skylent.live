@@ -57,10 +57,11 @@ import { ThemeToogle } from "./ThemeToogle";
 
 export interface NavLeaf {
   title: string;
-  url: string;
+  url?: string;
   icon?: LucideIcon;
   roles?: UserRole[];
   isActive?: boolean;
+  items?: NavLeaf[];
 }
 
 export interface NavSection {
@@ -99,14 +100,20 @@ export const sidebardata: { sections: NavSection[] } = {
           icon: Banknote,
         },
         {
-          title: "Programs",
-          url: "/platform/programs",
-          icon: BookOpen,
-        },
-        {
-          title: "Webinars",
-          url: "/platform/webinars",
-          icon: Video,
+          title: "Catalog",
+          icon: Presentation,
+          items: [
+            {
+              title: "Programs",
+              url: "/platform/programs",
+              icon: BookOpen,
+            },
+            {
+              title: "Webinars",
+              url: "/platform/webinars",
+              icon: Video,
+            },
+          ],
         },
         {
           title: "Blogs",
@@ -386,24 +393,36 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     const restrictAdmin =
       userRole === "admin" && Array.isArray(featureKeys);
 
+    const leafActive = (item: NavLeaf): boolean => {
+      if (item.items?.length) return item.items.some(leafActive);
+      return Boolean(
+        item.url &&
+          (item.url === pathname ||
+            (item.url !== "/" && pathname.startsWith(`${item.url}/`))),
+      );
+    };
+
+    const filterLeaves = (items: NavLeaf[]): NavLeaf[] =>
+      items
+        .filter((item) => !item.roles || item.roles.includes(userRole))
+        .map((item) => {
+          const children = item.items ? filterLeaves(item.items) : undefined;
+          return { ...item, items: children };
+        })
+        .filter((item) => {
+          if (item.items) return item.items.length > 0;
+          if (!restrictAdmin) return true;
+          if (item.url === "/dashboard") return true;
+          return item.url ? pathAllowedByFeatures(featureKeys, item.url) : true;
+        })
+        .map((item) => ({
+          ...item,
+          isActive: leafActive(item),
+        }));
+
     return sidebardata.sections
       .filter((section) => !section.roles || section.roles.includes(userRole))
-      .map((section) => {
-        const items = section.items
-          .filter((item) => !item.roles || item.roles.includes(userRole))
-          .filter((item) => {
-            if (!restrictAdmin) return true;
-            if (item.url === "/dashboard") return true;
-            return pathAllowedByFeatures(featureKeys, item.url);
-          })
-          .map((item) => ({
-            ...item,
-            isActive:
-              item.url === pathname ||
-              (item.url !== "/" && pathname.startsWith(item.url + "/")),
-          }));
-        return { ...section, items };
-      })
+      .map((section) => ({ ...section, items: filterLeaves(section.items) }))
       .filter((section) => section.items.length > 0);
   }, [pathname, userRole, user?.featureKeys]);
 

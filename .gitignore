@@ -36,3 +36,7 @@ frontend/.env.hostinger
 # Finder (MacOS) folder config
 .DS_Store
 docs/
+
+# local course planning sheets
+*mastersheet*.pdf
+Courses mastersheet - Full Stack with ai.pdf
