@@ -42,7 +42,11 @@ type MyRegistration = {
   collegeName: string;
   graduationYear: string;
   currentStatus: string;
-  webinar?: DBWebinar & { zoomJoinUrl?: string | null };
+  webinar?: DBWebinar & {
+    zoomJoinUrl?: string | null;
+    zoomMeetingId?: string | null;
+    zoomPasscode?: string | null;
+  };
 };
 
 type WebinarPhase = "live" | "upcoming" | "past";
@@ -85,7 +89,11 @@ function WebinarCard({
   registration,
   onRegister,
 }: {
-  webinar: DBWebinar & { zoomJoinUrl?: string | null };
+  webinar: DBWebinar & {
+    zoomJoinUrl?: string | null;
+    zoomMeetingId?: string | null;
+    zoomPasscode?: string | null;
+  };
   registration?: MyRegistration;
   onRegister: (webinar: DBWebinar) => void;
 }) {
@@ -96,6 +104,7 @@ function WebinarCard({
     registration &&
     !unlocked &&
     String(registration.status).toUpperCase() === "PENDING_PAYMENT";
+  const joinUrl = registration?.webinar?.zoomJoinUrl ?? webinar.zoomJoinUrl;
   const priceLabel =
     typeof webinar.priceInr !== "number"
       ? "—"
@@ -184,7 +193,7 @@ function WebinarCard({
       </div>
 
       {/* Footer CTA — one primary action */}
-      <div className="border-t border-border/70 bg-muted/20 px-5 py-3.5">
+      <div className="space-y-3 border-t border-border/70 bg-muted/20 px-5 py-3.5">
         {!registration && phase === "past" && (
           <p className="text-center text-sm text-muted-foreground">Registration closed</p>
         )}
@@ -220,19 +229,19 @@ function WebinarCard({
           </Button>
         )}
 
-        {unlocked && webinar.zoomJoinUrl && phase !== "past" && (
+        {unlocked && joinUrl && phase !== "past" && (
           <Button
             asChild
             className="h-10 w-full gap-2 rounded-xl bg-[#ff6545] text-white hover:bg-[#ed5638]"
           >
-            <a href={webinar.zoomJoinUrl} target="_blank" rel="noreferrer">
+            <a href={joinUrl} target="_blank" rel="noreferrer">
               <ExternalLink className="h-4 w-4" />
               Join webinar
             </a>
           </Button>
         )}
 
-        {unlocked && !webinar.zoomJoinUrl && phase !== "past" && (
+        {unlocked && !joinUrl && phase !== "past" && (
           <p className="text-center text-sm text-muted-foreground">
             Join link appears when the host goes live
           </p>
