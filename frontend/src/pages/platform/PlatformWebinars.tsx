@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/select";
 import { Loader2, Plus, RefreshCw, Trash2, Video } from "lucide-react";
 import CustomAlert from "@/components/global/CustomAlert";
+import { ContentStudioHeader } from "@/components/platform/ContentStudioHeader";
 import {
   DateTimePicker,
   parseDateTimeValue,
@@ -276,14 +277,12 @@ export default function PlatformWebinars() {
 
   return (
     <div className="space-y-6 p-6 md:p-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Webinars</h1>
-          <p className="text-muted-foreground">
-            Manage webinar events, Zoom links, registrations, and attendance unlocks.
-          </p>
-        </div>
-        <div className="flex gap-2">
+      <ContentStudioHeader
+        active="webinars"
+        title="Webinars"
+        description="Schedule sessions, manage access, registrations, and attendance."
+        actions={
+          <>
           <Button variant="outline" onClick={loadWebinars} disabled={loading}>
             <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             Refresh
@@ -292,8 +291,9 @@ export default function PlatformWebinars() {
             <Plus className="mr-2 h-4 w-4" />
             New webinar
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <Card>
         <CardHeader>

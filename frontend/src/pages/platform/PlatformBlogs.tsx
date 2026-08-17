@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import type { BlogPost } from "../Blogs";
 import CustomAlert from "@/components/global/CustomAlert";
+import { ContentStudioHeader } from "@/components/platform/ContentStudioHeader";
 
 export default function PlatformBlogs() {
   const navigate = useNavigate();
@@ -44,15 +45,16 @@ export default function PlatformBlogs() {
 
   return (
     <div className="space-y-6 p-6 md:p-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Blogs</h1>
-          <p className="text-muted-foreground">Publish site updates, announcements, and learning articles.</p>
-        </div>
-        <Button onClick={() => navigate("/platform/blogs/new")}>
-          <Plus className="mr-2 h-4 w-4" /> New blog
-        </Button>
-      </div>
+      <ContentStudioHeader
+        active="blogs"
+        title="Blogs"
+        description="Publish announcements, product updates, and learning articles."
+        actions={
+          <Button onClick={() => navigate("/platform/blogs/new")}>
+            <Plus className="mr-2 h-4 w-4" /> New blog
+          </Button>
+        }
+      />
 
       {loading ? (
         <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin" /></div>
