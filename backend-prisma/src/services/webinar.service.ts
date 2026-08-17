@@ -790,9 +790,20 @@ export async function fulfillWebinarPayment(input: {
   };
 }
 
-export async function getRegistrationJoinAccess(registrationId: string) {
-  const registration = await prisma.webinarRegistration.findUnique({
-    where: { id: registrationId },
+export async function getRegistrationJoinAccess(input: {
+  registrationId: string;
+  userId: string;
+  email?: string | null;
+}) {
+  const email = input.email?.trim().toLowerCase() || undefined;
+  const registration = await prisma.webinarRegistration.findFirst({
+    where: {
+      id: input.registrationId,
+      OR: [
+        { userId: input.userId },
+        ...(email ? [{ email }] : []),
+      ],
+    },
     include: {
       webinar: true,
       attendance: true,
@@ -809,6 +820,7 @@ export async function getRegistrationJoinAccess(registrationId: string) {
     registrationCode: registration.registrationCode,
     status: registration.status,
     zoomJoinUrl: registration.webinar.zoomJoinUrl,
+    zoomMeetingId: registration.webinar.zoomMeetingId,
     zoomPasscode: registration.webinar.zoomPasscode,
     startsAt: registration.webinar.startsAt,
     title: registration.webinar.title,
@@ -1007,6 +1019,8 @@ export async function listMyWebinarRegistrations(input: {
         select: {
           ...publicWebinarSelect(),
           zoomJoinUrl: true,
+          zoomMeetingId: true,
+          zoomPasscode: true,
         },
       },
       attendance: true,
@@ -1024,6 +1038,8 @@ export async function listMyWebinarRegistrations(input: {
         ? {
             ...row.webinar,
             zoomJoinUrl: unlocked ? row.webinar.zoomJoinUrl : null,
+            zoomMeetingId: unlocked ? row.webinar.zoomMeetingId : null,
+            zoomPasscode: unlocked ? row.webinar.zoomPasscode : null,
           }
         : row.webinar,
     };
