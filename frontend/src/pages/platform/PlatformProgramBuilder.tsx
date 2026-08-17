@@ -3,10 +3,14 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
+  ArrowLeft,
   BookOpen,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Circle,
   ClipboardList,
+  Eye,
   ExternalLink,
   FileText,
   HelpCircle,
@@ -14,6 +18,7 @@ import {
   Plus,
   Trash2,
   Upload,
+  Video as VideoIcon,
   X,
 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -374,6 +379,29 @@ export default function PlatformProgramBuilder() {
   const lessonCount = useMemo(
     () => form.items.reduce((n, i) => n + i.lessons.length, 0),
     [form.items]
+  );
+  const setupSteps = useMemo(
+    () => [
+      {
+        label: "Program details",
+        helper: "Title and description",
+        complete: Boolean(form.title.trim() && form.shortDesc.trim()),
+      },
+      {
+        label: "Curriculum",
+        helper: `${moduleCount} modules · ${lessonCount} lessons`,
+        complete: moduleCount > 0 && lessonCount > 0,
+      },
+      {
+        label: "Pricing",
+        helper: `${form.plans.filter((plan) => plan.planName.trim()).length} plans`,
+        complete: form.plans.some((plan) => plan.planName.trim()),
+      },
+    ],
+    [form.plans, form.shortDesc, form.title, lessonCount, moduleCount]
+  );
+  const setupPercentage = Math.round(
+    (setupSteps.filter((step) => step.complete).length / setupSteps.length) * 100
   );
 
   const load = useCallback(async () => {
@@ -780,14 +808,19 @@ export default function PlatformProgramBuilder() {
   return (
     <div className="flex h-[calc(100vh-3.5rem)] min-h-[560px] flex-col overflow-hidden bg-background md:h-[calc(100vh-0px)]">
       {/* Top bar */}
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border/70 px-3 py-2.5 sm:px-4">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border/70 bg-card/60 px-3 py-3 backdrop-blur sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
-          <Button variant="ghost" size="sm" className="shrink-0 px-2" asChild>
-            <Link to="/platform/programs">← All Programs</Link>
+          <Button variant="outline" size="icon" className="h-9 w-9 shrink-0" asChild>
+            <Link to="/platform/programs" aria-label="Back to all programs">
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
           </Button>
-          <div className="hidden min-w-0 sm:block">
-            <p className="truncate text-sm font-medium text-muted-foreground">
-              {breadcrumb}
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">
+              Program builder
+            </p>
+            <p className="truncate text-sm font-semibold text-foreground">
+              {breadcrumb || "Untitled program"}
             </p>
           </div>
         </div>
@@ -812,6 +845,13 @@ export default function PlatformProgramBuilder() {
           >
             {form.status === "published" ? "Published" : "Draft"}
           </Badge>
+          {form.slug ? (
+            <Button variant="outline" size="sm" className="hidden gap-1.5 sm:inline-flex" asChild>
+              <Link to={`/courses/${form.slug}`} target="_blank">
+                <Eye className="h-4 w-4" /> Preview
+              </Link>
+            </Button>
+          ) : null}
           <Button size="sm" onClick={() => save()} disabled={saving}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
           </Button>
@@ -838,6 +878,43 @@ export default function PlatformProgramBuilder() {
               </p>
             </button>
 
+            <div className="mt-4 rounded-2xl border border-border/60 bg-background/55 p-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold">Setup progress</span>
+                <span className="font-semibold tabular-nums text-primary">
+                  {setupPercentage}%
+                </span>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary transition-all"
+                  style={{ width: `${setupPercentage}%` }}
+                />
+              </div>
+              <div className="mt-3 space-y-2">
+                {setupSteps.map((step) => (
+                  <button
+                    key={step.label}
+                    type="button"
+                    onClick={() => setSelection({ type: "settings" })}
+                    className="flex w-full items-start gap-2 rounded-lg text-left"
+                  >
+                    {step.complete ? (
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                    ) : (
+                      <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    )}
+                    <span className="min-w-0">
+                      <span className="block text-xs font-medium">{step.label}</span>
+                      <span className="block truncate text-[10px] text-muted-foreground">
+                        {step.helper}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -846,7 +923,7 @@ export default function PlatformProgramBuilder() {
                   className="mt-3 h-9 w-full justify-start gap-1.5 text-xs"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Add Module / Assignment / Quiz
+                  Add curriculum content
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-52">
@@ -2131,64 +2208,96 @@ function LessonEditor({
           <Label className="text-base font-semibold text-foreground">Video lesson</Label>
           <p className="mt-1 text-sm text-muted-foreground">Upload once to keep the original in R2 and stream securely through Mux.</p>
         </div>
-        <Label className="text-sm font-medium text-foreground">
-          Private video
-        </Label>
-        <p className="text-xs text-muted-foreground">
-          The original stays in private R2 and Mux provides signed adaptive streaming. Progress auto-completes after{" "}
-          <span className="font-medium text-foreground">90%</span> watched.
-        </p>
-        <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/10 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <input
-            ref={videoInputRef}
-            type="file"
-            accept="video/mp4,video/webm,video/ogg"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) void uploadAsset(file, "video");
-            }}
-          />
-          <Button
+        <input
+          ref={videoInputRef}
+          type="file"
+          accept="video/mp4,video/webm,video/ogg"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void uploadAsset(file, "video");
+          }}
+        />
+        {!lesson.videoUrl ? (
+          <button
             type="button"
-            variant="outline"
-            size="sm"
             disabled={uploading !== null}
             onClick={() => videoInputRef.current?.click()}
+            className="group flex min-h-[170px] w-full flex-col items-center justify-center rounded-2xl border border-dashed border-primary/35 bg-primary/[0.04] px-6 py-8 text-center transition-all hover:border-primary/60 hover:bg-primary/[0.08] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {uploading === "video" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1 h-3.5 w-3.5" />}
-            {uploading === "video" ? "Uploading…" : "Upload private video"}
-          </Button>
-          {isMuxVideo(lesson.videoUrl) && (
-            <>
-              <span className="text-xs text-emerald-600 dark:text-emerald-400">
-                Mux secure stream attached · R2 original retained
-              </span>
-              <Button type="button" variant="secondary" size="sm" disabled={uploading !== null} onClick={() => void makePreview()}>
-                {uploading === "video" && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}
-                Use as 10-sec preview
-              </Button>
-            </>
-          )}
-          {isStoredAsset(lesson.videoUrl) && !isMuxVideo(lesson.videoUrl) && (
-            <>
-              <span className="text-xs text-amber-600 dark:text-amber-400">
-                Legacy R2 video · migrate for Mux playback
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={uploading !== null}
-                onClick={() => void migrateLegacyVideo()}
-              >
-                {uploading === "video" && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}
-                Migrate to Mux
-              </Button>
-            </>
-          )}
-        </div>
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary transition-transform group-hover:-translate-y-0.5">
+              {uploading === "video" ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <Upload className="h-5 w-5" />
+              )}
+            </span>
+            <span className="mt-3 text-sm font-semibold text-foreground">
+              {uploading === "video" ? "Uploading and preparing video…" : "Choose a lesson video"}
+            </span>
+            <span className="mt-1 max-w-sm text-xs leading-5 text-muted-foreground">
+              MP4, WebM or OGG. The original is saved privately in R2 and secure playback is prepared automatically.
+            </span>
+          </button>
+        ) : (
+          <div className="rounded-2xl border border-border/70 bg-muted/15 p-4">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className={cn(
+                  "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                  isMuxVideo(lesson.videoUrl)
+                    ? "bg-emerald-500/10 text-emerald-500"
+                    : "bg-amber-500/10 text-amber-500"
+                )}>
+                  {isMuxVideo(lesson.videoUrl) ? (
+                    <CheckCircle2 className="h-5 w-5" />
+                  ) : (
+                    <VideoIcon className="h-5 w-5" />
+                  )}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">
+                    {isMuxVideo(lesson.videoUrl) ? "Secure video ready" : "R2 video attached"}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {isMuxVideo(lesson.videoUrl)
+                      ? "Mux streaming connected · R2 original retained"
+                      : "Migrate this legacy upload for protected playback"}
+                  </span>
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={uploading !== null}
+                  onClick={() => videoInputRef.current?.click()}
+                >
+                  {uploading === "video" ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  Replace
+                </Button>
+                {isMuxVideo(lesson.videoUrl) ? (
+                  <Button type="button" variant="secondary" size="sm" disabled={uploading !== null} onClick={() => void makePreview()}>
+                    Create 10-sec preview
+                  </Button>
+                ) : isStoredAsset(lesson.videoUrl) ? (
+                  <Button type="button" size="sm" disabled={uploading !== null} onClick={() => void migrateLegacyVideo()}>
+                    Migrate to Mux
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        )}
+        <p className="mt-3 text-xs text-muted-foreground">
+          Learner progress completes automatically after <span className="font-medium text-foreground">90%</span> watched.
+        </p>
       </div>
 
       <div className="rounded-2xl border border-border/70 bg-card/20 p-5 sm:p-6">
