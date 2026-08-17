@@ -3,8 +3,11 @@ import { toast } from "sonner";
 import {
   CalendarDays,
   Clock,
+  Copy,
   ExternalLink,
+  Hash,
   History,
+  KeyRound,
   Lock,
   Radio,
   Video,
@@ -105,6 +108,18 @@ function WebinarCard({
     !unlocked &&
     String(registration.status).toUpperCase() === "PENDING_PAYMENT";
   const joinUrl = registration?.webinar?.zoomJoinUrl ?? webinar.zoomJoinUrl;
+  const meetingId = registration?.webinar?.zoomMeetingId ?? webinar.zoomMeetingId;
+  const passcode = registration?.webinar?.zoomPasscode ?? webinar.zoomPasscode;
+  const hasMeetingCredentials = Boolean(meetingId || passcode);
+
+  const copyCredential = async (label: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success(`${label} copied`);
+    } catch {
+      toast.error(`Could not copy ${label.toLowerCase()}`);
+    }
+  };
   const priceLabel =
     typeof webinar.priceInr !== "number"
       ? "—"
@@ -227,6 +242,50 @@ function WebinarCard({
             <Lock className="h-4 w-4" />
             Unlock with payment
           </Button>
+        )}
+
+        {unlocked && hasMeetingCredentials && phase !== "past" && (
+          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3">
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
+              Meeting access
+            </p>
+            <div className="space-y-1.5">
+              {meetingId ? (
+                <div className="flex items-center gap-2 text-sm">
+                  <Hash className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="text-muted-foreground">Meeting ID</span>
+                  <code className="ml-auto select-all font-mono text-xs font-semibold text-foreground">
+                    {meetingId}
+                  </code>
+                  <button
+                    type="button"
+                    className="rounded-md p-1 text-muted-foreground transition hover:bg-background hover:text-foreground"
+                    onClick={() => void copyCredential("Meeting ID", meetingId)}
+                    aria-label="Copy meeting ID"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : null}
+              {passcode ? (
+                <div className="flex items-center gap-2 text-sm">
+                  <KeyRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="text-muted-foreground">Passcode</span>
+                  <code className="ml-auto select-all font-mono text-xs font-semibold text-foreground">
+                    {passcode}
+                  </code>
+                  <button
+                    type="button"
+                    className="rounded-md p-1 text-muted-foreground transition hover:bg-background hover:text-foreground"
+                    onClick={() => void copyCredential("Passcode", passcode)}
+                    aria-label="Copy webinar passcode"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          </div>
         )}
 
         {unlocked && joinUrl && phase !== "past" && (
