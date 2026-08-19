@@ -130,7 +130,7 @@ export default function HomeHero() {
       ref={sectionRef}
       className="relative overflow-hidden border-b border-white/[0.08] bg-[#050609]"
     >
-      <AuroraBackdrop />
+      <AuroraBackdrop showGrid={false} />
 
       {/* Cursor-following orange light (left-side biased) */}
       <div
