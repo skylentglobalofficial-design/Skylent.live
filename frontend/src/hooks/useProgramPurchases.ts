@@ -16,6 +16,23 @@ export type ProgramEnrollment = {
   program: DBCourse;
 };
 
+export type ProgramAssignment = {
+  id: string;
+  title: string;
+  description?: string | null;
+  instructions?: string | null;
+  resourceUrl?: string | null;
+  dueDate?: string | null;
+  maxMarks?: number | null;
+  submissions: Array<{
+    id: string;
+    fileUrl: string;
+    note?: string | null;
+    submittedAt: string;
+    updatedAt: string;
+  }>;
+};
+
 export function useMyProgramEnrollments() {
   const { user } = useAuth();
 
@@ -69,10 +86,12 @@ export function useProgramLearn(slug?: string) {
       const payload = data as {
         enrollment: Omit<ProgramEnrollment, "program">;
         program: PublicProgramApi;
+        assignments?: ProgramAssignment[];
       };
       return {
         enrollment: payload.enrollment,
         program: toCourse(payload.program),
+        assignments: payload.assignments || [],
       };
     },
     enabled: Boolean(user && slug),
