@@ -60,9 +60,11 @@ import Blogs from "@/pages/Blogs";
 import BlogDetail from "@/pages/BlogDetail";
 import PlatformBlogs from "@/pages/platform/PlatformBlogs";
 import PlatformBlogEditor from "@/pages/platform/PlatformBlogEditor";
+import { AppAnalyticsRoot } from "@/components/GoogleAnalytics";
 
 export const router = createBrowserRouter([
   {
+    element: <AppAnalyticsRoot />,
     children: [
       // public routes guarded against logged-in users
       {

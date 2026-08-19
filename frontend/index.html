@@ -27,6 +27,17 @@
       rel="stylesheet"
     />
     <title>Skylent Education</title>
+    <!-- Google tag (gtag.js) — GA4 measurement ID G-EK2B10YWKP -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-EK2B10YWKP"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag("js", new Date());
+      // First page_view is sent from React so SPA navigations are counted too.
+      gtag("config", "G-EK2B10YWKP", { send_page_view: false });
+    </script>
     <style>
       /* Match app shell so first paint is never a white flash */
       html,
