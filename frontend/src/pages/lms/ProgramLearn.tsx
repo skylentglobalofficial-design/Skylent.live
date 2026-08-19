@@ -12,6 +12,7 @@ import {
   ExternalLink,
   FileText,
   Layers3,
+  Lock,
   PanelLeft,
   PanelLeftClose,
   PlayCircle,
@@ -90,7 +91,14 @@ type FlatLesson = {
   lesson: DBLesson;
   moduleIndex: number;
   lessonIndex: number;
+  locked: boolean;
 };
+
+function itemKindLabel(kind?: string) {
+  if (kind === "quiz") return "Quiz";
+  if (kind === "assignment") return "Assignment";
+  return "Module";
+}
 
 declare global {
   interface Window {
@@ -121,6 +129,27 @@ export default function ProgramLearn() {
     if (!program) return [];
     const rows: FlatLesson[] = [];
     program.modules.forEach((mod, moduleIndex) => {
+      const locked = Boolean(mod.locked);
+      if (mod.lessons.length === 0) {
+        rows.push({
+          key: `${program.id}:m${moduleIndex}:item`,
+          module: mod,
+          lesson: {
+            id: `${mod.id}-item`,
+            module_id: mod.id,
+            title: mod.title,
+            video_url: null,
+            content: null,
+            ppt_url: null,
+            sort_order: 1,
+            quizzes: [],
+          },
+          moduleIndex,
+          lessonIndex: 0,
+          locked,
+        });
+        return;
+      }
       mod.lessons.forEach((lesson, lessonIndex) => {
         rows.push({
           key: lessonKeyOf(program.id, moduleIndex, lessonIndex),
@@ -128,6 +157,7 @@ export default function ProgramLearn() {
           lesson,
           moduleIndex,
           lessonIndex,
+          locked,
         });
       });
     });
@@ -168,12 +198,15 @@ export default function ProgramLearn() {
     setCompletedKeys(loadCompleted(programId));
   }, [programId]);
 
-  // Pick first incomplete lecture
+  // Pick first incomplete unlocked lecture
   useEffect(() => {
     if (!flatLessons.length) return;
     if (selectedKey && flatLessons.some((row) => row.key === selectedKey)) return;
+    const unlocked = flatLessons.filter((row) => !row.locked);
     const next =
-      flatLessons.find((row) => !completedSet.has(row.key)) || flatLessons[0];
+      unlocked.find((row) => !completedSet.has(row.key)) ||
+      unlocked[0] ||
+      flatLessons[0];
     setSelectedKey(next.key);
   }, [flatLessons, selectedKey, completedSet]);
 
@@ -185,15 +218,20 @@ export default function ProgramLearn() {
   const selected =
     flatLessons.find((row) => row.key === selectedKey) || flatLessons[0];
 
+  const unlockedLessons = useMemo(
+    () => flatLessons.filter((row) => !row.locked),
+    [flatLessons]
+  );
+
   const completedCount = useMemo(
-    () => flatLessons.filter((row) => completedSet.has(row.key)).length,
-    [flatLessons, completedSet]
+    () => unlockedLessons.filter((row) => completedSet.has(row.key)).length,
+    [unlockedLessons, completedSet]
   );
 
   const courseProgressPct = useMemo(() => {
-    if (flatLessons.length === 0) return 0;
-    return Math.round((completedCount / flatLessons.length) * 100);
-  }, [completedCount, flatLessons.length]);
+    if (unlockedLessons.length === 0) return 0;
+    return Math.round((completedCount / unlockedLessons.length) * 100);
+  }, [completedCount, unlockedLessons.length]);
 
   const enterWatchMode = useCallback(() => {
     setWatchMode(true);
@@ -215,6 +253,8 @@ export default function ProgramLearn() {
   const markComplete = useCallback(
     (key: string, opts?: { fromWatch?: boolean }) => {
       if (!programId || !key) return;
+      const locked = flatLessons.some((row) => row.key === key && row.locked);
+      if (locked) return;
 
       setCompletedKeys((prev) => {
         if (prev.includes(key)) return prev;
@@ -232,7 +272,7 @@ export default function ProgramLearn() {
         }
       });
     },
-    [programId]
+    [programId, flatLessons]
   );
 
   /** Called from video timers — uses refs so intervals never go stale */
@@ -254,9 +294,9 @@ export default function ProgramLearn() {
 
   const goNext = () => {
     if (!selected) return;
-    markComplete(selected.key);
-    const idx = flatLessons.findIndex((row) => row.key === selected.key);
-    const next = flatLessons[idx + 1];
+    if (!selected.locked) markComplete(selected.key);
+    const idx = unlockedLessons.findIndex((row) => row.key === selected.key);
+    const next = unlockedLessons[idx + 1] || unlockedLessons.find((row) => row.key !== selected.key);
     if (next) setSelectedKey(next.key);
   };
 
@@ -554,7 +594,7 @@ export default function ProgramLearn() {
               className="h-1.5"
             />
             <p className="mt-1.5 text-[11px] text-muted-foreground">
-              {completedCount} of {flatLessons.length} lectures complete
+              {completedCount} of {unlockedLessons.length} lectures complete
             </p>
             <p className="mt-1 text-[10px] text-muted-foreground/80">
               Videos auto-complete after {PROGRAM_MIN_WATCH_PCT}% watched
@@ -576,17 +616,36 @@ export default function ProgramLearn() {
                       {moduleIndex + 1}
                     </span>
                     <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Module
+                      {itemKindLabel(mod.kind)}
+                      {mod.locked ? " · Locked" : ""}
                     </p>
                   </div>
                   <p className="mb-2 px-2 text-sm font-semibold leading-snug text-foreground">
                     {mod.title}
                   </p>
                   <ul className="space-y-0.5">
-                    {mod.lessons.map((lesson, lessonIndex) => {
-                      const key = lessonKeyOf(program.id, moduleIndex, lessonIndex);
+                    {(mod.lessons.length
+                      ? mod.lessons
+                      : [
+                          {
+                            id: `${mod.id}-item`,
+                            module_id: mod.id,
+                            title: mod.title,
+                            video_url: null,
+                            content: null,
+                            ppt_url: null,
+                            sort_order: 1,
+                            quizzes: [],
+                          },
+                        ]
+                    ).map((lesson, lessonIndex) => {
+                      const key =
+                        mod.lessons.length === 0
+                          ? `${program.id}:m${moduleIndex}:item`
+                          : lessonKeyOf(program.id, moduleIndex, lessonIndex);
                       const active = key === selected?.key;
                       const done = completedSet.has(key);
+                      const locked = Boolean(mod.locked);
                       const hasVideo = Boolean(lesson.video_url?.trim());
                       const isYt = hasVideo && Boolean(getYoutubeId(lesson.video_url));
                       return (
@@ -598,11 +657,14 @@ export default function ProgramLearn() {
                               "flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2.5 text-left transition",
                               active
                                 ? "bg-[#ff6545]/12 text-foreground ring-1 ring-[#ff6545]/25"
-                                : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                                : "text-muted-foreground hover:bg-muted/80 hover:text-foreground",
+                              locked && "opacity-80"
                             )}
                           >
                             <span className="mt-0.5 shrink-0">
-                              {done ? (
+                              {locked ? (
+                                <Lock className="h-4 w-4 text-muted-foreground" />
+                              ) : done ? (
                                 <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                               ) : hasVideo ? (
                                 <PlayCircle
@@ -619,7 +681,11 @@ export default function ProgramLearn() {
                               <span className="block text-sm font-medium leading-snug">
                                 {lesson.title}
                               </span>
-                              {hasVideo ? (
+                              {locked ? (
+                                <span className="mt-0.5 text-[11px] text-muted-foreground">
+                                  Upgrade your plan to unlock
+                                </span>
+                              ) : hasVideo ? (
                                 <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
                                   <Video className="h-3 w-3" />
                                   {isYt ? "YouTube lecture" : "Video lecture"}
@@ -751,8 +817,9 @@ export default function ProgramLearn() {
                 </Button>
               ) : null}
               {selected &&
-              flatLessons.findIndex((r) => r.key === selected.key) <
-                flatLessons.length - 1 ? (
+              !selected.locked &&
+              unlockedLessons.findIndex((r) => r.key === selected.key) <
+                unlockedLessons.length - 1 ? (
                 <Button
                   size="sm"
                   onClick={goNext}
@@ -799,6 +866,25 @@ export default function ProgramLearn() {
               {!selected ? (
                 <div className="flex h-full items-center justify-center text-sm text-white/50">
                   Choose a lecture from the sidebar
+                </div>
+              ) : selected.locked ? (
+                <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/5 ring-1 ring-white/10">
+                    <Lock className="h-7 w-7 text-white/50" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-white/90">
+                      Locked on your current plan
+                    </p>
+                    <p className="mt-1 max-w-sm text-xs text-white/50">
+                      {selected.module.title} is not included in{" "}
+                      {enrollment?.planName || "your plan"}. Upgrade to unlock this
+                      {itemKindLabel(selected.module.kind).toLowerCase()}.
+                    </p>
+                  </div>
+                  <Button asChild className="bg-[#ff6545] text-white hover:bg-[#ed5638]">
+                    <Link to={`/courses/${slug}`}>View plans & upgrade</Link>
+                  </Button>
                 </div>
               ) : muxPlayback ? (
                 <MuxPlayer

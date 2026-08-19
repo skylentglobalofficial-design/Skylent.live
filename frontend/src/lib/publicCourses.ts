@@ -1,4 +1,5 @@
-import type { DBCourse } from "@/hooks/useCourses";
+import type { DBCourse, DBPricingPlan } from "@/hooks/useCourses";
+import { formatPrice } from "@/hooks/useCourses";
 
 const PUBLIC_COURSE_CATEGORIES = new Set(["skill", "professional"]);
 const REGULATED_DEGREE_TITLE = /\b(MBA|BBA|BCA|B\.?Tech|M\.?Tech|bachelor(?:'s)?|master(?:'s)?\s+(?:degree|of|in)|degree)\b/i;
@@ -16,7 +17,18 @@ export function getPublicCourses(courses: DBCourse[] | undefined): DBCourse[] {
 export function getCoursePriceLabel(course: DBCourse): string {
   if (course.starting_price === 0) return "Free";
   if (typeof course.starting_price === "number" && course.starting_price > 0) {
-    return `₹${course.starting_price.toLocaleString("en-IN")}`;
+    return formatPrice(course.starting_price);
   }
   return "Enquire for pricing";
+}
+
+export function getSortedPricingPlans(course: DBCourse): DBPricingPlan[] {
+  return [...(course.pricing_plans ?? [])].sort((a, b) => {
+    if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
+    return a.price - b.price;
+  });
+}
+
+export function formatPlanPrice(amount: number): string {
+  return amount === 0 ? "Free" : formatPrice(amount);
 }

@@ -1804,11 +1804,12 @@ model PublicProgram {
   startingPrice Int?
   sortOrder     Int      @default(0)
   /// Curriculum JSON: modules/lessons plus assignment and quiz configuration.
-  /// Quiz config may include timeLimit, passingScore, and maxAttempts.
+  /// Each item should include a stable `id` (UUID). Quiz config may include
+  /// timeLimit, passingScore, and maxAttempts.
   curriculum    Json?
   /// Certificate tab: { title?, description?, highlights?: string[] }
   certificate   Json?
-  /// Overview plans: [{ planName, price, originalPrice?, features: string[], isPopular? }]
+  /// Overview plans: [{ planName, price, originalPrice?, features: string[], isPopular?, includedItemIds?: string[] }]
   pricingPlans  Json?
   /// Overview "what you will learn" bullets
   highlights    String[] @default([])
@@ -1849,15 +1850,19 @@ enum PublicProgramEnrollmentStatus {
 }
 
 model PublicProgramEnrollment {
-  id          String                        @id @default(uuid())
-  programId   String
-  userId      String
-  planName    String?
-  amountInr   Int
-  status      PublicProgramEnrollmentStatus @default(PENDING_PAYMENT)
-  purchasedAt DateTime?
-  createdAt   DateTime                      @default(now())
-  updatedAt   DateTime                      @updatedAt
+  id              String                        @id @default(uuid())
+  programId       String
+  userId          String
+  planName        String?
+  amountInr       Int
+  /// Snapshot of curriculum item ids included with the purchased plan.
+  /// Empty on legacy enrollments means full access until entitlementsFrozen is set.
+  includedItemIds     String[]                      @default([])
+  entitlementsFrozen  Boolean                       @default(false)
+  status              PublicProgramEnrollmentStatus @default(PENDING_PAYMENT)
+  purchasedAt     DateTime?
+  createdAt       DateTime                      @default(now())
+  updatedAt       DateTime                      @updatedAt
 
   program PublicProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
   user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)

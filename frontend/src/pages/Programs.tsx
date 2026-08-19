@@ -27,9 +27,10 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useCourses, type DBCourse } from "@/hooks/useCourses";
-import { getCoursePriceLabel, getPublicCourses } from "@/lib/publicCourses";
+import { countLearningModules, useCourses, type DBCourse } from "@/hooks/useCourses";
+import { getPublicCourses } from "@/lib/publicCourses";
 import { getIcon } from "@/lib/icons";
+import ProgramCardPricing from "@/components/program/ProgramCardPricing";
 
 type Sort = "relevance" | "title" | "duration";
 
@@ -58,7 +59,7 @@ function parseWeeks(duration: string | null | undefined): number {
 }
 
 function CourseCard({ course, index }: { course: DBCourse; index: number }) {
-  const moduleCount = course.modules?.length ?? 0;
+  const moduleCount = countLearningModules(course.modules);
   const CourseIcon = getIcon(course.icon || "BookOpen");
 
   return (
@@ -110,17 +111,16 @@ function CourseCard({ course, index }: { course: DBCourse; index: number }) {
           </div>
         </div>
 
-        <div className="mt-5 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/38">Fee</p>
-            <p className="mt-0.5 text-sm font-semibold text-white">{getCoursePriceLabel(course)}</p>
-          </div>
-          <Button asChild size="sm" className="gap-1.5 rounded-xl bg-gradient-to-r from-[#ff6545] via-[#ff7558] to-[#ed5638] text-white hover:shadow-[0_8px_25px_rgba(255,101,69,0.3)] transition-all cursor-pointer">
-            <Link to={`/courses/${course.slug}`}>
-              View program <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </Button>
-        </div>
+        <ProgramCardPricing
+          course={course}
+          action={
+            <Button asChild size="sm" className="gap-1.5 rounded-xl bg-gradient-to-r from-[#ff6545] via-[#ff7558] to-[#ed5638] text-white hover:shadow-[0_8px_25px_rgba(255,101,69,0.3)] transition-all cursor-pointer">
+              <Link to={`/courses/${course.slug}#learning-plans`}>
+                View program <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          }
+        />
       </div>
     </motion.article>
   );
@@ -600,7 +600,7 @@ const Programs = () => {
               {!isLoading && !error && filtered.length > 0 && (
                 <div className="mt-8 flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.045] p-4 text-sm text-white/52 backdrop-blur-xl">
                   <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-[#ff8068]" />
-                  <p>Open any program to review its published curriculum and enrolment details.</p>
+                  <p>Compare every learning plan on the card, then open a program to review the curriculum and enrol.</p>
                 </div>
               )}
             </div>
