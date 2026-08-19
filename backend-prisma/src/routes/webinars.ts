@@ -491,11 +491,18 @@ router.post("/webinars/payments/instamojo-webhook", async (req, res, next) => {
 
 router.get(
   "/webinars/registrations/:registrationId/join",
+  authenticate,
+  requireRole(UserRole.OPEN_STUDENT, UserRole.STUDENT, UserRole.SUPER_ADMIN),
   validate({ params: registrationIdParams }),
   async (req, res, next) => {
     try {
       const { registrationId } = req.params as { registrationId: string };
-      const data = await getRegistrationJoinAccess(registrationId);
+      const profile = await getUserProfile(req.user!.id);
+      const data = await getRegistrationJoinAccess({
+        registrationId,
+        userId: req.user!.id,
+        email: profile.email,
+      });
       res.json({ status: "success", data });
     } catch (error) {
       next(error);

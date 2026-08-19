@@ -547,6 +547,7 @@ model User {
   webinarsCreated          Webinar[]                 @relation("WebinarCreator")
   attendanceMarked         WebinarAttendance[]       @relation("AttendanceMarker")
   publicProgramEnrollments PublicProgramEnrollment[]
+  publicProgramAssignmentSubmissions PublicProgramAssignmentSubmission[]
   featureGrants            UserFeatureGrant[]        @relation("UserFeatureGrants")
   featuresGranted          UserFeatureGrant[]        @relation("FeatureGrantedBy")
 
@@ -1821,6 +1822,7 @@ model PublicProgram {
 
   modules     PublicProgramModule[]
   enrollments PublicProgramEnrollment[]
+  assignmentSubmissions PublicProgramAssignmentSubmission[]
 
   @@index([status, sortOrder])
   @@map("public_programs")
@@ -1873,6 +1875,26 @@ model PublicProgramEnrollment {
   @@map("public_program_enrollments")
 }
 
+model PublicProgramAssignmentSubmission {
+  id             String   @id @default(uuid())
+  programId      String
+  moduleId       String
+  userId         String
+  fileUrl        String
+  note           String?
+  submittedAt    DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  program PublicProgram       @relation(fields: [programId], references: [id], onDelete: Cascade)
+  module  PublicProgramModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  user    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([moduleId, userId])
+  @@index([programId, moduleId, submittedAt])
+  @@index([userId, submittedAt])
+  @@map("public_program_assignment_submissions")
+}
+
 model PublicProgramModule {
   id              String   @id @default(uuid())
   publicProgramId String
@@ -1896,6 +1918,7 @@ model PublicProgramModule {
 
   program PublicProgram         @relation(fields: [publicProgramId], references: [id], onDelete: Cascade)
   lessons PublicProgramLesson[]
+  assignmentSubmissions PublicProgramAssignmentSubmission[]
 
   @@index([publicProgramId, sortOrder])
   @@map("public_program_modules")

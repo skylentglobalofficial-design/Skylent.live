@@ -35,6 +35,10 @@ export function cleanUploadUrl(value: unknown) {
 export async function uploadProgramAsset(programId: string, file: File) {
   const allowed = new Set([
     "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/zip",
     "video/mp4",
     "video/webm",
     "video/ogg",
@@ -44,7 +48,7 @@ export async function uploadProgramAsset(programId: string, file: File) {
     "image/svg+xml",
   ]);
   if (!allowed.has(file.type)) {
-    throw new Error("Only PDF, MP4, WebM, and Ogg files are supported");
+    throw new Error("This file type is not supported for program storage");
   }
 
   let data: { uploadUrl: string; storageKey?: string; key?: string };
@@ -71,6 +75,38 @@ export async function uploadProgramAsset(programId: string, file: File) {
     throw new Error(`R2 upload failed (${uploadResponse.status})`);
   }
 
+  return String(data.storageKey || `r2://${data.key}`);
+}
+
+export async function uploadStudentProgramAssignment(
+  slug: string,
+  moduleId: string,
+  file: File
+) {
+  const allowed = new Set([
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/zip",
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+  ]);
+  if (!allowed.has(file.type)) {
+    throw new Error("Upload a PDF, Word, PowerPoint, ZIP, or image file");
+  }
+
+  const { data } = await api.post(
+    `/programs/${encodeURIComponent(slug)}/assignments/${moduleId}/submissions/presign`,
+    { filename: file.name, contentType: file.type }
+  );
+  const uploadResponse = await fetch(data.uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": file.type },
+    body: file,
+  });
+  if (!uploadResponse.ok) throw new Error(`R2 upload failed (${uploadResponse.status})`);
   return String(data.storageKey || `r2://${data.key}`);
 }
 

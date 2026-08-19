@@ -2,7 +2,12 @@ import { randomUUID } from "node:crypto";
 import { Prisma, PublicProgramEnrollmentStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { ApiError } from "../lib/api-error.js";
-import { getStoredAssetObject, isStoredAsset } from "../lib/storage.js";
+import {
+  createPresignedDownloadUrl,
+  createPresignedUploadUrl,
+  getStoredAssetObject,
+  isStoredAsset,
+} from "../lib/storage.js";
 import jwt from "jsonwebtoken";
 import { jwtSecret, publicApiOrigin } from "../config/env.js";
 import { createMuxPlaybackReference, isMuxVideo } from "../lib/mux.js";
@@ -396,7 +401,7 @@ function effectiveCurriculum(
   return cleanCurriculum(program.curriculum);
 }
 
-function serializeProgram(program: SelectedProgram, publicOnly: boolean) {
+function serializeProgram(program: SelectedProgram, publicOnly: boolean, revealAnswers = false) {
   const {
     modules,
     certificate,
@@ -421,6 +426,7 @@ function serializeProgram(program: SelectedProgram, publicOnly: boolean) {
         questions: item.questions?.map((question) => ({
           prompt: question.prompt,
           options: question.options,
+          ...(!publicOnly && revealAnswers ? { correctAnswer: question.correctAnswer } : {}),
         })),
         lessons: (item.lessons || []).map((lesson) => ({
           ...lesson,
@@ -645,6 +651,14 @@ export async function streamMyProgramAsset(input: {
     throw ApiError.forbidden("Asset does not belong to this program");
   }
 
+  const ownSubmission = await prisma.publicProgramAssignmentSubmission.findFirst({
+    where: { programId: program.id, userId: input.userId, fileUrl: `r2://${key}` },
+    select: { id: true },
+  });
+  if (ownSubmission) {
+    return getStoredAssetObject({ key, range: input.range });
+  }
+
   const includedItemIds = resolveEnrollmentAccess(enrollment, program);
   if (includedItemIds !== null) {
     const allowedItems = (effectiveCurriculum(program) ?? []).filter((item) =>
@@ -678,6 +692,247 @@ export async function assertMyPaidProgramAccess(userId: string, slug: string) {
   return program;
 }
 
+async function getAssignmentModuleForProgram(input: {
+  programId: string;
+  moduleId: string;
+}) {
+  const module = await prisma.publicProgramModule.findFirst({
+    where: {
+      id: input.moduleId,
+      publicProgramId: input.programId,
+      type: "assignment",
+    },
+    select: {
+      id: true,
+      publicProgramId: true,
+      title: true,
+      description: true,
+      instructions: true,
+      resourceUrl: true,
+      dueDate: true,
+      maxMarks: true,
+    },
+  });
+  if (!module) throw ApiError.notFound("Assignment not found in this program");
+  return module;
+}
+
+function assignmentSubmissionKey(programId: string, moduleId: string, userId: string, filename: string) {
+  const safeFilename = filename
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(-120);
+  return `program-assets/${programId}/assignments/${moduleId}/submissions/${userId}/${randomUUID()}-${safeFilename || "submission"}`;
+}
+
+async function getPaidProgramForUser(userId: string, slug: string) {
+  const { program, enrollment } = await loadPaidEnrollment(userId, slug);
+  return { program, enrollment };
+}
+
+function assertAssignmentIncluded(
+  program: SelectedProgram,
+  enrollment: { planName: string | null; includedItemIds: string[]; entitlementsFrozen?: boolean },
+  moduleId: string
+) {
+  const included = resolveEnrollmentAccess(enrollment, program);
+  if (included !== null && !included.includes(moduleId)) {
+    throw ApiError.forbidden("This assignment is not included in your learning plan");
+  }
+}
+
+export async function createStudentAssignmentUpload(input: {
+  userId: string;
+  slug: string;
+  moduleId: string;
+  filename: string;
+  contentType: string;
+}) {
+  const { program, enrollment } = await getPaidProgramForUser(input.userId, input.slug);
+  await getAssignmentModuleForProgram({ programId: program.id, moduleId: input.moduleId });
+  assertAssignmentIncluded(program, enrollment, input.moduleId);
+  const key = assignmentSubmissionKey(
+    program.id,
+    input.moduleId,
+    input.userId,
+    input.filename
+  );
+  const upload = await createPresignedUploadUrl({ key, contentType: input.contentType });
+  return { ...upload, storageKey: `r2://${upload.key}` };
+}
+
+export async function submitStudentAssignment(input: {
+  userId: string;
+  slug: string;
+  moduleId: string;
+  fileUrl: string;
+  note?: string;
+}) {
+  const { program, enrollment } = await getPaidProgramForUser(input.userId, input.slug);
+  const module = await getAssignmentModuleForProgram({
+    programId: program.id,
+    moduleId: input.moduleId,
+  });
+  assertAssignmentIncluded(program, enrollment, input.moduleId);
+  const key = input.fileUrl.replace(/^r2:\/\//, "");
+  const expectedPrefix = `program-assets/${program.id}/assignments/${module.id}/submissions/${input.userId}/`;
+  if (!isStoredAsset(input.fileUrl) || !key.startsWith(expectedPrefix)) {
+    throw ApiError.badRequest("The uploaded file does not belong to this assignment");
+  }
+  if (module.dueDate && new Date(module.dueDate).getTime() < Date.now()) {
+    throw ApiError.badRequest("The assignment due date has passed");
+  }
+
+  const submission = await prisma.publicProgramAssignmentSubmission.upsert({
+    where: { moduleId_userId: { moduleId: module.id, userId: input.userId } },
+    create: {
+      programId: program.id,
+      moduleId: module.id,
+      userId: input.userId,
+      fileUrl: input.fileUrl,
+      note: input.note?.trim() || null,
+    },
+    update: {
+      fileUrl: input.fileUrl,
+      note: input.note?.trim() || null,
+      submittedAt: new Date(),
+    },
+    select: {
+      id: true,
+      fileUrl: true,
+      note: true,
+      submittedAt: true,
+      updatedAt: true,
+    },
+  });
+  return {
+    ...submission,
+    fileUrl: programAssetStreamUrl(
+      input.slug,
+      submission.fileUrl,
+      createProgramAssetToken(input.userId, input.slug)
+    ),
+  };
+}
+
+export async function listMyProgramAssignments(userId: string, slug: string) {
+  const { program, enrollment } = await getPaidProgramForUser(userId, slug);
+  const included = resolveEnrollmentAccess(enrollment, program);
+  const token = createProgramAssetToken(userId, slug);
+  const modules = await prisma.publicProgramModule.findMany({
+    where: {
+      publicProgramId: program.id,
+      type: "assignment",
+      ...(included !== null ? { id: { in: included } } : {}),
+    },
+    orderBy: { sortOrder: "asc" },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      instructions: true,
+      resourceUrl: true,
+      dueDate: true,
+      maxMarks: true,
+      assignmentSubmissions: {
+        where: { userId },
+        take: 1,
+        select: {
+          id: true,
+          fileUrl: true,
+          note: true,
+          submittedAt: true,
+          updatedAt: true,
+        },
+      },
+    },
+  });
+  return modules.map((module) => ({
+    ...module,
+    resourceUrl: module.resourceUrl && isStoredAsset(module.resourceUrl)
+      ? programAssetStreamUrl(slug, module.resourceUrl, token)
+      : module.resourceUrl,
+    submissions: module.assignmentSubmissions.map((submission) => ({
+      ...submission,
+      fileUrl: programAssetStreamUrl(slug, submission.fileUrl, token),
+    })),
+  }));
+}
+
+export async function listAdminProgramAssignmentSubmissions(input: {
+  programId: string;
+  moduleId: string;
+}) {
+  await getAssignmentModuleForProgram({
+    programId: input.programId,
+    moduleId: input.moduleId,
+  });
+  return prisma.publicProgramAssignmentSubmission.findMany({
+    where: { programId: input.programId, moduleId: input.moduleId },
+    orderBy: { submittedAt: "desc" },
+    select: {
+      id: true,
+      fileUrl: true,
+      note: true,
+      submittedAt: true,
+      updatedAt: true,
+      user: { select: { id: true, name: true, email: true, enrollmentNo: true } },
+    },
+  });
+}
+
+export async function createAdminAssignmentDownloadUrl(input: {
+  programId: string;
+  moduleId: string;
+  submissionId: string;
+}) {
+  const row = await prisma.publicProgramAssignmentSubmission.findFirst({
+    where: {
+      id: input.submissionId,
+      programId: input.programId,
+      moduleId: input.moduleId,
+    },
+    select: { fileUrl: true },
+  });
+  if (!row || !isStoredAsset(row.fileUrl)) {
+    throw ApiError.notFound("Assignment submission not found");
+  }
+  return createPresignedDownloadUrl({
+    key: row.fileUrl,
+    expiresInSeconds: 300,
+  });
+}
+
+export async function gradeProgramQuiz(input: {
+  userId: string;
+  slug: string;
+  moduleId: string;
+  answers: string[];
+}) {
+  const { program, enrollment } = await getPaidProgramForUser(input.userId, input.slug);
+  assertAssignmentIncluded(program, enrollment, input.moduleId);
+  const module = program.modules.find(
+    (candidate) => candidate.id === input.moduleId && candidate.type === "quiz"
+  );
+  if (!module) throw ApiError.notFound("Quiz not found in this program");
+  const questions = cleanQuestions(module.questions) ?? [];
+  if (!questions.length) throw ApiError.badRequest("This quiz has no questions yet");
+
+  const correct = questions.reduce(
+    (count, question, index) => count + (input.answers[index] === question.correctAnswer ? 1 : 0),
+    0
+  );
+  const score = Math.round((correct / questions.length) * 100);
+  const passingScore = module.passingScore ?? 60;
+  return {
+    score,
+    correct,
+    total: questions.length,
+    passingScore,
+    passed: score >= passingScore,
+  };
+}
+
 /** At least one curriculum module (kind module or unset) with a title. */
 export function hasPublishableCurriculum(curriculum: unknown): boolean {
   const cleaned = cleanCurriculum(curriculum);
@@ -685,6 +940,28 @@ export function hasPublishableCurriculum(curriculum: unknown): boolean {
   return cleaned.some(
     (m) => m.title && (m.kind === "module" || m.kind === undefined || !m.kind)
   );
+}
+
+export function hasValidPublishedQuizzes(curriculum: CurriculumModule[] | null): boolean {
+  for (const item of curriculum ?? []) {
+    if (item.kind !== "quiz") continue;
+    const questions = item.questions ?? [];
+    if (questions.length === 0) return false;
+    if (
+      questions.some((question) => {
+        const options = question.options ?? [];
+        return (
+          !question.prompt.trim() ||
+          options.length !== 4 ||
+          !question.correctAnswer ||
+          !options.includes(question.correctAnswer)
+        );
+      })
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /** At least one named pricing plan (Learning Plans on the public page). */
@@ -876,7 +1153,7 @@ export async function listAdminPrograms() {
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
     select: selectProgram,
   });
-  return programs.map((program) => serializeProgram(program, false));
+  return programs.map((program) => serializeProgram(program, false, true));
 }
 
 export async function getPublicProgramBySlug(slug: string) {
@@ -1106,6 +1383,9 @@ export async function createPublicProgram(input: ProgramInput) {
         "Add at least one pricing plan before publishing this program"
       );
     }
+    if (!hasValidPublishedQuizzes(cleaned.curriculum)) {
+      throw ApiError.badRequest("Published quizzes must contain four-option MCQs with correct answers");
+    }
   }
   const data: Prisma.PublicProgramCreateInput = {
     slug: cleaned.slug,
@@ -1136,7 +1416,7 @@ export async function createPublicProgram(input: ProgramInput) {
       where: { id: created.id },
       select: selectProgram,
     });
-    return serializeProgram(program, false);
+    return serializeProgram(program, false, true);
   });
 }
 
@@ -1213,6 +1493,9 @@ export async function updatePublicProgram(id: string, input: Partial<ProgramInpu
         "Add at least one pricing plan before publishing this program"
       );
     }
+    if (!hasValidPublishedQuizzes(nextCurriculum)) {
+      throw ApiError.badRequest("Published quizzes must contain four-option MCQs with correct answers");
+    }
   }
 
   return prisma.$transaction(async (tx) => {
@@ -1231,7 +1514,7 @@ export async function updatePublicProgram(id: string, input: Partial<ProgramInpu
             select: selectProgram,
           })
         : updated;
-    return serializeProgram(program, false);
+    return serializeProgram(program, false, true);
   });
 }
 

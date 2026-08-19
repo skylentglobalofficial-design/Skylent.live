@@ -1,0 +1,2 @@
+-- RenameIndex
+ALTER INDEX "public_program_assignment_submissions_programId_moduleId_submit" RENAME TO "public_program_assignment_submissions_programId_moduleId_su_idx";

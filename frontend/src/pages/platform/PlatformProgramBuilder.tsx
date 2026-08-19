@@ -16,6 +16,7 @@ import {
   HelpCircle,
   Loader2,
   Plus,
+  Sparkles,
   Trash2,
   Upload,
   Video as VideoIcon,
@@ -615,6 +616,26 @@ export default function PlatformProgramBuilder() {
         }
         return;
       }
+      const invalidQuiz = state.items.find(
+        (item) =>
+          item.kind === "quiz" &&
+          item.questions.some((question) => {
+            const options = question.optionsText
+              .split("\n")
+              .map((option) => option.trim())
+              .filter(Boolean);
+            return (
+              question.prompt.trim() &&
+              (options.length !== 4 || !question.correctAnswer.trim() || !options.includes(question.correctAnswer.trim()))
+            );
+          })
+      );
+      if (invalidQuiz) {
+        if (!opts?.silent) {
+          toast.error(`${invalidQuiz.title}: every MCQ needs exactly four options and a valid correct answer`);
+        }
+        return;
+      }
       const validPlans = state.plans.filter((p) => p.planName.trim());
       if (state.status === "published") {
         if (moduleCountOf(state.items) === 0) {
@@ -1156,6 +1177,7 @@ export default function PlatformProgramBuilder() {
 
             {selection.type === "item" && form.items[selection.index] && (
               <ItemEditor
+                programId={id || ""}
                 item={form.items[selection.index]}
                 onChange={(patch) =>
                   setForm((c) => {
@@ -1796,16 +1818,22 @@ function PricingSection({
 }
 
 function ItemEditor({
+  programId,
   item,
   onChange,
   onAddLecture,
   onRemove,
 }: {
+  programId: string;
   item: CurriculumItem;
   onChange: (patch: Partial<CurriculumItem>) => void;
   onAddLecture: () => void;
   onRemove: () => void;
 }) {
+  const [assignmentUploading, setAssignmentUploading] = useState(false);
+  const [quizPrompt, setQuizPrompt] = useState("");
+  const [quizCount, setQuizCount] = useState("5");
+  const [generatingQuiz, setGeneratingQuiz] = useState(false);
   const kindLabel =
     item.kind === "assignment"
       ? "Assignment"
@@ -1837,6 +1865,36 @@ function ItemEditor({
           <Trash2 className="mr-1 h-4 w-4" /> Remove
         </Button>
       </div>
+
+      {item.kind === "assignment" ? (
+        <UploadZone
+          label="Assignment file · private R2 storage"
+          url={item.resourceUrl}
+          accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.png,.jpg,.jpeg,.webp"
+          uploading={assignmentUploading}
+          onUpload={async (file) => {
+            if (!programId) {
+              toast.error("Save the program before uploading assignment files");
+              return;
+            }
+            try {
+              setAssignmentUploading(true);
+              const storageKey = await uploadProgramAsset(programId, file);
+              onChange({ resourceUrl: storageKey });
+              toast.success("Assignment uploaded to R2");
+            } catch (error) {
+              toast.error(error instanceof Error ? error.message : "Assignment upload failed");
+            } finally {
+              setAssignmentUploading(false);
+            }
+          }}
+          onClear={() => onChange({ resourceUrl: "" })}
+        />
+      ) : null}
+
+      {item.kind === "assignment" && programId ? (
+        <AssignmentSubmissions programId={programId} moduleId={item.id} />
+      ) : null}
 
       <Field label={`${kindLabel} title`}>
         <Input
@@ -1991,6 +2049,72 @@ function ItemEditor({
             />
           </Field>
 
+          {item.kind === "quiz" ? (
+            <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/[0.04] p-4">
+              <div className="flex items-start gap-3">
+                <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                <div>
+                  <p className="text-sm font-semibold text-foreground">Generate MCQs with Groq</p>
+                  <p className="text-xs text-muted-foreground">
+                    Describe the topic and Groq will create four-option questions. You can edit every question before saving.
+                  </p>
+                </div>
+              </div>
+              <Textarea
+                rows={3}
+                value={quizPrompt}
+                onChange={(event) => setQuizPrompt(event.target.value)}
+                placeholder="Example: React hooks for intermediate frontend developers…"
+              />
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <Field label="Questions">
+                  <Input
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={quizCount}
+                    onChange={(event) => setQuizCount(event.target.value)}
+                    className="w-28"
+                  />
+                </Field>
+                <Button
+                  type="button"
+                  className="gap-2 sm:mb-0.5"
+                  disabled={generatingQuiz || !programId || quizPrompt.trim().length < 10}
+                  onClick={async () => {
+                    try {
+                      setGeneratingQuiz(true);
+                      const { data } = await api.post(`/admin/programs/${programId}/quiz/generate`, {
+                        prompt: quizPrompt.trim(),
+                        questionCount: Number(quizCount) || 1,
+                      });
+                      const generated = Array.isArray(data?.questions) ? data.questions : [];
+                      if (!generated.length) throw new Error("Groq returned no questions");
+                      onChange({
+                        questions: generated.map((question: { prompt?: string; options?: string[]; correctAnswer?: string }) => ({
+                          prompt: String(question.prompt || ""),
+                          optionsText: Array.isArray(question.options) ? question.options.join("\n") : "",
+                          correctAnswer: String(question.correctAnswer || ""),
+                        })),
+                      });
+                      toast.success(`${generated.length} MCQs generated`);
+                    } catch (error) {
+                      const response = (error as { response?: { data?: { message?: string } } }).response;
+                      toast.error(response?.data?.message || (error instanceof Error ? error.message : "Quiz generation failed"));
+                    } finally {
+                      setGeneratingQuiz(false);
+                    }
+                  }}
+                >
+                  {generatingQuiz ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                  {generatingQuiz ? "Generating…" : "Generate MCQs"}
+                </Button>
+              </div>
+              {!programId ? <p className="text-xs text-amber-600">Save the program before using Groq generation.</p> : null}
+            </div>
+          ) : null}
+
+          {item.kind === "quiz" && (
           <div className="space-y-1.5">
             <Label className="text-muted-foreground">
               Attachment / PDF / brief
@@ -2046,6 +2170,7 @@ function ItemEditor({
               className="h-10 text-sm"
             />
           </div>
+          )}
 
           {item.kind === "quiz" && (
             <div className="space-y-3 rounded-xl border border-border p-4">
@@ -2055,8 +2180,7 @@ function ItemEditor({
                     Questions
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Add questions; options optional (one per line). Mark the
-                    correct answer if known.
+                    Every question must have exactly four options and one correct answer.
                   </p>
                 </div>
                 <Button
@@ -2141,7 +2265,7 @@ function ItemEditor({
                       };
                       onChange({ questions });
                     }}
-                    placeholder="Correct answer (optional)"
+                    placeholder="Correct answer — copy one of the four options"
                   />
                 </div>
               ))}
@@ -2213,6 +2337,88 @@ function ItemEditor({
         </>
       )}
     </section>
+  );
+}
+
+type AssignmentSubmissionRow = {
+  id: string;
+  fileUrl: string;
+  note?: string | null;
+  submittedAt: string;
+  updatedAt: string;
+  user: { id: string; name: string; email: string; enrollmentNo?: string | null };
+};
+
+function AssignmentSubmissions({ programId, moduleId }: { programId: string; moduleId: string }) {
+  const [rows, setRows] = useState<AssignmentSubmissionRow[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        setLoading(true);
+        const { data } = await api.get(`/admin/programs/${programId}/assignments/${moduleId}/submissions`);
+        if (!cancelled) setRows(Array.isArray(data) ? data : []);
+      } catch (error) {
+        if (!cancelled) {
+          const response = (error as { response?: { data?: { message?: string } } }).response;
+          toast.error(response?.data?.message || "Could not load assignment submissions");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [moduleId, programId]);
+
+  const openSubmission = async (submissionId: string) => {
+    try {
+      const { data } = await api.get(
+        `/admin/programs/${programId}/assignments/${moduleId}/submissions/${submissionId}/download`
+      );
+      const url = String(data?.url || "");
+      if (!url) throw new Error("Download link unavailable");
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch (error) {
+      const response = (error as { response?: { data?: { message?: string } } }).response;
+      toast.error(response?.data?.message || (error instanceof Error ? error.message : "Could not open submission"));
+    }
+  };
+
+  return (
+    <div className="space-y-3 rounded-xl border border-border p-4">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p className="text-sm font-semibold text-foreground">Student submissions</p>
+          <p className="text-xs text-muted-foreground">Files submitted for this assignment.</p>
+        </div>
+        <Badge variant="outline">{loading ? "…" : rows.length}</Badge>
+      </div>
+      {loading ? (
+        <p className="text-sm text-muted-foreground">Loading submissions…</p>
+      ) : rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No student submissions yet.</p>
+      ) : (
+        <div className="space-y-2">
+          {rows.map((row) => (
+            <div key={row.id} className="flex flex-col gap-2 rounded-lg border border-border/70 bg-muted/10 p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-foreground">{row.user.name || row.user.email}</p>
+                <p className="truncate text-xs text-muted-foreground">{row.user.email} · {new Date(row.submittedAt).toLocaleString("en-IN")}</p>
+                {row.note ? <p className="mt-1 text-xs text-muted-foreground">{row.note}</p> : null}
+              </div>
+              <Button type="button" size="sm" variant="outline" onClick={() => void openSubmission(row.id)}>
+                <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Open file
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -21,7 +21,14 @@ import {
   streamMyProgramAsset,
   updatePublicProgram,
   setProgramPreview,
+  createStudentAssignmentUpload,
+  submitStudentAssignment,
+  listMyProgramAssignments,
+  listAdminProgramAssignmentSubmissions,
+  createAdminAssignmentDownloadUrl,
+  gradeProgramQuiz,
 } from "../services/public-program.service.js";
+import { generateMcqQuiz } from "../services/groq.service.js";
 
 const router = Router();
 const PROGRAM_PLAYBACK_COOKIE = "skylent_program_playback";
@@ -138,6 +145,10 @@ const programAssetSchema = z.object({
   filename: z.string().trim().min(1).max(180),
   contentType: z.enum([
     "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/zip",
     "video/mp4",
     "video/webm",
     "video/ogg",
@@ -165,6 +176,48 @@ const muxIngestSchema = z.object({
 const previewSchema = z.object({
   videoRef: z.string().startsWith("mux://").max(2000),
   lessonTitle: z.string().trim().min(1).max(300),
+});
+
+const quizGenerateSchema = z.object({
+  prompt: z.string().trim().min(10).max(4000),
+  questionCount: z.coerce.number().int().min(1).max(30),
+});
+
+const assignmentUploadSchema = z.object({
+  filename: z.string().trim().min(1).max(180),
+  contentType: z.enum([
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/zip",
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+  ]),
+});
+
+const assignmentSubmissionSchema = z.object({
+  fileUrl: z.string().startsWith("r2://").max(500),
+  note: z.string().max(4000).optional(),
+});
+
+const quizAttemptSchema = z.object({
+  answers: z.array(z.string().max(300)).max(50),
+});
+
+const assignmentModuleParamsSchema = z.object({
+  slug: z.string().min(1).max(120),
+  moduleId: z.string().uuid(),
+});
+
+const adminAssignmentParamsSchema = z.object({
+  id: z.string().uuid(),
+  moduleId: z.string().uuid(),
+});
+
+const adminSubmissionParamsSchema = adminAssignmentParamsSchema.extend({
+  submissionId: z.string().uuid(),
 });
 
 router.get("/public/programs", async (_req, res, next) => {
@@ -197,6 +250,95 @@ router.get(
       res.json({
         status: "success",
         data: await listMyPublicProgramEnrollments(req.user!.id),
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/programs/:slug/assignments",
+  authenticate,
+  requireRole(UserRole.OPEN_STUDENT, UserRole.STUDENT),
+  validate({ params: slugParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const { slug } = req.params as { slug: string };
+      res.json({
+        status: "success",
+        data: await listMyProgramAssignments(req.user!.id, slug),
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/programs/:slug/assignments/:moduleId/submissions/presign",
+  authenticate,
+  requireRole(UserRole.OPEN_STUDENT, UserRole.STUDENT),
+  validate({ params: assignmentModuleParamsSchema, body: assignmentUploadSchema }),
+  async (req, res, next) => {
+    try {
+      const { slug, moduleId } = req.params as { slug: string; moduleId: string };
+      res.json({
+        status: "success",
+        data: await createStudentAssignmentUpload({
+          userId: req.user!.id,
+          slug,
+          moduleId,
+          filename: req.body.filename,
+          contentType: req.body.contentType,
+        }),
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/programs/:slug/assignments/:moduleId/submissions",
+  authenticate,
+  requireRole(UserRole.OPEN_STUDENT, UserRole.STUDENT),
+  validate({ params: assignmentModuleParamsSchema, body: assignmentSubmissionSchema }),
+  async (req, res, next) => {
+    try {
+      const { slug, moduleId } = req.params as { slug: string; moduleId: string };
+      res.status(201).json({
+        status: "success",
+        data: await submitStudentAssignment({
+          userId: req.user!.id,
+          slug,
+          moduleId,
+          fileUrl: req.body.fileUrl,
+          note: req.body.note,
+        }),
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/programs/:slug/quizzes/:moduleId/attempt",
+  authenticate,
+  requireRole(UserRole.OPEN_STUDENT, UserRole.STUDENT),
+  validate({ params: assignmentModuleParamsSchema, body: quizAttemptSchema }),
+  async (req, res, next) => {
+    try {
+      const { slug, moduleId } = req.params as { slug: string; moduleId: string };
+      res.json({
+        status: "success",
+        data: await gradeProgramQuiz({
+          userId: req.user!.id,
+          slug,
+          moduleId,
+          answers: req.body.answers,
+        }),
       });
     } catch (error) {
       next(error);
@@ -394,9 +536,13 @@ router.get(
   async (req, res, next) => {
     try {
       const { slug } = req.params as { slug: string };
+      const learning = await getMyEnrolledProgramForLearning(req.user!.id, slug);
       res.json({
         status: "success",
-        data: await getMyEnrolledProgramForLearning(req.user!.id, slug),
+        data: {
+          ...learning,
+          assignments: await listMyProgramAssignments(req.user!.id, slug),
+        },
       });
     } catch (error) {
       next(error);
@@ -436,6 +582,69 @@ router.get(
   async (_req, res, next) => {
     try {
       res.json({ status: "success", data: await listAdminPrograms() });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/admin/programs/:id/quiz/generate",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  validate({ params: paramsSchema, body: quizGenerateSchema }),
+  async (req, res, next) => {
+    try {
+      const questions = await generateMcqQuiz({
+        prompt: req.body.prompt,
+        questionCount: req.body.questionCount,
+      });
+      res.json({ status: "success", data: { questions } });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/admin/programs/:id/assignments/:moduleId/submissions",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  validate({ params: adminAssignmentParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const { id, moduleId } = req.params as { id: string; moduleId: string };
+      res.json({
+        status: "success",
+        data: await listAdminProgramAssignmentSubmissions({
+          programId: id,
+          moduleId,
+        }),
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/admin/programs/:id/assignments/:moduleId/submissions/:submissionId/download",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  validate({ params: adminSubmissionParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const { id, moduleId, submissionId } = req.params as {
+        id: string;
+        moduleId: string;
+        submissionId: string;
+      };
+      const url = await createAdminAssignmentDownloadUrl({
+        programId: id,
+        moduleId,
+        submissionId,
+      });
+      res.json({ status: "success", data: { url } });
     } catch (error) {
       next(error);
     }
