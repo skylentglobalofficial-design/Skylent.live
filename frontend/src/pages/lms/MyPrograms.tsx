@@ -9,7 +9,7 @@ import {
   ShoppingBag,
   Unlock,
 } from "lucide-react";
-import { useCourses, type DBCourse } from "@/hooks/useCourses";
+import { countLearningModules, useCourses, type DBCourse } from "@/hooks/useCourses";
 import {
   useMyProgramEnrollments,
   type ProgramEnrollment,
@@ -123,7 +123,7 @@ function ProgramCard({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <Layers3 className="h-3.5 w-3.5 shrink-0 text-[#ff6545]" />
-            {course.modules.length} modules
+            {countLearningModules(course.modules)} modules
           </span>
         </div>
 

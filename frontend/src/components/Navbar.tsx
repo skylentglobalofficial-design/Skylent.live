@@ -27,12 +27,16 @@ const educationItems: EducationChild[] = [
     to: "/webinars",
     description: "Join live sessions and recorded events.",
   },
+  {
+    label: "Workshops",
+    to: "/workshops",
+    description: "Short bootcamps and hands-on sessions.",
+  },
 ];
 
 const publicLinks: SimpleLink[] = [
   { label: "Home", to: "/" },
   { label: "Blogs", to: "/blogs" },
-  { label: "Workshops", to: "/workshops" },
   { label: "About", to: "/about" },
   { label: "Contact", to: "/contact" },
 ];

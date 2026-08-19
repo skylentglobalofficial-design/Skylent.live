@@ -2,9 +2,10 @@ import { Link } from "react-router";
 import { ArrowRight, Clock, Layers, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCourses } from "@/hooks/useCourses";
-import { getCoursePriceLabel, getPublicCourses } from "@/lib/publicCourses";
+import { countLearningModules, useCourses } from "@/hooks/useCourses";
+import { getPublicCourses } from "@/lib/publicCourses";
 import { getIcon } from "@/lib/icons";
+import ProgramCardPricing from "@/components/program/ProgramCardPricing";
 
 const coverStyles = [
   "from-[#241013] via-[#1c0c10] to-[#0e0608]",
@@ -71,8 +72,7 @@ export default function FeaturedPrograms() {
         ) : (
           <div className="relative grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             {featured.map((course, index) => {
-              const moduleCount = course.modules?.length ?? 0;
-              const priceLabel = getCoursePriceLabel(course);
+              const moduleCount = countLearningModules(course.modules);
               const CourseIcon = getIcon(course.icon || "BookOpen");
 
               return (
@@ -120,15 +120,17 @@ export default function FeaturedPrograms() {
                       </span>
                     </div>
 
-                    <div className="mt-5 flex items-center justify-between gap-3">
-                      <p className="truncate text-sm font-semibold text-white">{priceLabel}</p>
-                      <Link
-                        to={`/courses/${course.slug}`}
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#ff826b] transition hover:text-white"
-                      >
-                        View program <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
-                    </div>
+                    <ProgramCardPricing
+                      course={course}
+                      action={
+                        <Link
+                          to={`/courses/${course.slug}#learning-plans`}
+                          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#ff826b] transition hover:text-white"
+                        >
+                          View program <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      }
+                    />
                   </div>
                 </article>
               );

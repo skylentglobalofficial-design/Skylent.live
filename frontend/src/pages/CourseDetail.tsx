@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate, Navigate, useSearchParams } from "react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -8,13 +8,16 @@ import {
   CheckCircle,
   ChevronDown,
   ChevronRight,
+  ClipboardList,
   Clock,
   ExternalLink,
   FileText,
   FlaskConical,
   GraduationCap,
+  HelpCircle,
   Play,
 } from "lucide-react";
+import type { DBModule, DBPricingPlan } from "@/hooks/useCourses";
 import { Button } from "@/components/ui/button";
 import Layout from "@/components/Layout";
 import { useAuth } from "@/hooks/AuthProvider";
@@ -33,6 +36,48 @@ import { parseMuxPlayback } from "@/lib/mux";
 
 type DetailTab = "overview" | "curriculum" | "labs" | "certificate";
 
+function isLearningModule(mod: DBModule) {
+  return !mod.kind || mod.kind === "module";
+}
+
+function countPhrase(count: number, singular: string, plural: string) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+function planAccessHighlights(
+  plan: Pick<DBPricingPlan, "included_item_ids">,
+  items: DBModule[]
+): string[] {
+  if (!items.length) return [];
+  const includedIds = plan.included_item_ids;
+  const included = !includedIds
+    ? items
+    : items.filter((item) => includedIds.includes(item.id));
+
+  const totalModules = items.filter(isLearningModule).length;
+  const includedModules = included.filter(isLearningModule).length;
+  const includedQuizzes = included.filter((item) => item.kind === "quiz").length;
+  const includedAssignments = included.filter(
+    (item) => item.kind === "assignment"
+  ).length;
+
+  const chips: string[] = [];
+  if (includedModules > 0) {
+    chips.push(
+      includedModules === totalModules
+        ? countPhrase(includedModules, "module", "modules")
+        : `${includedModules} of ${totalModules} modules`
+    );
+  }
+  if (includedQuizzes > 0) {
+    chips.push(countPhrase(includedQuizzes, "quiz", "quizzes"));
+  }
+  if (includedAssignments > 0) {
+    chips.push(countPhrase(includedAssignments, "assignment", "assignments"));
+  }
+  return chips;
+}
+
 const CourseDetail = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -46,6 +91,19 @@ const CourseDetail = () => {
   const [urlPurchaseClosed, setUrlPurchaseClosed] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<{ planName: string; price: number } | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>("overview");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.location.hash !== "#learning-plans") return;
+    setActiveTab("overview");
+    const timer = window.setTimeout(() => {
+      document.getElementById("learning-plans")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [course?.id]);
 
   // After login/register redirect: /courses/:slug?purchase=1&plan=… → open buy dialog once session is ready
   const openPurchaseFromUrl =
@@ -82,7 +140,8 @@ const CourseDetail = () => {
 
   if (!course || !isPublicCourse(course)) return <Navigate to="/programs" replace />;
 
-  const enrolled = enrollments?.some((e) => e.programId === course.id);
+  const myEnrollment = enrollments?.find((e) => e.programId === course.id);
+  const enrolled = Boolean(myEnrollment);
   const plans = course.pricing_plans ?? [];
   // Only show plans configured in Super Admin — no hardcoded fallbacks
   const displayPlans = plans.map((plan) => ({
@@ -92,11 +151,18 @@ const CourseDetail = () => {
     original_price: plan.original_price,
     is_popular: plan.is_popular,
     features: plan.features ?? [],
+    included_item_ids: plan.included_item_ids,
   }));
   const freePlan = displayPlans.find((plan) => plan.price === 0);
   const skills = course.skills ?? [];
   const highlights = course.highlights ?? [];
-  const totalLessons = course.modules.reduce((s, m) => s + m.lessons.length, 0);
+  const learningModules = course.modules.filter(isLearningModule);
+  const totalLessons = learningModules.reduce((s, m) => s + m.lessons.length, 0);
+  const wantsUpgrade = Boolean(
+    myEnrollment &&
+      selectedPlan &&
+      selectedPlan.planName !== myEnrollment.planName
+  );
   const isProfessional = course.category === "professional";
   const publishedLabs = resolveSavedLabs(course, course.labs).filter((lab) => lab.status === "published");
   const certificate = course.certificate;
@@ -180,7 +246,7 @@ const CourseDetail = () => {
 
               <div className="flex flex-wrap items-center gap-5 text-sm text-white/60 mb-6">
                 {course.duration && <span className="flex items-center gap-2"><Clock className="w-4 h-4 text-[#ff8068]" /> {course.duration}</span>}
-                <span className="flex items-center gap-2"><BookOpen className="w-4 h-4 text-[#ff8068]" /> {course.modules.length} Modules</span>
+                <span className="flex items-center gap-2"><BookOpen className="w-4 h-4 text-[#ff8068]" /> {learningModules.length} Modules</span>
                 <span className="flex items-center gap-2"><Play className="w-4 h-4 text-[#ff8068]" /> {totalLessons} Lessons</span>
               </div>
 
@@ -200,7 +266,11 @@ const CourseDetail = () => {
                 <div className="bg-[#0a0b10] text-white rounded-2xl p-8 shadow-2xl border border-white/10 text-center">
                   <CheckCircle className="w-14 h-14 text-[#ff8068] mx-auto mb-4" />
                   <h3 className="font-bold text-white text-xl mb-2">You're Enrolled!</h3>
-                  <p className="text-sm text-white/60 mb-5">Pick up where you left off.</p>
+                  <p className="text-sm text-white/60 mb-5">
+                    {myEnrollment?.planName
+                      ? `${myEnrollment.planName} is active. Pick up where you left off, or upgrade below for more access.`
+                      : "Pick up where you left off."}
+                  </p>
                   <Button asChild size="lg" className="w-full text-base py-6 gap-2 bg-[#ff6545] hover:bg-[#ed5638] text-white rounded-xl">
                     <Link to="/lms/programs">Open My Programs <ArrowRight className="w-5 h-5" /></Link>
                   </Button>
@@ -316,14 +386,16 @@ const CourseDetail = () => {
                 )}
 
                 {displayPlans.length > 0 && (
-                  <section className="mb-10">
+                  <section id="learning-plans" className="mb-10 scroll-mt-28">
                     <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#ff8068]">Learning plans</p>
                     <h3 className="mt-3 text-2xl font-semibold text-white">Choose the depth that fits your goal</h3>
-                    <div className="mt-5 grid gap-4 md:grid-cols-2">
-                      {displayPlans.map((plan) => (
+                    <div className="mt-5 grid items-stretch gap-4 md:grid-cols-2">
+                      {displayPlans.map((plan) => {
+                        const accessChips = planAccessHighlights(plan, course.modules);
+                        return (
                         <article
                           key={plan.id}
-                          className={`relative overflow-hidden rounded-2xl border p-6 ${
+                          className={`relative flex h-full flex-col overflow-hidden rounded-2xl border p-6 ${
                             plan.is_popular
                               ? "border-[#ff6545]/40 bg-[#ff6545]/[0.08]"
                               : "border-white/10 bg-[#0a0b10]"
@@ -334,6 +406,7 @@ const CourseDetail = () => {
                               Job Ready
                             </span>
                           )}
+                          <div className="flex min-h-0 flex-1 flex-col">
                           <h4 className="max-w-[78%] text-lg font-semibold text-white">{plan.plan_name}</h4>
                           <div className="mt-4 flex items-end gap-2">
                             <span className="text-2xl font-semibold text-white">₹{plan.price.toLocaleString("en-IN")}</span>
@@ -343,7 +416,17 @@ const CourseDetail = () => {
                               </span>
                             )}
                           </div>
-                          {(plan.features ?? []).length > 0 && (
+                          <div className="mt-4 flex min-h-[2rem] flex-wrap gap-2">
+                            {accessChips.map((chip) => (
+                              <span
+                                key={chip}
+                                className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium tracking-wide text-white/70"
+                              >
+                                {chip}
+                              </span>
+                            ))}
+                          </div>
+                          {(plan.features ?? []).length > 0 ? (
                             <ul className="mt-5 space-y-2">
                               {(plan.features ?? []).map((feature) => (
                                 <li key={feature} className="flex gap-2 text-sm text-white/60">
@@ -352,12 +435,36 @@ const CourseDetail = () => {
                                 </li>
                               ))}
                             </ul>
+                          ) : (
+                            <div className="mt-5 flex-1" />
                           )}
-                          <Button className="mt-6 w-full bg-[#ff6545] hover:bg-[#ed5638] text-white rounded-xl" onClick={() => openPurchase(plan)}>
-                            Buy this plan
-                          </Button>
+                          </div>
+                          {(() => {
+                            const isCurrent =
+                              enrolled && plan.plan_name === myEnrollment?.planName;
+                            const canUpgrade =
+                              enrolled &&
+                              !isCurrent &&
+                              plan.price >= (myEnrollment?.amountInr ?? 0);
+                            return (
+                              <Button
+                                className="mt-6 w-full bg-[#ff6545] hover:bg-[#ed5638] text-white rounded-xl"
+                                disabled={Boolean(isCurrent || (enrolled && !canUpgrade))}
+                                onClick={() => openPurchase(plan)}
+                              >
+                                {isCurrent
+                                  ? "Current plan"
+                                  : canUpgrade
+                                    ? "Upgrade to this plan"
+                                    : enrolled
+                                      ? "Lower-priced plan"
+                                      : "Buy this plan"}
+                              </Button>
+                            );
+                          })()}
                         </article>
-                      ))}
+                        );
+                      })}
                     </div>
                   </section>
                 )}
@@ -367,7 +474,7 @@ const CourseDetail = () => {
                 <p className="text-xs font-medium uppercase tracking-[0.16em] text-white/40">Program facts</p>
                 <dl className="mt-4 space-y-4 text-sm">
                   {course.duration && <div><dt className="text-white/40">Duration</dt><dd className="mt-1 font-medium text-white">{course.duration}</dd></div>}
-                  <div><dt className="text-white/40">Curriculum</dt><dd className="mt-1 font-medium text-white">{course.modules.length} modules · {totalLessons} lessons</dd></div>
+                  <div><dt className="text-white/40">Curriculum</dt><dd className="mt-1 font-medium text-white">{learningModules.length} modules · {totalLessons} lessons</dd></div>
                 </dl>
               </aside>
             </div>
@@ -378,7 +485,7 @@ const CourseDetail = () => {
               <div className="flex items-end justify-between mb-10">
                 <div>
                   <h2 className="text-3xl font-semibold text-white mb-2">Course Curriculum</h2>
-                  <p className="text-white/60">{course.modules.length} modules · {totalLessons} lessons</p>
+                  <p className="text-white/60">{learningModules.length} modules · {totalLessons} lessons</p>
                 </div>
                 {course.modules.length > 0 && (
                   <Button variant="ghost" size="sm" className="text-xs text-white/60 hover:text-white" onClick={() => setExpandedModule(expandedModule ? null : "all")}>
@@ -402,14 +509,22 @@ const CourseDetail = () => {
                         <button onClick={() => setExpandedModule(isExpanded ? null : mod.id)} className="w-full flex items-center justify-between px-6 py-5 text-left group">
                           <div className="flex items-center gap-4">
                             <div className="w-9 h-9 rounded-lg bg-[#ff6545]/10 flex items-center justify-center text-sm font-bold text-[#ff8068] shrink-0">
-                              {String(i + 1).padStart(2, "0")}
+                              {mod.kind === "quiz" ? (
+                                <HelpCircle className="h-4 w-4" />
+                              ) : mod.kind === "assignment" ? (
+                                <ClipboardList className="h-4 w-4" />
+                              ) : (
+                                String(i + 1).padStart(2, "0")
+                              )}
                             </div>
                             <div>
                               <h4 className="font-semibold text-white group-hover:text-[#ff8068] transition-colors">{mod.title}</h4>
                               <p className="text-xs text-white/40 mt-0.5">
-                                {mod.lessons.length} lessons
-                                {mod.quizzes.length > 0 && ` · ${mod.quizzes.length} quizzes`}
-                                {mod.assignments.length > 0 && ` · ${mod.assignments.length} assignments`}
+                                {mod.kind === "quiz"
+                                  ? "Quiz"
+                                  : mod.kind === "assignment"
+                                    ? "Assignment"
+                                    : `${mod.lessons.length} lessons`}
                               </p>
                             </div>
                           </div>
@@ -554,7 +669,7 @@ const CourseDetail = () => {
       />
 
       <ProgramPurchaseDialog
-        open={(purchaseOpen || openPurchaseFromUrl) && !enrolled}
+        open={(purchaseOpen || openPurchaseFromUrl) && (!enrolled || wantsUpgrade)}
         onOpenChange={(open) => {
           setPurchaseOpen(open);
           if (!open) setUrlPurchaseClosed(true);

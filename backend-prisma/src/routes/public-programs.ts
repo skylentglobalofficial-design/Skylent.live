@@ -66,6 +66,7 @@ const curriculumQuestionSchema = z.object({
 });
 
 const curriculumModuleSchema = z.object({
+  id: z.string().uuid().optional(),
   title: z.string().trim().min(1).max(200),
   lessons: z.array(curriculumLessonSchema).max(50).default([]),
   /** module | assignment | quiz — optional, for admin course builder */
@@ -101,6 +102,7 @@ const pricingPlanSchema = z.object({
   originalPrice: z.coerce.number().int().min(0).nullable().optional(),
   features: z.array(z.string().min(1).max(200)).max(20).optional(),
   isPopular: z.boolean().optional(),
+  includedItemIds: z.array(z.string().uuid()).max(40).optional(),
 });
 
 const programSchema = z.object({

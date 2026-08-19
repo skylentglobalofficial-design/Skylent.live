@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Prisma, PublicProgramEnrollmentStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { ApiError } from "../lib/api-error.js";
@@ -5,6 +6,23 @@ import { getStoredAssetObject, isStoredAsset } from "../lib/storage.js";
 import jwt from "jsonwebtoken";
 import { jwtSecret, publicApiOrigin } from "../config/env.js";
 import { createMuxPlaybackReference, isMuxVideo } from "../lib/mux.js";
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isUuid(value: unknown): value is string {
+  return typeof value === "string" && UUID_RE.test(value.trim());
+}
+
+function uniqueUuids(values: unknown): string[] {
+  if (!Array.isArray(values)) return [];
+  const seen = new Set<string>();
+  for (const value of values) {
+    const id = String(value || "").trim();
+    if (isUuid(id)) seen.add(id);
+  }
+  return [...seen];
+}
 
 export type CurriculumLesson = {
   title: string;
@@ -23,9 +41,11 @@ export type CurriculumQuestion = {
 };
 
 export type CurriculumModule = {
+  id: string;
   title: string;
   lessons: CurriculumLesson[];
   kind?: "module" | "assignment" | "quiz";
+  locked?: boolean;
   /** Assignment / quiz body */
   description?: string;
   instructions?: string;
@@ -56,6 +76,8 @@ export type PricingPlanInfo = {
   originalPrice?: number | null;
   features?: string[];
   isPopular?: boolean;
+  /** When omitted, the plan includes every current curriculum item. */
+  includedItemIds?: string[];
 };
 
 type ProgramInput = {
@@ -249,12 +271,16 @@ function roundedNumber(raw: unknown): number | undefined {
 function cleanCurriculum(raw: unknown): CurriculumModule[] | null {
   if (raw == null) return null;
   if (!Array.isArray(raw)) return null;
+  const usedIds = new Set<string>();
   const modules = raw
     .map((item) => {
       if (!item || typeof item !== "object") return null;
       const row = item as Record<string, unknown>;
       const title = String(row.title || "").trim();
       if (!title) return null;
+      let id = isUuid(row.id) ? String(row.id).trim() : randomUUID();
+      if (usedIds.has(id)) id = randomUUID();
+      usedIds.add(id);
       const lessons = Array.isArray(row.lessons)
         ? (row.lessons.map(cleanLesson).filter(Boolean) as CurriculumLesson[])
         : [];
@@ -292,6 +318,7 @@ function cleanCurriculum(raw: unknown): CurriculumModule[] | null {
           : undefined;
 
       return {
+        id,
         title,
         lessons,
         kind,
@@ -329,6 +356,7 @@ function curriculumFromModules(
   modules: SelectedProgram["modules"]
 ): CurriculumModule[] {
   const raw = modules.map((module) => ({
+    id: module.id,
     title: module.title,
     kind: module.type,
     description: module.description,
@@ -373,6 +401,7 @@ function serializeProgram(program: SelectedProgram, publicOnly: boolean) {
     modules,
     certificate,
     curriculum: legacyCurriculum,
+    pricingPlans,
     ...base
   } = program;
   const curriculum = effectiveCurriculum({
@@ -380,35 +409,169 @@ function serializeProgram(program: SelectedProgram, publicOnly: boolean) {
     curriculum: legacyCurriculum,
   });
   const publicCurriculum = curriculum
-    ? curriculum
-        .filter((item) => item.kind === "module" || !item.kind)
-        .map((item) => ({
-          ...item,
-          videoUrl:
-            isStoredAsset(item.videoUrl) || isMuxVideo(item.videoUrl)
-              ? undefined
-              : item.videoUrl,
-          resourceUrl: isStoredAsset(item.resourceUrl)
+    ? curriculum.map((item) => ({
+        ...item,
+        videoUrl:
+          isStoredAsset(item.videoUrl) || isMuxVideo(item.videoUrl)
             ? undefined
-            : item.resourceUrl,
-          lessons: (item.lessons || []).map((lesson) => ({
-            ...lesson,
-            videoUrl: isStoredAsset(lesson.videoUrl) || isMuxVideo(lesson.videoUrl)
+            : item.videoUrl,
+        resourceUrl: isStoredAsset(item.resourceUrl)
+          ? undefined
+          : item.resourceUrl,
+        questions: item.questions?.map((question) => ({
+          prompt: question.prompt,
+          options: question.options,
+        })),
+        lessons: (item.lessons || []).map((lesson) => ({
+          ...lesson,
+          videoUrl:
+            isStoredAsset(lesson.videoUrl) || isMuxVideo(lesson.videoUrl)
               ? undefined
               : lesson.videoUrl,
-            resourceUrl: isStoredAsset(lesson.resourceUrl)
-              ? undefined
-              : lesson.resourceUrl,
-          })),
-        }))
+          resourceUrl: isStoredAsset(lesson.resourceUrl)
+            ? undefined
+            : lesson.resourceUrl,
+        })),
+      }))
     : curriculum;
 
   return {
     ...base,
+    pricingPlans: cleanPricingPlans(pricingPlans),
     previewVideoUrl: publicOnly ? undefined : base.previewVideoUrl,
     certificate: cleanCertificate(certificate),
     curriculum: publicOnly ? publicCurriculum : curriculum,
   };
+}
+
+function snapshotIdsForPlan(
+  plan: PricingPlanInfo | undefined,
+  allIds: string[]
+): string[] {
+  if (!plan || plan.includedItemIds === undefined) return [...allIds];
+  return plan.includedItemIds.filter((id) => allIds.includes(id));
+}
+
+function currentPlanItemIds(
+  plan: PricingPlanInfo | undefined,
+  allIds: string[]
+): string[] {
+  if (!plan) return [];
+  if (plan.includedItemIds === undefined) return [...allIds];
+  return plan.includedItemIds.filter((id) => allIds.includes(id));
+}
+
+/** `null` means full curriculum access. */
+function resolveEnrollmentAccess(
+  enrollment: {
+    planName: string | null;
+    includedItemIds: string[];
+    entitlementsFrozen?: boolean;
+  },
+  program: SelectedProgram
+): string[] | null {
+  const curriculum = effectiveCurriculum(program) ?? [];
+  const allIds = curriculum.map((item) => item.id);
+  const plans = cleanPricingPlans(program.pricingPlans) ?? [];
+  const currentPlan = enrollment.planName
+    ? plans.find((plan) => plan.planName === enrollment.planName)
+    : undefined;
+  const snapshot = (enrollment.includedItemIds ?? []).filter((id) =>
+    allIds.includes(id)
+  );
+  const planUnrestricted =
+    Boolean(currentPlan) && currentPlan!.includedItemIds === undefined;
+
+  // Purchases made before plan entitlements keep full access.
+  if (!enrollment.entitlementsFrozen) return null;
+  if (planUnrestricted) return null;
+
+  return [
+    ...new Set([...snapshot, ...currentPlanItemIds(currentPlan, allIds)]),
+  ];
+}
+
+function lockCurriculumItem(item: CurriculumModule): CurriculumModule {
+  return {
+    ...item,
+    locked: true,
+    videoUrl: undefined,
+    resourceUrl: undefined,
+    questions: item.questions?.map((question) => ({
+      prompt: question.prompt,
+      options: question.options,
+    })),
+    lessons: (item.lessons || []).map((lesson) => ({
+      ...lesson,
+      videoUrl: undefined,
+      resourceUrl: undefined,
+    })),
+  };
+}
+
+function applyEnrollmentAccess(
+  program: ReturnType<typeof serializeProgram>,
+  includedItemIds: string[] | null
+) {
+  if (!program.curriculum) return program;
+  if (includedItemIds === null) {
+    return {
+      ...program,
+      curriculum: program.curriculum.map((item) => ({
+        ...item,
+        locked: false,
+      })),
+    };
+  }
+  const allowed = new Set(includedItemIds);
+  return {
+    ...program,
+    curriculum: program.curriculum.map((item) =>
+      allowed.has(item.id) ? { ...item, locked: false } : lockCurriculumItem(item)
+    ),
+  };
+}
+
+function collectMediaValues(item: CurriculumModule): string[] {
+  const values = [item.videoUrl, item.resourceUrl];
+  for (const lesson of item.lessons || []) {
+    values.push(lesson.videoUrl, lesson.resourceUrl);
+  }
+  return values.filter((value): value is string => Boolean(value));
+}
+
+function mediaContainsKey(value: string, key: string): boolean {
+  const normalizedKey = key.replace(/^r2:\/\//, "");
+  if (value === key || value === `r2://${normalizedKey}`) return true;
+  if (value.includes(normalizedKey)) return true;
+  try {
+    const url = new URL(value, "http://localhost");
+    const queryKey = url.searchParams.get("key");
+    if (queryKey && (queryKey === normalizedKey || queryKey === key)) {
+      return true;
+    }
+  } catch {
+    // ignore invalid URLs
+  }
+  return false;
+}
+
+async function loadPaidEnrollment(userId: string, slug: string) {
+  const program = await prisma.publicProgram.findFirst({
+    where: { slug, status: "published" },
+    select: selectProgram,
+  });
+  if (!program) throw ApiError.notFound("Program not found");
+
+  const enrollment = await prisma.publicProgramEnrollment.findUnique({
+    where: { programId_userId: { programId: program.id, userId } },
+  });
+  if (!enrollment || enrollment.status !== PublicProgramEnrollmentStatus.PAID) {
+    throw ApiError.forbidden(
+      "Purchase this program to access the learning content"
+    );
+  }
+  return { program, enrollment };
 }
 
 export function createProgramAssetToken(userId: string, slug: string) {
@@ -446,18 +609,21 @@ async function signProgramAssets(
       : value;
 
   const curriculum = await Promise.all(
-    program.curriculum.map(async (module) => ({
-      ...module,
-      videoUrl: await signVideoAsset(module.videoUrl),
-      resourceUrl: await signResourceAsset(module.resourceUrl),
-      lessons: await Promise.all(
-        (module.lessons || []).map(async (lesson) => ({
-          ...lesson,
-          videoUrl: await signVideoAsset(lesson.videoUrl),
-          resourceUrl: await signResourceAsset(lesson.resourceUrl),
-        }))
-      ),
-    }))
+    program.curriculum.map(async (module) => {
+      if (module.locked) return module;
+      return {
+        ...module,
+        videoUrl: await signVideoAsset(module.videoUrl),
+        resourceUrl: await signResourceAsset(module.resourceUrl),
+        lessons: await Promise.all(
+          (module.lessons || []).map(async (lesson) => ({
+            ...lesson,
+            videoUrl: await signVideoAsset(lesson.videoUrl),
+            resourceUrl: await signResourceAsset(lesson.resourceUrl),
+          }))
+        ),
+      };
+    })
   );
 
   return { ...program, curriculum };
@@ -469,11 +635,27 @@ export async function streamMyProgramAsset(input: {
   key: string;
   range?: string;
 }) {
-  const program = await assertMyPaidProgramAccess(input.userId, input.slug);
+  const { program, enrollment } = await loadPaidEnrollment(
+    input.userId,
+    input.slug
+  );
 
   const key = input.key.replace(/^r2:\/\//, "");
   if (!key.startsWith(`program-assets/${program.id}/`)) {
     throw ApiError.forbidden("Asset does not belong to this program");
+  }
+
+  const includedItemIds = resolveEnrollmentAccess(enrollment, program);
+  if (includedItemIds !== null) {
+    const allowedItems = (effectiveCurriculum(program) ?? []).filter((item) =>
+      includedItemIds.includes(item.id)
+    );
+    const allowed = allowedItems.some((item) =>
+      collectMediaValues(item).some((value) => mediaContainsKey(value, key))
+    );
+    if (!allowed) {
+      throw ApiError.forbidden("This file is not included in your learning plan");
+    }
   }
 
   return getStoredAssetObject({ key, range: input.range });
@@ -565,6 +747,10 @@ function cleanPricingPlans(raw: unknown): PricingPlanInfo[] | null {
         ? row.features.map((f) => String(f || "").trim()).filter(Boolean)
         : [];
       const isPopular = Boolean(row.isPopular ?? row.is_popular);
+      const includedRaw = row.includedItemIds ?? row.included_item_ids;
+      const includedItemIds = Array.isArray(includedRaw)
+        ? uniqueUuids(includedRaw)
+        : undefined;
       return {
         planName,
         price: Math.round(price),
@@ -574,14 +760,34 @@ function cleanPricingPlans(raw: unknown): PricingPlanInfo[] | null {
             : null,
         features,
         isPopular,
+        ...(includedItemIds !== undefined ? { includedItemIds } : {}),
       };
     })
     .filter(Boolean) as PricingPlanInfo[];
   return plans;
 }
 
+function sanitizePlanAccess(
+  plans: PricingPlanInfo[] | null,
+  curriculum: CurriculumModule[] | null
+): PricingPlanInfo[] | null {
+  if (!plans) return plans;
+  const validIds = new Set((curriculum ?? []).map((item) => item.id));
+  return plans.map((plan) => {
+    if (plan.includedItemIds === undefined) return plan;
+    return {
+      ...plan,
+      includedItemIds: plan.includedItemIds.filter((id) => validIds.has(id)),
+    };
+  });
+}
+
 function cleanProgramInput(input: ProgramInput) {
-  const pricingPlans = cleanPricingPlans(input.pricingPlans);
+  const curriculum = cleanCurriculum(input.curriculum);
+  const pricingPlans = sanitizePlanAccess(
+    cleanPricingPlans(input.pricingPlans),
+    curriculum
+  );
   const fromPlans = startingPriceFromPlans(pricingPlans);
   return {
     slug: input.slug.trim(),
@@ -598,7 +804,7 @@ function cleanProgramInput(input: ProgramInput) {
     // Prefer lowest pricing-plan amount for catalogue “from” price
     startingPrice: fromPlans ?? input.startingPrice ?? null,
     sortOrder: input.sortOrder ?? 0,
-    curriculum: cleanCurriculum(input.curriculum),
+    curriculum,
     certificate: cleanCertificate(input.certificate),
     pricingPlans,
     highlights: (input.highlights ?? []).map((h) => h.trim()).filter(Boolean),
@@ -617,6 +823,7 @@ async function syncCurriculumRelations(
   for (const [moduleIndex, module] of (curriculum ?? []).entries()) {
     await tx.publicProgramModule.create({
       data: {
+        id: module.id,
         program: { connect: { id: programId } },
         title: module.title,
         type: module.kind ?? "module",
@@ -716,9 +923,12 @@ export async function listMyPublicProgramEnrollments(userId: string) {
 
   return Promise.all(enrollments.map(async ({ program, ...enrollment }) => ({
     ...enrollment,
-    // Full curriculum for the learner library (modules + lessons for in-app player)
+    // Curriculum for the learner library, gated by the purchased plan
     program: await signProgramAssets(
-      serializeProgram(program, false),
+      applyEnrollmentAccess(
+        serializeProgram(program, false),
+        resolveEnrollmentAccess(enrollment, program)
+      ),
       createProgramAssetToken(userId, program.slug)
     ),
   })));
@@ -756,7 +966,10 @@ export async function getMyEnrolledProgramForLearning(
   return {
     enrollment,
     program: await signProgramAssets(
-      serializeProgram(program, false),
+      applyEnrollmentAccess(
+        serializeProgram(program, false),
+        resolveEnrollmentAccess(enrollment, program)
+      ),
       createProgramAssetToken(userId, slug)
     ),
   };
@@ -781,14 +994,6 @@ export async function purchasePublicProgram(input: {
       },
     },
   });
-  if (existing?.status === PublicProgramEnrollmentStatus.PAID) {
-    return {
-      enrollment: existing,
-      program: serializeProgram(program, true),
-      alreadyPurchased: true,
-    };
-  }
-
   const plans = cleanPricingPlans(program.pricingPlans) ?? [];
   const requestedPlan = input.planName?.trim();
   const selectedPlan = requestedPlan
@@ -805,6 +1010,47 @@ export async function purchasePublicProgram(input: {
     throw ApiError.badRequest("Pricing has not been configured for this program");
   }
 
+  const curriculum = effectiveCurriculum(program) ?? [];
+  const allIds = curriculum.map((item) => item.id);
+  const snapshotIds = snapshotIdsForPlan(selectedPlan, allIds);
+  const planName = selectedPlan?.planName ?? "Standard access";
+
+  if (existing?.status === PublicProgramEnrollmentStatus.PAID) {
+    if (existing.planName === planName) {
+      return {
+        enrollment: existing,
+        program: serializeProgram(program, true),
+        alreadyPurchased: true,
+        upgraded: false,
+      };
+    }
+    if (Math.round(amountInr) < existing.amountInr) {
+      throw ApiError.badRequest(
+        "You already have a higher-priced plan. Downgrades are not available."
+      );
+    }
+    const mergedIds = [
+      ...new Set([...(existing.includedItemIds ?? []), ...snapshotIds]),
+    ];
+    const enrollment = await prisma.publicProgramEnrollment.update({
+      where: { id: existing.id },
+      data: {
+        planName,
+        amountInr: Math.round(amountInr),
+        includedItemIds: mergedIds,
+        entitlementsFrozen: true,
+        status: PublicProgramEnrollmentStatus.PAID,
+        purchasedAt: new Date(),
+      },
+    });
+    return {
+      enrollment,
+      program: serializeProgram(program, true),
+      alreadyPurchased: false,
+      upgraded: true,
+    };
+  }
+
   // Real program payments are not configured yet. Match the webinar mock
   // checkout by recording the local purchase immediately after confirmation.
   const purchasedAt = new Date();
@@ -818,14 +1064,18 @@ export async function purchasePublicProgram(input: {
     create: {
       programId: program.id,
       userId: input.userId,
-      planName: selectedPlan?.planName ?? "Standard access",
+      planName,
       amountInr: Math.round(amountInr),
+      includedItemIds: snapshotIds,
+      entitlementsFrozen: true,
       status: PublicProgramEnrollmentStatus.PAID,
       purchasedAt,
     },
     update: {
-      planName: selectedPlan?.planName ?? "Standard access",
+      planName,
       amountInr: Math.round(amountInr),
+      includedItemIds: snapshotIds,
+      entitlementsFrozen: true,
       status: PublicProgramEnrollmentStatus.PAID,
       purchasedAt,
     },
@@ -835,6 +1085,7 @@ export async function purchasePublicProgram(input: {
     enrollment,
     program: serializeProgram(program, true),
     alreadyPurchased: false,
+    upgraded: false,
   };
 }
 
@@ -919,19 +1170,29 @@ export async function updatePublicProgram(id: string, input: Partial<ProgramInpu
   if (input.thumbnailUrl !== undefined) data.thumbnailUrl = input.thumbnailUrl?.trim() || null;
   if (input.startingPrice !== undefined) data.startingPrice = input.startingPrice;
   if (input.sortOrder !== undefined) data.sortOrder = input.sortOrder;
+  const existingCurriculum = effectiveCurriculum(existing);
+  const nextCurriculum =
+    input.curriculum !== undefined
+      ? cleanCurriculum(input.curriculum)
+      : existingCurriculum;
+  const nextPlans =
+    input.pricingPlans !== undefined
+      ? sanitizePlanAccess(cleanPricingPlans(input.pricingPlans), nextCurriculum)
+      : sanitizePlanAccess(
+          cleanPricingPlans(existing.pricingPlans),
+          nextCurriculum
+        );
+
   if (input.curriculum !== undefined) {
-    const curriculum = cleanCurriculum(input.curriculum);
-    data.curriculum = curriculum === null ? Prisma.DbNull : curriculum;
+    data.curriculum = nextCurriculum === null ? Prisma.DbNull : nextCurriculum;
   }
   if (input.certificate !== undefined) {
     const certificate = cleanCertificate(input.certificate);
     data.certificate = certificate === null ? Prisma.DbNull : certificate;
   }
-  if (input.pricingPlans !== undefined) {
-    const pricingPlans = cleanPricingPlans(input.pricingPlans);
-    data.pricingPlans = pricingPlans === null ? Prisma.DbNull : pricingPlans;
-    // Keep catalogue price in sync with plans
-    const fromPlans = startingPriceFromPlans(pricingPlans);
+  if (input.pricingPlans !== undefined || input.curriculum !== undefined) {
+    data.pricingPlans = nextPlans === null ? Prisma.DbNull : nextPlans;
+    const fromPlans = startingPriceFromPlans(nextPlans);
     if (fromPlans != null) data.startingPrice = fromPlans;
   }
   if (input.highlights !== undefined) {
@@ -940,15 +1201,6 @@ export async function updatePublicProgram(id: string, input: Partial<ProgramInpu
 
   const nextStatus =
     input.status !== undefined ? String(input.status) : existing.status;
-  const existingCurriculum = effectiveCurriculum(existing);
-  const nextCurriculum =
-    input.curriculum !== undefined
-      ? cleanCurriculum(input.curriculum)
-      : existingCurriculum;
-  const nextPlans =
-    input.pricingPlans !== undefined
-      ? cleanPricingPlans(input.pricingPlans)
-      : (existing.pricingPlans as unknown);
 
   if (nextStatus === "published") {
     if (!hasPublishableCurriculum(nextCurriculum)) {
@@ -970,11 +1222,7 @@ export async function updatePublicProgram(id: string, input: Partial<ProgramInpu
       select: selectProgram,
     });
     if (input.curriculum !== undefined) {
-      await syncCurriculumRelations(
-        tx,
-        id,
-        cleanCurriculum(input.curriculum)
-      );
+      await syncCurriculumRelations(tx, id, nextCurriculum);
     }
     const program =
       input.curriculum !== undefined

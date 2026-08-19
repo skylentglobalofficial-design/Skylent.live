@@ -9,6 +9,7 @@ export type ProgramEnrollment = {
   userId: string;
   planName: string | null;
   amountInr: number;
+  includedItemIds?: string[];
   status: "PENDING_PAYMENT" | "PAID" | "CANCELLED" | "REFUNDED";
   purchasedAt: string | null;
   createdAt: string;
@@ -44,12 +45,14 @@ export function usePurchaseProgram() {
         enrollment: ProgramEnrollment;
         program: DBCourse;
         alreadyPurchased: boolean;
+        upgraded?: boolean;
       };
     },
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["my-programs"] }),
         queryClient.invalidateQueries({ queryKey: ["purchases"] }),
+        queryClient.invalidateQueries({ queryKey: ["program-learn"] }),
       ]);
     },
   });

@@ -109,9 +109,11 @@ export default function ProgramPurchaseDialog({
         planName: plan?.planName,
       });
       toast.success(
-        result.alreadyPurchased
-          ? "This program is already in My Programs"
-          : "Program purchased successfully"
+        result.upgraded
+          ? "Plan upgraded — extra modules are now unlocked"
+          : result.alreadyPurchased
+            ? "This program is already in My Programs"
+            : "Program purchased successfully"
       );
       onOpenChange(false);
       onPurchased?.();

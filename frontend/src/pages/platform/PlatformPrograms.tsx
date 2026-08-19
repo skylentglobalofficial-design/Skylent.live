@@ -71,6 +71,7 @@ export type ProgramRow = {
   startingPrice: number | null;
   sortOrder: number;
   curriculum?: {
+    id?: string;
     title: string;
     lessons?: unknown[];
     kind?: string;
@@ -100,6 +101,7 @@ export type ProgramRow = {
     originalPrice?: number | null;
     features?: string[];
     isPopular?: boolean;
+    includedItemIds?: string[];
   }[] | null;
   highlights?: string[];
 };

@@ -97,7 +97,15 @@ type QuizQuestionForm = {
   correctAnswer: string;
 };
 
+function newItemId() {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return newKey();
+}
+
 type CurriculumItem = {
+  id: string;
   key: string;
   kind: ItemKind;
   title: string;
@@ -235,6 +243,7 @@ type FormState = {
     originalPrice: string;
     featuresText: string;
     isPopular: boolean;
+    includedItemIds: string[];
   }[];
   certTitle: string;
   certDescription: string;
@@ -298,6 +307,35 @@ function emptyForm(): FormState {
 }
 
 function programToForm(program: ProgramRow): FormState {
+  const items = (program.curriculum || []).map((m) => {
+    const row = m as Record<string, unknown>;
+    const id =
+      typeof row.id === "string" && row.id.trim() ? row.id.trim() : newItemId();
+    return {
+      id,
+      key: id,
+      kind: (m.kind as ItemKind) || "module",
+      title: m.title,
+      lessons: (m.lessons || []).map(normalizeLesson),
+      open: true,
+      description: String(row.description || ""),
+      instructions: String(row.instructions || ""),
+      resourceUrl: cleanUploadUrl(row.resourceUrl),
+      videoUrl: String(row.videoUrl || ""),
+      duration: String(row.duration || ""),
+      dueDate: String(row.dueDate || ""),
+      timeLimit: String(row.timeLimit ?? row.duration ?? ""),
+      passingScore: String(row.passingScore ?? ""),
+      maxAttempts: String(row.maxAttempts ?? ""),
+      maxMarks:
+        row.maxMarks != null && row.maxMarks !== ""
+          ? String(row.maxMarks)
+          : "",
+      links: normalizeLinks(row.links),
+      questions: normalizeQuestions(row.questions),
+    };
+  });
+  const allItemIds = items.map((item) => item.id);
   return {
     title: program.title,
     slug: program.slug,
@@ -316,37 +354,16 @@ function programToForm(program: ProgramRow): FormState {
         : "",
     sortOrder: String(program.sortOrder ?? 0),
     highlightsText: (program.highlights || []).join("\n"),
-    items: (program.curriculum || []).map((m) => {
-      const row = m as Record<string, unknown>;
-      return {
-        key: newKey(),
-        kind: (m.kind as ItemKind) || "module",
-        title: m.title,
-        lessons: (m.lessons || []).map(normalizeLesson),
-        open: true,
-        description: String(row.description || ""),
-        instructions: String(row.instructions || ""),
-        resourceUrl: cleanUploadUrl(row.resourceUrl),
-        videoUrl: String(row.videoUrl || ""),
-        duration: String(row.duration || ""),
-        dueDate: String(row.dueDate || ""),
-        timeLimit: String(row.timeLimit ?? row.duration ?? ""),
-        passingScore: String(row.passingScore ?? ""),
-        maxAttempts: String(row.maxAttempts ?? ""),
-        maxMarks:
-          row.maxMarks != null && row.maxMarks !== ""
-            ? String(row.maxMarks)
-            : "",
-        links: normalizeLinks(row.links),
-        questions: normalizeQuestions(row.questions),
-      };
-    }),
+    items,
     plans: (program.pricingPlans || []).map((p) => ({
       planName: p.planName,
       price: String(p.price ?? ""),
       originalPrice: p.originalPrice == null ? "" : String(p.originalPrice),
       featuresText: (p.features || []).join("\n"),
       isPopular: Boolean(p.isPopular),
+      includedItemIds: Array.isArray(p.includedItemIds)
+        ? p.includedItemIds.filter((id) => allItemIds.includes(id))
+        : [...allItemIds],
     })),
     certTitle: program.certificate?.title || "",
     certDescription: program.certificate?.description || "",
@@ -483,6 +500,7 @@ export default function PlatformProgramBuilder() {
             }))
             .filter((link) => link.url);
           const base = {
+            id: item.id,
             title: item.title.trim(),
             kind: item.kind,
             lessons:
@@ -565,6 +583,9 @@ export default function PlatformProgramBuilder() {
             .map((f) => f.trim())
             .filter(Boolean),
           isPopular: p.isPopular,
+          includedItemIds: p.includedItemIds.filter((id) =>
+            state.items.some((item) => item.id === id)
+          ),
         }))
         .filter((p) => p.planName),
       certificate: {
@@ -672,8 +693,10 @@ export default function PlatformProgramBuilder() {
       assignment: `Assignment ${form.items.filter((i) => i.kind === "assignment").length + 1}`,
       quiz: `Quiz ${form.items.filter((i) => i.kind === "quiz").length + 1}`,
     };
+    const id = newItemId();
     const next: CurriculumItem = {
-      key: newKey(),
+      id,
+      key: id,
       kind,
       title: defaults[kind],
       lessons: [],
@@ -681,7 +704,16 @@ export default function PlatformProgramBuilder() {
       ...emptyItemContent(),
       questions: kind === "quiz" ? [emptyQuestion("Question 1")] : [],
     };
-    setForm((c) => ({ ...c, items: [...c.items, next] }));
+    setForm((c) => ({
+      ...c,
+      items: [...c.items, next],
+      plans: c.plans.map((plan) => ({
+        ...plan,
+        includedItemIds: plan.includedItemIds.includes(id)
+          ? plan.includedItemIds
+          : [...plan.includedItemIds, id],
+      })),
+    }));
     setSelection({ type: "item", index: form.items.length });
   };
 
@@ -732,10 +764,19 @@ export default function PlatformProgramBuilder() {
   };
 
   const removeItem = (index: number) => {
-    setForm((c) => ({
-      ...c,
-      items: c.items.filter((_, i) => i !== index),
-    }));
+    setForm((c) => {
+      const removedId = c.items[index]?.id;
+      return {
+        ...c,
+        items: c.items.filter((_, i) => i !== index),
+        plans: c.plans.map((plan) => ({
+          ...plan,
+          includedItemIds: removedId
+            ? plan.includedItemIds.filter((id) => id !== removedId)
+            : plan.includedItemIds,
+        })),
+      };
+    });
     if (editingItemIndex === index) cancelInlineRename();
     setSelection({ type: "settings" });
   };
@@ -1538,6 +1579,7 @@ function PricingSection({
                   originalPrice: "",
                   featuresText: "",
                   isPopular: false,
+                  includedItemIds: c.items.map((item) => item.id),
                 },
               ],
             }))
@@ -1645,6 +1687,108 @@ function PricingSection({
             />
             Mark as popular
           </label>
+          <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-medium">Access included in this plan</p>
+                <p className="text-xs text-muted-foreground">
+                  Unchecked items stay visible on the public page but stay locked
+                  after this plan is purchased.
+                </p>
+              </div>
+              {form.items.length > 0 ? (
+                <div className="flex gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-xs"
+                    onClick={() =>
+                      setForm((c) => {
+                        const plans = [...c.plans];
+                        plans[index] = {
+                          ...plans[index],
+                          includedItemIds: c.items.map((item) => item.id),
+                        };
+                        return { ...c, plans };
+                      })
+                    }
+                  >
+                    All
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-xs"
+                    onClick={() =>
+                      setForm((c) => {
+                        const plans = [...c.plans];
+                        plans[index] = {
+                          ...plans[index],
+                          includedItemIds: [],
+                        };
+                        return { ...c, plans };
+                      })
+                    }
+                  >
+                    None
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+            {form.items.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Add modules, quizzes, or assignments first, then choose what this
+                plan includes.
+              </p>
+            ) : (
+              <ul className="space-y-1.5">
+                {form.items.map((item) => {
+                  const checked = plan.includedItemIds.includes(item.id);
+                  const kindLabel =
+                    item.kind === "assignment"
+                      ? "Assignment"
+                      : item.kind === "quiz"
+                        ? "Quiz"
+                        : "Module";
+                  return (
+                    <li key={item.id}>
+                      <label className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1 text-sm hover:bg-background/80">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5"
+                          checked={checked}
+                          onChange={() =>
+                            setForm((c) => {
+                              const plans = [...c.plans];
+                              const current = plans[index].includedItemIds;
+                              plans[index] = {
+                                ...plans[index],
+                                includedItemIds: current.includes(item.id)
+                                  ? current.filter((id) => id !== item.id)
+                                  : [...current, item.id],
+                              };
+                              return { ...c, plans };
+                            })
+                          }
+                        />
+                        <span>
+                          <span className="text-muted-foreground">{kindLabel} · </span>
+                          {item.title || "Untitled"}
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {form.items.length > 0 && plan.includedItemIds.length === 0 ? (
+              <p className="text-xs text-amber-600 dark:text-amber-400">
+                This plan currently includes no curriculum access.
+              </p>
+            ) : null}
+          </div>
         </div>
       ))}
     </section>

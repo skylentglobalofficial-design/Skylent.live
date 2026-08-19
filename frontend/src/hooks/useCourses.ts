@@ -10,6 +10,7 @@ export interface DBPricingPlan {
   features: string[];
   is_popular: boolean;
   sort_order: number;
+  included_item_ids?: string[];
 }
 
 export interface DBCourse {
@@ -60,7 +61,9 @@ export interface PublicProgramApi {
   previewVideoUrl?: string | null;
   previewLessonTitle?: string | null;
   curriculum?: {
+    id?: string;
     title: string;
+    locked?: boolean;
     lessons?: Array<string | {
       title?: string;
       description?: string;
@@ -85,6 +88,7 @@ export interface PublicProgramApi {
     originalPrice?: number | null;
     features?: string[];
     isPopular?: boolean;
+    includedItemIds?: string[];
   }[] | null;
   highlights?: string[];
 }
@@ -94,9 +98,19 @@ export interface DBModule {
   course_id: string;
   title: string;
   sort_order: number;
+  kind?: string;
+  locked?: boolean;
   lessons: DBLesson[];
   quizzes: DBQuiz[];
   assignments: DBAssignment[];
+}
+
+export function isLearningModule(mod: Pick<DBModule, "kind">) {
+  return !mod.kind || mod.kind === "module";
+}
+
+export function countLearningModules(modules: DBModule[] | undefined) {
+  return (modules ?? []).filter(isLearningModule).length;
 }
 
 export interface DBLesson {
@@ -261,14 +275,8 @@ function curriculumToModules(
   if (!curriculum || !Array.isArray(curriculum) || curriculum.length === 0) {
     return null;
   }
-  // Only map module-kind (or legacy without kind) for public curriculum list
-  const modules = curriculum.filter(
-    (mod) => !mod.kind || mod.kind === "module"
-  );
-  if (modules.length === 0) return null;
-
-  return modules.map((mod, index) => {
-    const moduleId = `${courseId}-m${index + 1}`;
+  return curriculum.map((mod, index) => {
+    const moduleId = mod.id || `${courseId}-m${index + 1}`;
     const rawLessons = Array.isArray(mod.lessons) ? mod.lessons : [];
     const lessons: DBLesson[] = rawLessons.map((raw, lessonIndex) => {
       if (typeof raw === "string") {
@@ -299,6 +307,8 @@ function curriculumToModules(
       course_id: courseId,
       title: mod.title,
       sort_order: index + 1,
+      kind: mod.kind || "module",
+      locked: Boolean(mod.locked),
       lessons,
       quizzes: [],
       assignments: [],
@@ -320,6 +330,9 @@ function plansFromApi(
     features: plan.features ?? [],
     is_popular: Boolean(plan.isPopular),
     sort_order: index + 1,
+    included_item_ids: Array.isArray(plan.includedItemIds)
+      ? plan.includedItemIds
+      : undefined,
   }));
 }
 
