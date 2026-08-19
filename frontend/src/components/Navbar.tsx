@@ -36,9 +36,9 @@ const educationItems: EducationChild[] = [
 
 const publicLinks: SimpleLink[] = [
   { label: "Home", to: "/" },
-  { label: "Blogs", to: "/blogs" },
   { label: "About", to: "/about" },
   { label: "Contact", to: "/contact" },
+  { label: "Blogs", to: "/blogs" },
 ];
 
 const Navbar = () => {

@@ -26,6 +26,7 @@ import {
   Presentation,
   BadgeCheck,
   Video,
+  FlaskConical,
   Wallet,
   History,
   Settings,
@@ -148,6 +149,12 @@ export const sidebardata: { sections: NavSection[] } = {
           url: "/lms/programs",
           icon: BookOpen,
           roles: ["open_student"],
+        },
+        {
+          title: "Virtual Labs",
+          url: "/lms/virtual-labs",
+          icon: FlaskConical,
+          roles: ["student", "open_student"],
         },
         {
           title: "Certificate Courses",
