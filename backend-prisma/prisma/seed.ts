@@ -14,6 +14,8 @@ import {
   SubjectType,
   TeachingAssignmentRole,
   UserRole,
+  VirtualLabLanguage,
+  VirtualLabStatus,
   WebinarStatus,
   PrismaClient,
 } from "@prisma/client";
@@ -871,6 +873,8 @@ async function main() {
     },
   });
 
+  await seedVirtualLabs();
+
   console.log("Demo seed complete.");
   console.table([
     { role: "Super Admin", email: superAdmin.email, password },
@@ -915,6 +919,74 @@ async function main() {
   console.log(`Public page: /webinars (slug: ${webinar.slug})`);
   console.log("Admin: /platform/webinars (super admin)");
   console.log("Payment: mock mode unless RAZORPAY_KEY_ID/SECRET set");
+}
+
+async function seedVirtualLabs() {
+  await prisma.virtualLab.upsert({
+    where: { slug: "python-first-function" },
+    update: {
+      title: "Python: Write your first function",
+      description: "Practice defining a function, returning a value, and printing the result.",
+      language: VirtualLabLanguage.PYTHON,
+      instructions: "Complete greet(name) so it returns a friendly greeting. Run the code and check the output.",
+      starterCode: "def greet(name):\n    # Return a greeting for the learner\n    pass\n\nprint(greet(\"Skylent\"))",
+      visibleChecks: [{ type: "contains", value: "Hello, Skylent" }],
+      status: VirtualLabStatus.PUBLISHED,
+      sortOrder: 0,
+    },
+    create: {
+      slug: "python-first-function",
+      title: "Python: Write your first function",
+      description: "Practice defining a function, returning a value, and printing the result.",
+      language: VirtualLabLanguage.PYTHON,
+      instructions: "Complete greet(name) so it returns a friendly greeting. Run the code and check the output.",
+      starterCode: "def greet(name):\n    # Return a greeting for the learner\n    pass\n\nprint(greet(\"Skylent\"))",
+      visibleChecks: [{ type: "contains", value: "Hello, Skylent" }],
+      status: VirtualLabStatus.PUBLISHED,
+      sortOrder: 0,
+    },
+  });
+
+  await prisma.virtualLab.upsert({
+    where: { slug: "sql-filter-students" },
+    update: {
+      title: "SQL: Filter learners by score",
+      description: "Use SELECT and WHERE to find learners who passed an assessment.",
+      language: VirtualLabLanguage.SQL,
+      instructions: "Query the learners table and return name and score for learners with a score of 60 or more.",
+      starterCode: "SELECT name, score\nFROM learners\nWHERE score >= 60\nORDER BY score DESC;",
+      datasetDefinition: {
+        tables: {
+          learners: {
+            columns: ["id INTEGER", "name TEXT", "score INTEGER"],
+            rows: [[1, "Asha", 82], [2, "Rohan", 54], [3, "Meera", 91], [4, "Kabir", 67]],
+          },
+        },
+      },
+      visibleChecks: [{ type: "rows", count: 3 }],
+      status: VirtualLabStatus.PUBLISHED,
+      sortOrder: 1,
+    },
+    create: {
+      slug: "sql-filter-students",
+      title: "SQL: Filter learners by score",
+      description: "Use SELECT and WHERE to find learners who passed an assessment.",
+      language: VirtualLabLanguage.SQL,
+      instructions: "Query the learners table and return name and score for learners with a score of 60 or more.",
+      starterCode: "SELECT name, score\nFROM learners\nWHERE score >= 60\nORDER BY score DESC;",
+      datasetDefinition: {
+        tables: {
+          learners: {
+            columns: ["id INTEGER", "name TEXT", "score INTEGER"],
+            rows: [[1, "Asha", 82], [2, "Rohan", 54], [3, "Meera", 91], [4, "Kabir", 67]],
+          },
+        },
+      },
+      visibleChecks: [{ type: "rows", count: 3 }],
+      status: VirtualLabStatus.PUBLISHED,
+      sortOrder: 1,
+    },
+  });
 }
 
 /** Create a certificate offering + section videos + selective enrollments. */
