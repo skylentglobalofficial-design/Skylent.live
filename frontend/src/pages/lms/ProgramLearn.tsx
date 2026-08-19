@@ -5,7 +5,9 @@ import MuxPlayer from "@mux/mux-player-react";
 import {
   ArrowLeft,
   BookOpen,
+  Check,
   CheckCircle2,
+  ClipboardCheck,
   Circle,
   Clock,
   Download,
@@ -13,16 +15,20 @@ import {
   FileText,
   Layers3,
   Lock,
+  Loader2,
   PanelLeft,
   PanelLeftClose,
   PlayCircle,
+  RotateCcw,
+  Upload,
   Video,
 } from "lucide-react";
 import { useSidebar } from "@/components/ui/sidebar";
-import { useProgramLearn } from "@/hooks/useProgramPurchases";
+import { useProgramLearn, type ProgramAssignment } from "@/hooks/useProgramPurchases";
 import type { DBLesson, DBModule } from "@/hooks/useCourses";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -30,6 +36,7 @@ import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { parseMuxPlayback } from "@/lib/mux";
 import { getYoutubeId, PROGRAM_MIN_WATCH_PCT } from "@/lib/youtube";
+import { uploadStudentProgramAssignment } from "@/lib/uploads";
 
 function isDirectVideo(url: string) {
   return (
@@ -115,6 +122,226 @@ declare global {
     };
     onYouTubeIframeAPIReady?: () => void;
   }
+}
+
+function QuizPanel({
+  module,
+  slug,
+  onComplete,
+}: {
+  module: DBModule;
+  slug: string;
+  onComplete: () => void;
+}) {
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [result, setResult] = useState<{ score: number; total: number; passed: boolean; passingScore: number } | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const questions = module.questions || [];
+  const passingScore = module.passing_score ?? 60;
+
+  const submit = async () => {
+    try {
+      setSubmitting(true);
+      const { data } = await api.post(`/programs/${encodeURIComponent(slug)}/quizzes/${module.id}/attempt`, {
+        answers: questions.map((_, index) => answers[index] || ""),
+      });
+      setResult({
+        score: Number(data?.score || 0),
+        total: Number(data?.total || questions.length),
+        passed: Boolean(data?.passed),
+        passingScore: Number(data?.passingScore || passingScore),
+      });
+      if (data?.passed) onComplete();
+    } catch (error) {
+      const response = (error as { response?: { data?: { message?: string } } }).response;
+      toast.error(response?.data?.message || (error instanceof Error ? error.message : "Quiz submission failed"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (!questions.length) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center text-white/70">
+        <ClipboardCheck className="h-10 w-10 text-[#ff6545]" />
+        <p className="font-medium text-white">This quiz is being prepared.</p>
+        <p className="max-w-md text-sm">The instructor has not added any MCQs yet.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-full overflow-y-auto bg-background p-5 text-foreground sm:p-8">
+      <div className="mx-auto max-w-3xl space-y-6">
+        <div>
+          <div className="flex items-center gap-2 text-[#ff6545]">
+            <ClipboardCheck className="h-5 w-5" />
+            <span className="text-xs font-semibold uppercase tracking-[0.16em]">MCQ quiz</span>
+          </div>
+          <h3 className="mt-2 text-2xl font-bold">{module.title}</h3>
+          {module.instructions || module.description ? (
+            <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+              {module.instructions || module.description}
+            </p>
+          ) : null}
+          <p className="mt-2 text-xs text-muted-foreground">
+            {questions.length} questions · Pass mark {passingScore}%
+          </p>
+        </div>
+
+        {questions.map((question, index) => (
+          <fieldset key={`${module.id}-${index}`} className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+            <legend className="px-1 text-sm font-semibold leading-relaxed">
+              {index + 1}. {question.prompt}
+            </legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {question.options.map((option) => {
+                const selected = answers[index] === option;
+                return (
+                  <label
+                    key={option}
+                    className={cn(
+                      "flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm transition",
+                      selected ? "border-[#ff6545] bg-[#ff6545]/10" : "border-border hover:bg-muted/60"
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name={`quiz-${module.id}-${index}`}
+                      value={option}
+                      checked={selected}
+                      onChange={() => setAnswers((current) => ({ ...current, [index]: option }))}
+                      className="mt-0.5 accent-[#ff6545]"
+                    />
+                    <span>{option}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        ))}
+
+        {result ? (
+          <div className={cn("rounded-2xl border p-4", result.passed ? "border-emerald-500/30 bg-emerald-500/10" : "border-amber-500/30 bg-amber-500/10")}>
+            <p className="font-semibold">{result.passed ? "Quiz passed" : "Try again"}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              You scored {result.score}% ({result.total} questions). {result.passed ? "This quiz is complete." : `You need ${result.passingScore}% to complete it.`}
+            </p>
+          </div>
+        ) : null}
+
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" onClick={() => void submit()} disabled={submitting} className="gap-2 bg-[#ff6545] text-white hover:bg-[#ed5638]">
+            {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Submit quiz
+          </Button>
+          {result && !result.passed ? (
+            <Button type="button" variant="outline" onClick={() => setResult(null)} className="gap-2">
+              <RotateCcw className="h-4 w-4" /> Retry
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AssignmentPanel({
+  assignment,
+  slug,
+  onComplete,
+}: {
+  assignment: ProgramAssignment;
+  slug: string;
+  onComplete: () => void;
+}) {
+  const [file, setFile] = useState<File | null>(null);
+  const [note, setNote] = useState(assignment.submissions[0]?.note || "");
+  const [submission, setSubmission] = useState(assignment.submissions[0]);
+  const [uploading, setUploading] = useState(false);
+
+  const submit = async () => {
+    if (!file) {
+      toast.error("Choose your assignment file first");
+      return;
+    }
+    try {
+      setUploading(true);
+      const storageKey = await uploadStudentProgramAssignment(slug, assignment.id, file);
+      const { data } = await api.post(`/programs/${encodeURIComponent(slug)}/assignments/${assignment.id}/submissions`, {
+        fileUrl: storageKey,
+        note: note.trim() || undefined,
+      });
+      setSubmission(data);
+      setFile(null);
+      onComplete();
+      toast.success("Assignment submitted");
+    } catch (error) {
+      const response = (error as { response?: { data?: { message?: string } } }).response;
+      toast.error(response?.data?.message || (error instanceof Error ? error.message : "Assignment submission failed"));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="h-full overflow-y-auto bg-background p-5 text-foreground sm:p-8">
+      <div className="mx-auto max-w-3xl space-y-6">
+        <div>
+          <div className="flex items-center gap-2 text-[#ff6545]">
+            <ClipboardCheck className="h-5 w-5" />
+            <span className="text-xs font-semibold uppercase tracking-[0.16em]">Assignment</span>
+          </div>
+          <h3 className="mt-2 text-2xl font-bold">{assignment.title}</h3>
+          {assignment.description ? <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{assignment.description}</p> : null}
+          {assignment.instructions ? <p className="mt-4 whitespace-pre-wrap rounded-xl border border-border bg-card p-4 text-sm leading-relaxed text-muted-foreground">{assignment.instructions}</p> : null}
+          {assignment.resourceUrl ? (
+            <Button asChild variant="outline" className="mt-4 gap-2">
+              <a href={assignment.resourceUrl} target="_blank" rel="noreferrer">
+                <Download className="h-4 w-4" /> Download assignment brief
+              </a>
+            </Button>
+          ) : null}
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-5">
+          <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#ff6545]/40 bg-[#ff6545]/5 px-4 text-center">
+            <Upload className="h-7 w-7 text-[#ff6545]" />
+            <span className="font-medium">{file ? file.name : "Choose your completed assignment"}</span>
+            <span className="text-xs text-muted-foreground">PDF, Word, PowerPoint, ZIP, or image · stored privately in R2</span>
+            <input
+              type="file"
+              accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.png,.jpg,.jpeg,.webp"
+              className="hidden"
+              onChange={(event) => setFile(event.target.files?.[0] || null)}
+            />
+          </label>
+          <Textarea
+            rows={3}
+            className="mt-4"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Optional note for the instructor…"
+          />
+          <Button type="button" onClick={() => void submit()} disabled={uploading || !file} className="mt-4 gap-2 bg-[#ff6545] text-white hover:bg-[#ed5638]">
+            {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+            {uploading ? "Uploading…" : "Submit assignment"}
+          </Button>
+        </div>
+
+        {submission ? (
+          <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4">
+            <p className="font-semibold text-emerald-700 dark:text-emerald-400">Submission saved</p>
+            <p className="mt-1 text-sm text-muted-foreground">Submitted {new Date(submission.submittedAt).toLocaleString("en-IN")}. You can upload a replacement before the deadline.</p>
+            <Button asChild variant="outline" size="sm" className="mt-3 gap-2">
+              <a href={submission.fileUrl} target="_blank" rel="noreferrer">
+                <ExternalLink className="h-4 w-4" /> Open your submission
+              </a>
+            </Button>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 export default function ProgramLearn() {
@@ -217,6 +444,10 @@ export default function ProgramLearn() {
 
   const selected =
     flatLessons.find((row) => row.key === selectedKey) || flatLessons[0];
+
+  const selectedAssignment = selected?.module.kind === "assignment"
+    ? data?.assignments?.find((assignment) => assignment.id === selected.module.id)
+    : undefined;
 
   const unlockedLessons = useMemo(
     () => flatLessons.filter((row) => !row.locked),
@@ -886,6 +1117,20 @@ export default function ProgramLearn() {
                     <Link to={`/courses/${slug}`}>View plans & upgrade</Link>
                   </Button>
                 </div>
+              ) : selected.module.kind === "quiz" ? (
+                <QuizPanel module={selected.module} slug={slug} onComplete={() => markComplete(selected.key)} />
+              ) : selected.module.kind === "assignment" ? (
+                selectedAssignment ? (
+                  <AssignmentPanel
+                    assignment={selectedAssignment}
+                    slug={slug}
+                    onComplete={() => markComplete(selected.key)}
+                  />
+                ) : (
+                  <div className="flex h-full items-center justify-center p-6 text-center text-sm text-white/60">
+                    Assignment details are loading…
+                  </div>
+                )
               ) : muxPlayback ? (
                 <MuxPlayer
                   key={`mux-${selected.key}-${muxPlayback.playbackId}`}
