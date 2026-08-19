@@ -238,6 +238,23 @@ enum CourseMode {
   CERTIFICATE
 }
 
+enum VirtualLabLanguage {
+  PYTHON
+  SQL
+}
+
+enum VirtualLabStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum VirtualLabAttemptStatus {
+  COMPLETED
+  FAILED
+  SUBMITTED
+}
+
 enum CourseEnrollmentStatus {
   ACTIVE
   COMPLETED
@@ -548,6 +565,7 @@ model User {
   attendanceMarked         WebinarAttendance[]       @relation("AttendanceMarker")
   publicProgramEnrollments PublicProgramEnrollment[]
   publicProgramAssignmentSubmissions PublicProgramAssignmentSubmission[]
+  virtualLabAttempts     VirtualLabAttempt[]
   featureGrants            UserFeatureGrant[]        @relation("UserFeatureGrants")
   featuresGranted          UserFeatureGrant[]        @relation("FeatureGrantedBy")
 
@@ -1823,6 +1841,8 @@ model PublicProgram {
   modules     PublicProgramModule[]
   enrollments PublicProgramEnrollment[]
   assignmentSubmissions PublicProgramAssignmentSubmission[]
+  virtualLabs PublicProgramLab[]
+  virtualLabAttempts VirtualLabAttempt[]
 
   @@index([status, sortOrder])
   @@map("public_programs")
@@ -1912,6 +1932,14 @@ model PublicProgramModule {
   maxMarks        Int?
   links           Json?
   questions       Json?
+  labId           String?
+  labLanguage     String?
+  starterCode     String?
+  datasetDefinition Json?
+  visibleChecks   Json?
+  difficulty      String?
+  required        Boolean?
+  points          Int?
   sortOrder       Int      @default(0)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -1941,6 +1969,74 @@ model PublicProgramLesson {
 
   @@index([publicProgramModuleId, sortOrder])
   @@map("public_program_lessons")
+}
+
+model VirtualLab {
+  id                String             @id @default(uuid())
+  slug              String             @unique
+  title             String
+  description       String?
+  language          VirtualLabLanguage
+  instructions      String
+  starterCode       String
+  difficulty        String             @default("beginner")
+  datasetDefinition Json?
+  visibleChecks     Json?
+  status            VirtualLabStatus   @default(DRAFT)
+  sortOrder         Int                @default(0)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  programs  PublicProgramLab[]
+  attempts  VirtualLabAttempt[]
+
+  @@index([status, sortOrder])
+  @@map("virtual_labs")
+}
+
+model PublicProgramLab {
+  id        String   @id @default(uuid())
+  programId String
+  labId     String
+  sortOrder Int      @default(0)
+  required  Boolean  @default(false)
+  points    Int      @default(100)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  program PublicProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  lab     VirtualLab     @relation(fields: [labId], references: [id], onDelete: Cascade)
+
+  @@unique([programId, labId])
+  @@index([programId, sortOrder])
+  @@index([labId])
+  @@map("public_program_labs")
+}
+
+model VirtualLabAttempt {
+  id          String                  @id @default(uuid())
+  labId       String
+  userId      String
+  programId   String?
+  sourceCode  String
+  engine      String                  @default("browser")
+  status      VirtualLabAttemptStatus @default(COMPLETED)
+  output      String?
+  error       String?
+  score       Int?
+  passed      Boolean                 @default(false)
+  durationMs  Int?
+  submittedAt DateTime?
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  lab     VirtualLab     @relation(fields: [labId], references: [id], onDelete: Cascade)
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program PublicProgram? @relation(fields: [programId], references: [id], onDelete: SetNull)
+
+  @@index([userId, labId, createdAt])
+  @@index([programId, labId])
+  @@map("virtual_lab_attempts")
 }
 
 // ============================================================

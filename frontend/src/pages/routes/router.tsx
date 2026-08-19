@@ -51,6 +51,7 @@ import PlatformProgramBuilder from "@/pages/platform/PlatformProgramBuilder";
 import WebinarPaymentReturn from "@/pages/WebinarPaymentReturn";
 import MyWebinars from "@/pages/lms/MyWebinars";
 import MyPrograms from "@/pages/lms/MyPrograms";
+import VirtualLabs from "@/pages/lms/VirtualLabs";
 import ProgramLearn from "@/pages/lms/ProgramLearn";
 import SkylentWalletPage from "@/pages/account/Wallet";
 import PurchaseHistory from "@/pages/account/PurchaseHistory";
@@ -202,6 +203,14 @@ export const router = createBrowserRouter([
           {
             path: "lms/programs",
             element: <MyPrograms />,
+          },
+          {
+            path: "lms/virtual-labs",
+            element: <VirtualLabs />,
+          },
+          {
+            path: "lms/virtual-labs/:slug",
+            element: <VirtualLabs />,
           },
           {
             path: "lms/programs/:slug",

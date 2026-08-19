@@ -76,8 +76,8 @@ const curriculumModuleSchema = z.object({
   id: z.string().uuid().optional(),
   title: z.string().trim().min(1).max(200),
   lessons: z.array(curriculumLessonSchema).max(50).default([]),
-  /** module | assignment | quiz — optional, for admin course builder */
-  kind: z.enum(["module", "assignment", "quiz"]).optional(),
+  /** module | assignment | quiz | lab — optional, for admin course builder */
+  kind: z.enum(["module", "assignment", "quiz", "lab"]).optional(),
   description: z.string().max(5000).optional(),
   instructions: z.string().max(8000).optional(),
   resourceUrl: optionalUrlString,
@@ -90,6 +90,14 @@ const curriculumModuleSchema = z.object({
   maxMarks: z.coerce.number().int().min(0).max(10000).optional(),
   links: z.array(curriculumLinkSchema).max(20).optional(),
   questions: z.array(curriculumQuestionSchema).max(50).optional(),
+  labId: z.string().uuid().optional(),
+  labLanguage: z.enum(["PYTHON", "SQL"]).optional(),
+  starterCode: z.string().max(100_000).optional(),
+  datasetDefinition: z.unknown().optional(),
+  visibleChecks: z.unknown().optional(),
+  difficulty: z.string().max(40).optional(),
+  required: z.boolean().optional(),
+  points: z.coerce.number().int().min(0).max(10000).optional(),
 });
 
 const certificateSchema = z
