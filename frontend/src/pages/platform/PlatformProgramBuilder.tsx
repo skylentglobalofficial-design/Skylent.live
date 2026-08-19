@@ -13,6 +13,7 @@ import {
   Eye,
   ExternalLink,
   FileText,
+  FlaskConical,
   HelpCircle,
   Loader2,
   Plus,
@@ -79,7 +80,7 @@ type ConfirmState =
 type ProgramStatus = "draft" | "published" | "archived";
 /** Stored as skill | professional; UI shows Certification | Professional */
 type ProgramCategory = "skill" | "professional";
-type ItemKind = "module" | "assignment" | "quiz";
+type ItemKind = "module" | "assignment" | "quiz" | "lab";
 
 type LessonLink = { label: string; url: string };
 
@@ -125,6 +126,14 @@ type CurriculumItem = {
   maxMarks: string;
   links: LessonLink[];
   questions: QuizQuestionForm[];
+  labId: string;
+  labLanguage: "PYTHON" | "SQL";
+  starterCode: string;
+  datasetText: string;
+  checksText: string;
+  difficulty: string;
+  required: boolean;
+  points: string;
 };
 
 function emptyLesson(title = "Lecture 1"): LessonForm {
@@ -156,6 +165,14 @@ function emptyItemContent() {
     maxMarks: "",
     links: [] as LessonLink[],
     questions: [] as QuizQuestionForm[],
+    labId: "",
+    labLanguage: "PYTHON" as const,
+    starterCode: "",
+    datasetText: "",
+    checksText: "",
+    difficulty: "beginner",
+    required: false,
+    points: "100",
   };
 }
 
@@ -277,6 +294,11 @@ function numberOrUndefined(value: string) {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+function jsonOrUndefined(value: string) {
+  if (!value.trim()) return undefined;
+  try { return JSON.parse(value); } catch { return undefined; }
+}
+
 function newKey() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -334,6 +356,14 @@ function programToForm(program: ProgramRow): FormState {
           : "",
       links: normalizeLinks(row.links),
       questions: normalizeQuestions(row.questions),
+      labId: String(row.labId || ""),
+      labLanguage: (row.labLanguage === "SQL" ? "SQL" : "PYTHON") as "PYTHON" | "SQL",
+      starterCode: String(row.starterCode || ""),
+      datasetText: row.datasetDefinition ? JSON.stringify(row.datasetDefinition, null, 2) : "",
+      checksText: row.visibleChecks ? JSON.stringify(row.visibleChecks, null, 2) : "",
+      difficulty: String(row.difficulty || "beginner"),
+      required: Boolean(row.required),
+      points: String(row.points ?? "100"),
     };
   });
   const allItemIds = items.map((item) => item.id);
@@ -556,6 +586,14 @@ export default function PlatformProgramBuilder() {
               item.maxMarks.trim() === ""
                 ? undefined
                 : Number(item.maxMarks) || 0,
+            labId: item.kind === "lab" && item.labId.trim() ? item.labId.trim() : undefined,
+            labLanguage: item.kind === "lab" ? item.labLanguage : undefined,
+            starterCode: item.kind === "lab" ? item.starterCode : undefined,
+            datasetDefinition: item.kind === "lab" ? jsonOrUndefined(item.datasetText) : undefined,
+            visibleChecks: item.kind === "lab" ? jsonOrUndefined(item.checksText) : undefined,
+            difficulty: item.kind === "lab" ? item.difficulty.trim() || "beginner" : undefined,
+            required: item.kind === "lab" ? item.required : undefined,
+            points: item.kind === "lab" ? numberOrUndefined(item.points) : undefined,
             links: links.length ? links : undefined,
             questions:
               item.kind === "quiz"
@@ -612,7 +650,7 @@ export default function PlatformProgramBuilder() {
       }
       if (state.items.some((item) => !item.title.trim())) {
         if (!opts?.silent) {
-          toast.error("Every module, assignment, and quiz needs a title");
+          toast.error("Every module, assignment, quiz, and lab needs a title");
         }
         return;
       }
@@ -634,6 +672,13 @@ export default function PlatformProgramBuilder() {
         if (!opts?.silent) {
           toast.error(`${invalidQuiz.title}: every MCQ needs exactly four options and a valid correct answer`);
         }
+        return;
+      }
+      const invalidLab = state.items.find(
+        (item) => item.kind === "lab" && (!item.starterCode.trim() || !item.instructions.trim() || !jsonOrUndefined(item.checksText) && item.checksText.trim() || !jsonOrUndefined(item.datasetText) && item.datasetText.trim())
+      );
+      if (invalidLab) {
+        if (!opts?.silent) toast.error(`${invalidLab.title}: add starter code and valid JSON for optional dataset/checks`);
         return;
       }
       const validPlans = state.plans.filter((p) => p.planName.trim());
@@ -713,6 +758,7 @@ export default function PlatformProgramBuilder() {
       module: `Module ${moduleCount + 1}`,
       assignment: `Assignment ${form.items.filter((i) => i.kind === "assignment").length + 1}`,
       quiz: `Quiz ${form.items.filter((i) => i.kind === "quiz").length + 1}`,
+      lab: `Virtual Lab ${form.items.filter((i) => i.kind === "lab").length + 1}`,
     };
     const id = newItemId();
     const next: CurriculumItem = {
@@ -998,6 +1044,9 @@ export default function PlatformProgramBuilder() {
                 <DropdownMenuItem onClick={() => addItem("quiz")}>
                   <HelpCircle className="mr-2 h-4 w-4" /> Quiz
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => addItem("lab")}>
+                  <FlaskConical className="mr-2 h-4 w-4" /> Virtual Lab
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -1017,7 +1066,9 @@ export default function PlatformProgramBuilder() {
                   ? ClipboardList
                   : item.kind === "quiz"
                     ? HelpCircle
-                    : FileText;
+                    : item.kind === "lab"
+                      ? FlaskConical
+                      : FileText;
 
               return (
                 <div key={item.key} className="rounded-lg">
@@ -1839,7 +1890,9 @@ function ItemEditor({
       ? "Assignment"
       : item.kind === "quiz"
         ? "Quiz"
-        : "Module";
+        : item.kind === "lab"
+          ? "Virtual Lab"
+          : "Module";
 
   return (
     <section className="space-y-6">
@@ -1853,7 +1906,9 @@ function ItemEditor({
               ? "Rename the module and manage lectures from the left panel."
               : item.kind === "assignment"
                 ? "Title, instructions, files, and marks for this assignment."
-                : "Title, questions, and optional resources for this quiz."}
+                : item.kind === "quiz"
+                  ? "Title, questions, and optional resources for this quiz."
+                  : "A browser-run Python or SQL workspace for learners."}
           </p>
         </div>
         <Button
@@ -1937,6 +1992,36 @@ function ItemEditor({
               ))}
             </ul>
           )}
+        </div>
+      )}
+
+      {item.kind === "lab" && (
+        <div className="space-y-5 rounded-xl border border-primary/20 bg-primary/[0.03] p-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Language">
+              <Select value={item.labLanguage} onValueChange={(value) => onChange({ labLanguage: value as "PYTHON" | "SQL" })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="PYTHON">Python</SelectItem><SelectItem value="SQL">SQL</SelectItem></SelectContent>
+              </Select>
+            </Field>
+            <Field label="Difficulty">
+              <Input value={item.difficulty} onChange={(e) => onChange({ difficulty: e.target.value })} placeholder="beginner" />
+            </Field>
+          </div>
+          <Field label="Lab instructions">
+            <Textarea rows={5} value={item.instructions} onChange={(e) => onChange({ instructions: e.target.value })} placeholder="Explain what the learner should build or query…" />
+          </Field>
+          <Field label="Starter code">
+            <Textarea rows={10} value={item.starterCode} onChange={(e) => onChange({ starterCode: e.target.value })} className="font-mono text-sm" placeholder={item.labLanguage === "PYTHON" ? "print('Hello Skylent')" : "SELECT * FROM learners;"} />
+          </Field>
+          {item.labLanguage === "SQL" && <Field label="Dataset JSON (optional)"><Textarea rows={8} value={item.datasetText} onChange={(e) => onChange({ datasetText: e.target.value })} className="font-mono text-sm" placeholder={'{"tables":{"learners":{"columns":["id INTEGER","name TEXT"],"rows":[[1,"Asha"]]}}}'} /></Field>}
+          <Field label="Visible checks JSON (optional)">
+            <Textarea rows={4} value={item.checksText} onChange={(e) => onChange({ checksText: e.target.value })} className="font-mono text-sm" placeholder={'[{"type":"contains","value":"Hello"}]'} />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Points"><Input type="number" min={0} value={item.points} onChange={(e) => onChange({ points: e.target.value })} /></Field>
+            <label className="flex items-center gap-2 pt-7 text-sm"><input type="checkbox" checked={item.required} onChange={(e) => onChange({ required: e.target.checked })} /> Required for program completion</label>
+          </div>
         </div>
       )}
 

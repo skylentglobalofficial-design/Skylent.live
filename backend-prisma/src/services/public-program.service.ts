@@ -49,7 +49,7 @@ export type CurriculumModule = {
   id: string;
   title: string;
   lessons: CurriculumLesson[];
-  kind?: "module" | "assignment" | "quiz";
+  kind?: "module" | "assignment" | "quiz" | "lab";
   locked?: boolean;
   /** Assignment / quiz body */
   description?: string;
@@ -65,6 +65,14 @@ export type CurriculumModule = {
   links?: { label?: string; url: string }[];
   /** Quiz questions */
   questions?: CurriculumQuestion[];
+  labId?: string;
+  labLanguage?: "PYTHON" | "SQL";
+  starterCode?: string;
+  datasetDefinition?: unknown;
+  visibleChecks?: unknown;
+  difficulty?: string;
+  required?: boolean;
+  points?: number;
 };
 
 export type CertificateInfo = {
@@ -146,6 +154,14 @@ const selectProgram = {
       maxMarks: true,
       links: true,
       questions: true,
+      labId: true,
+      labLanguage: true,
+      starterCode: true,
+      datasetDefinition: true,
+      visibleChecks: true,
+      difficulty: true,
+      required: true,
+      points: true,
       sortOrder: true,
       lessons: {
         orderBy: { sortOrder: "asc" },
@@ -291,7 +307,7 @@ function cleanCurriculum(raw: unknown): CurriculumModule[] | null {
         : [];
       const kindRaw = String(row.kind || "module").toLowerCase();
       const kind =
-        kindRaw === "assignment" || kindRaw === "quiz" || kindRaw === "module"
+        kindRaw === "assignment" || kindRaw === "quiz" || kindRaw === "lab" || kindRaw === "module"
           ? (kindRaw as CurriculumModule["kind"])
           : "module";
 
@@ -351,6 +367,14 @@ function cleanCurriculum(raw: unknown): CurriculumModule[] | null {
         maxMarks,
         links: links.length ? links : undefined,
         questions: cleanQuestions(row.questions),
+        labId: isUuid(row.labId) ? String(row.labId) : undefined,
+        labLanguage: row.labLanguage === "PYTHON" || row.labLanguage === "SQL" ? row.labLanguage : undefined,
+        starterCode: row.starterCode != null ? String(row.starterCode).slice(0, 100_000) : undefined,
+        datasetDefinition: row.datasetDefinition,
+        visibleChecks: row.visibleChecks,
+        difficulty: row.difficulty != null ? String(row.difficulty).slice(0, 40) : undefined,
+        required: typeof row.required === "boolean" ? row.required : undefined,
+        points: roundedNumber(row.points),
       };
     })
     .filter(Boolean) as CurriculumModule[];
@@ -376,6 +400,14 @@ function curriculumFromModules(
     maxMarks: module.maxMarks,
     links: module.links,
     questions: module.questions,
+    labId: module.labId,
+    labLanguage: module.labLanguage,
+    starterCode: module.starterCode,
+    datasetDefinition: module.datasetDefinition,
+    visibleChecks: module.visibleChecks,
+    difficulty: module.difficulty,
+    required: module.required,
+    points: module.points,
     lessons: module.lessons.map((lesson) => ({
       title: lesson.title,
       description: lesson.description,
@@ -1091,13 +1123,66 @@ function cleanProgramInput(input: ProgramInput) {
 async function syncCurriculumRelations(
   tx: Prisma.TransactionClient,
   programId: string,
-  curriculum: CurriculumModule[] | null
+  curriculum: CurriculumModule[] | null,
+  programStatus = "draft"
 ) {
   await tx.publicProgramModule.deleteMany({
     where: { publicProgramId: programId },
   });
+  await tx.publicProgramLab.deleteMany({ where: { programId } });
 
   for (const [moduleIndex, module] of (curriculum ?? []).entries()) {
+    let linkedLabId: string | undefined;
+    if (module.kind === "lab") {
+      if (!module.labLanguage || !module.starterCode?.trim() || !module.instructions?.trim()) {
+        throw ApiError.badRequest(`Lab "${module.title}" needs a language, instructions, and starter code`);
+      }
+      const lab = module.labId
+        ? await tx.virtualLab.upsert({
+            where: { id: module.labId },
+            update: {
+              title: module.title,
+              description: module.description,
+              language: module.labLanguage,
+              instructions: module.instructions,
+              starterCode: module.starterCode,
+              difficulty: module.difficulty || "beginner",
+              datasetDefinition: module.datasetDefinition == null ? Prisma.DbNull : module.datasetDefinition as Prisma.InputJsonValue,
+              visibleChecks: module.visibleChecks == null ? Prisma.DbNull : module.visibleChecks as Prisma.InputJsonValue,
+              status: programStatus === "published" ? "PUBLISHED" : "DRAFT",
+            },
+            create: {
+              id: module.labId,
+              slug: `program-${programId.slice(0, 8)}-${module.id.slice(0, 8)}`,
+              title: module.title,
+              description: module.description,
+              language: module.labLanguage,
+              instructions: module.instructions,
+              starterCode: module.starterCode,
+              difficulty: module.difficulty || "beginner",
+              datasetDefinition: module.datasetDefinition == null ? Prisma.DbNull : module.datasetDefinition as Prisma.InputJsonValue,
+              visibleChecks: module.visibleChecks == null ? Prisma.DbNull : module.visibleChecks as Prisma.InputJsonValue,
+              status: programStatus === "published" ? "PUBLISHED" : "DRAFT",
+            },
+            select: { id: true },
+          })
+        : await tx.virtualLab.create({
+            data: {
+              title: module.title,
+              slug: `program-${programId.slice(0, 8)}-${module.id.slice(0, 8)}`,
+              description: module.description,
+              language: module.labLanguage,
+              instructions: module.instructions,
+              starterCode: module.starterCode,
+              difficulty: module.difficulty || "beginner",
+              datasetDefinition: module.datasetDefinition == null ? Prisma.DbNull : module.datasetDefinition as Prisma.InputJsonValue,
+              visibleChecks: module.visibleChecks == null ? Prisma.DbNull : module.visibleChecks as Prisma.InputJsonValue,
+              status: programStatus === "published" ? "PUBLISHED" : "DRAFT",
+            },
+            select: { id: true },
+          });
+      linkedLabId = lab.id;
+    }
     await tx.publicProgramModule.create({
       data: {
         id: module.id,
@@ -1120,6 +1205,14 @@ async function syncCurriculumRelations(
         questions: module.questions?.length
           ? (module.questions as Prisma.InputJsonValue)
           : undefined,
+        labId: linkedLabId,
+        labLanguage: module.labLanguage,
+        starterCode: module.starterCode,
+        datasetDefinition: module.datasetDefinition == null ? undefined : module.datasetDefinition as Prisma.InputJsonValue,
+        visibleChecks: module.visibleChecks == null ? undefined : module.visibleChecks as Prisma.InputJsonValue,
+        difficulty: module.difficulty,
+        required: module.required,
+        points: module.points,
         sortOrder: moduleIndex,
         lessons: {
           create: module.lessons.map((lesson, lessonIndex) => ({
@@ -1136,6 +1229,17 @@ async function syncCurriculumRelations(
         },
       },
     });
+    if (linkedLabId) {
+      await tx.publicProgramLab.create({
+        data: {
+          programId,
+          labId: linkedLabId,
+          sortOrder: moduleIndex,
+          required: Boolean(module.required),
+          points: module.points ?? 100,
+        },
+      });
+    }
   }
 }
 
@@ -1401,7 +1505,7 @@ export async function createPublicProgram(input: ProgramInput) {
     thumbnailUrl: cleaned.thumbnailUrl,
     startingPrice: cleaned.startingPrice,
     sortOrder: cleaned.sortOrder,
-    curriculum: cleaned.curriculum ?? undefined,
+    curriculum: cleaned.curriculum == null ? undefined : (cleaned.curriculum as Prisma.InputJsonValue),
     certificate: cleaned.certificate ?? undefined,
     pricingPlans: cleaned.pricingPlans ?? undefined,
     highlights: cleaned.highlights,
@@ -1411,7 +1515,7 @@ export async function createPublicProgram(input: ProgramInput) {
       data,
       select: selectProgram,
     });
-    await syncCurriculumRelations(tx, created.id, cleaned.curriculum);
+    await syncCurriculumRelations(tx, created.id, cleaned.curriculum, cleaned.status);
     const program = await tx.publicProgram.findUniqueOrThrow({
       where: { id: created.id },
       select: selectProgram,
@@ -1505,7 +1609,7 @@ export async function updatePublicProgram(id: string, input: Partial<ProgramInpu
       select: selectProgram,
     });
     if (input.curriculum !== undefined) {
-      await syncCurriculumRelations(tx, id, nextCurriculum);
+      await syncCurriculumRelations(tx, id, nextCurriculum, nextStatus);
     }
     const program =
       input.curriculum !== undefined
