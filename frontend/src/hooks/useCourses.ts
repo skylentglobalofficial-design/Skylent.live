@@ -73,6 +73,18 @@ export interface PublicProgramApi {
       links?: { label?: string; url: string }[];
     }>;
     kind?: string;
+    description?: string;
+    instructions?: string;
+    resourceUrl?: string;
+    videoUrl?: string;
+    duration?: string;
+    dueDate?: string;
+    maxMarks?: number;
+    questions?: Array<{
+      prompt: string;
+      options?: string[];
+      correctAnswer?: string;
+    }>;
     timeLimit?: number;
     passingScore?: number;
     maxAttempts?: number;
@@ -100,6 +112,17 @@ export interface DBModule {
   sort_order: number;
   kind?: string;
   locked?: boolean;
+  description?: string | null;
+  instructions?: string | null;
+  resource_url?: string | null;
+  video_url?: string | null;
+  due_date?: string | null;
+  duration?: string | null;
+  time_limit?: number | null;
+  passing_score?: number | null;
+  max_attempts?: number | null;
+  max_marks?: number | null;
+  questions?: DBQuizQuestion[];
   lessons: DBLesson[];
   quizzes: DBQuiz[];
   assignments: DBAssignment[];
@@ -151,6 +174,12 @@ export interface DBQuiz {
   question: string;
   options: string[];
   sort_order: number;
+}
+
+export interface DBQuizQuestion {
+  prompt: string;
+  options: string[];
+  correctAnswer?: string;
 }
 
 export interface DBAssignment {
@@ -309,7 +338,22 @@ function curriculumToModules(
       sort_order: index + 1,
       kind: mod.kind || "module",
       locked: Boolean(mod.locked),
+      description: mod.description || null,
+      instructions: mod.instructions || null,
+      resource_url: mod.resourceUrl?.trim() || null,
+      video_url: mod.videoUrl?.trim() || null,
+      due_date: mod.dueDate || null,
+      duration: mod.duration || null,
+      time_limit: mod.timeLimit ?? null,
+      passing_score: mod.passingScore ?? null,
+      max_attempts: mod.maxAttempts ?? null,
+      max_marks: mod.maxMarks ?? null,
       lessons,
+      questions: (mod.questions || []).map((question) => ({
+        prompt: question.prompt,
+        options: question.options || [],
+        correctAnswer: question.correctAnswer,
+      })),
       quizzes: [],
       assignments: [],
     };
