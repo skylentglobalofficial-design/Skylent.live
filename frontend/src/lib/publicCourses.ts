@@ -29,6 +29,16 @@ export function getSortedPricingPlans(course: DBCourse): DBPricingPlan[] {
   });
 }
 
+export function getCatalogPlan(course: DBCourse): DBPricingPlan | undefined {
+  const plans = getSortedPricingPlans(course);
+  if (plans.length === 0) return undefined;
+  return (
+    plans.find((plan) => plan.show_on_catalog) ??
+    plans.find((plan) => plan.is_popular) ??
+    plans[0]
+  );
+}
+
 export function formatPlanPrice(amount: number): string {
   return amount === 0 ? "Free" : formatPrice(amount);
 }

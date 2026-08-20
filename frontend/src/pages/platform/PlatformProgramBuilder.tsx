@@ -261,6 +261,7 @@ type FormState = {
     originalPrice: string;
     featuresText: string;
     isPopular: boolean;
+    showOnCatalog: boolean;
     includedItemIds: string[];
   }[];
   certTitle: string;
@@ -386,16 +387,28 @@ function programToForm(program: ProgramRow): FormState {
     sortOrder: String(program.sortOrder ?? 0),
     highlightsText: (program.highlights || []).join("\n"),
     items,
-    plans: (program.pricingPlans || []).map((p) => ({
-      planName: p.planName,
-      price: String(p.price ?? ""),
-      originalPrice: p.originalPrice == null ? "" : String(p.originalPrice),
-      featuresText: (p.features || []).join("\n"),
-      isPopular: Boolean(p.isPopular),
-      includedItemIds: Array.isArray(p.includedItemIds)
-        ? p.includedItemIds.filter((id) => allItemIds.includes(id))
-        : [...allItemIds],
-    })),
+    plans: (() => {
+      const plans = (program.pricingPlans || []).map((p) => ({
+        planName: p.planName,
+        price: String(p.price ?? ""),
+        originalPrice: p.originalPrice == null ? "" : String(p.originalPrice),
+        featuresText: (p.features || []).join("\n"),
+        isPopular: Boolean(p.isPopular),
+        showOnCatalog: Boolean(p.showOnCatalog),
+        includedItemIds: Array.isArray(p.includedItemIds)
+          ? p.includedItemIds.filter((id) => allItemIds.includes(id))
+          : [...allItemIds],
+      }));
+      if (plans.length > 0 && !plans.some((plan) => plan.showOnCatalog)) {
+        const popularIndex = plans.findIndex((plan) => plan.isPopular);
+        const catalogIndex = popularIndex >= 0 ? popularIndex : 0;
+        return plans.map((plan, index) => ({
+          ...plan,
+          showOnCatalog: index === catalogIndex,
+        }));
+      }
+      return plans;
+    })(),
     certTitle: program.certificate?.title || "",
     certDescription: program.certificate?.description || "",
     certHighlightsText: (program.certificate?.highlights || []).join("\n"),
@@ -622,6 +635,7 @@ export default function PlatformProgramBuilder() {
             .map((f) => f.trim())
             .filter(Boolean),
           isPopular: p.isPopular,
+          showOnCatalog: p.showOnCatalog,
           includedItemIds: p.includedItemIds.filter((id) =>
             state.items.some((item) => item.id === id)
           ),
@@ -1632,9 +1646,9 @@ function PricingSection({
         <div>
           <h2 className="text-lg font-semibold">Pricing plans</h2>
           <p className="text-sm text-muted-foreground">
-            Required before publish. These are the Learning Plans cards on the
-            public program page. The lowest plan price is shown as “from” on the
-            programs catalogue.
+            Required before publish. All plans appear on the public program page.
+            Choose one plan to show on the programs catalogue, and mark any plan
+            as Popular to badge it there.
           </p>
         </div>
         <Button
@@ -1652,6 +1666,7 @@ function PricingSection({
                   originalPrice: "",
                   featuresText: "",
                   isPopular: false,
+                  showOnCatalog: c.plans.length === 0,
                   includedItemIds: c.items.map((item) => item.id),
                 },
               ],
@@ -1679,10 +1694,16 @@ function PricingSection({
               variant="ghost"
               className="text-destructive"
               onClick={() =>
-                setForm((c) => ({
-                  ...c,
-                  plans: c.plans.filter((_, i) => i !== index),
-                }))
+                setForm((c) => {
+                  const plans = c.plans.filter((_, i) => i !== index);
+                  if (
+                    plans.length > 0 &&
+                    !plans.some((item) => item.showOnCatalog)
+                  ) {
+                    plans[0] = { ...plans[0], showOnCatalog: true };
+                  }
+                  return { ...c, plans };
+                })
               }
             >
               Remove
@@ -1743,23 +1764,42 @@ function PricingSection({
               })
             }
           />
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={plan.isPopular}
-              onChange={(e) =>
-                setForm((c) => {
-                  const plans = [...c.plans];
-                  plans[index] = {
-                    ...plans[index],
-                    isPopular: e.target.checked,
-                  };
-                  return { ...c, plans };
-                })
-              }
-            />
-            Mark as popular
-          </label>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-6">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="radio"
+                name="catalog-plan"
+                checked={plan.showOnCatalog}
+                onChange={() =>
+                  setForm((c) => ({
+                    ...c,
+                    plans: c.plans.map((item, i) => ({
+                      ...item,
+                      showOnCatalog: i === index,
+                    })),
+                  }))
+                }
+              />
+              Show on programs page
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={plan.isPopular}
+                onChange={(e) =>
+                  setForm((c) => {
+                    const plans = [...c.plans];
+                    plans[index] = {
+                      ...plans[index],
+                      isPopular: e.target.checked,
+                    };
+                    return { ...c, plans };
+                  })
+                }
+              />
+              Mark as popular
+            </label>
+          </div>
           <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>

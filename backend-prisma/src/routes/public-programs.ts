@@ -117,6 +117,7 @@ const pricingPlanSchema = z.object({
   originalPrice: z.coerce.number().int().min(0).nullable().optional(),
   features: z.array(z.string().min(1).max(200)).max(20).optional(),
   isPopular: z.boolean().optional(),
+  showOnCatalog: z.boolean().optional(),
   includedItemIds: z.array(z.string().uuid()).max(40).optional(),
 });
 

@@ -101,6 +101,7 @@ export type ProgramRow = {
     originalPrice?: number | null;
     features?: string[];
     isPopular?: boolean;
+    showOnCatalog?: boolean;
     includedItemIds?: string[];
   }[] | null;
   highlights?: string[];

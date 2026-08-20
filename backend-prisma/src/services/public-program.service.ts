@@ -89,6 +89,8 @@ export type PricingPlanInfo = {
   originalPrice?: number | null;
   features?: string[];
   isPopular?: boolean;
+  /** When true, this plan is the one shown on the public catalogue card. */
+  showOnCatalog?: boolean;
   /** When omitted, the plan includes every current curriculum item. */
   includedItemIds?: string[];
 };
@@ -1056,6 +1058,9 @@ function cleanPricingPlans(raw: unknown): PricingPlanInfo[] | null {
         ? row.features.map((f) => String(f || "").trim()).filter(Boolean)
         : [];
       const isPopular = Boolean(row.isPopular ?? row.is_popular);
+      const showOnCatalog = Boolean(
+        row.showOnCatalog ?? row.show_on_catalog
+      );
       const includedRaw = row.includedItemIds ?? row.included_item_ids;
       const includedItemIds = Array.isArray(includedRaw)
         ? uniqueUuids(includedRaw)
@@ -1069,11 +1074,16 @@ function cleanPricingPlans(raw: unknown): PricingPlanInfo[] | null {
             : null,
         features,
         isPopular,
+        showOnCatalog,
         ...(includedItemIds !== undefined ? { includedItemIds } : {}),
       };
     })
     .filter(Boolean) as PricingPlanInfo[];
-  return plans;
+  const catalogIndex = plans.findIndex((plan) => plan.showOnCatalog);
+  return plans.map((plan, index) => ({
+    ...plan,
+    showOnCatalog: catalogIndex >= 0 && index === catalogIndex,
+  }));
 }
 
 function sanitizePlanAccess(

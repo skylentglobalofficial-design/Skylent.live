@@ -403,7 +403,7 @@ const CourseDetail = () => {
                         >
                           {plan.is_popular && (
                             <span className="absolute right-4 top-4 rounded-full bg-[#ff6545] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-white">
-                              Job Ready
+                              Popular
                             </span>
                           )}
                           <div className="flex min-h-0 flex-1 flex-col">

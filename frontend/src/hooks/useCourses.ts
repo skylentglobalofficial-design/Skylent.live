@@ -9,6 +9,7 @@ export interface DBPricingPlan {
   original_price: number | null;
   features: string[];
   is_popular: boolean;
+  show_on_catalog?: boolean;
   sort_order: number;
   included_item_ids?: string[];
 }
@@ -100,6 +101,7 @@ export interface PublicProgramApi {
     originalPrice?: number | null;
     features?: string[];
     isPopular?: boolean;
+    showOnCatalog?: boolean;
     includedItemIds?: string[];
   }[] | null;
   highlights?: string[];
@@ -233,7 +235,7 @@ const DEFAULT_COURSES: DBCourse[] = [
     ],
     labs: [],
     pricing_plans: [
-      { id: "p1", course_id: "c1", plan_name: "Self-Paced Learning", price: 9999, original_price: 14999, features: ["Full Course Access", "Certificate on Completion", "Code Exercises"], is_popular: false, sort_order: 1 },
+      { id: "p1", course_id: "c1", plan_name: "Self-Paced Learning", price: 9999, original_price: 14999, features: ["Full Course Access", "Certificate on Completion", "Code Exercises"], is_popular: false, show_on_catalog: true, sort_order: 1 },
       { id: "p2", course_id: "c1", plan_name: "Pro Mentorship", price: 14999, original_price: 24999, features: ["Everything in Self-Paced", "Instructor Review", "Dedicated Lab Access"], is_popular: true, sort_order: 2 },
     ],
     starting_price: 9999,
@@ -257,7 +259,7 @@ const DEFAULT_COURSES: DBCourse[] = [
     modules: [],
     labs: [],
     pricing_plans: [
-      { id: "p3", course_id: "c2", plan_name: "Standard Track", price: 12999, original_price: 19999, features: ["Course Content", "Cloud Labs", "Certificate"], is_popular: true, sort_order: 1 },
+      { id: "p3", course_id: "c2", plan_name: "Standard Track", price: 12999, original_price: 19999, features: ["Course Content", "Cloud Labs", "Certificate"], is_popular: true, show_on_catalog: true, sort_order: 1 },
     ],
     starting_price: 12999,
     dynamicStatus: "ready",
@@ -373,6 +375,7 @@ function plansFromApi(
     original_price: plan.originalPrice ?? null,
     features: plan.features ?? [],
     is_popular: Boolean(plan.isPopular),
+    show_on_catalog: Boolean(plan.showOnCatalog),
     sort_order: index + 1,
     included_item_ids: Array.isArray(plan.includedItemIds)
       ? plan.includedItemIds

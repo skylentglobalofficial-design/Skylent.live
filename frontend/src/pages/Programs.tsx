@@ -600,7 +600,7 @@ const Programs = () => {
               {!isLoading && !error && filtered.length > 0 && (
                 <div className="mt-8 flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.045] p-4 text-sm text-white/52 backdrop-blur-xl">
                   <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-[#ff8068]" />
-                  <p>Compare every learning plan on the card, then open a program to review the curriculum and enrol.</p>
+                  <p>Open a program to compare every learning plan and enrol.</p>
                 </div>
               )}
             </div>
