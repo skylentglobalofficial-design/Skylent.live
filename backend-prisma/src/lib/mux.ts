@@ -100,7 +100,7 @@ export async function ingestR2VideoIntoMux(input: {
   filename: string;
 }) {
   if (!isStoredAsset(input.storageKey)) {
-    throw ApiError.badRequest("A private R2 video is required");
+    throw ApiError.badRequest("A private video file is required");
   }
   const rawKey = input.storageKey.replace(/^r2:\/\//, "");
   if (!rawKey.startsWith(`program-assets/${input.programId}/`)) {

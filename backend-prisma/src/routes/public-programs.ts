@@ -502,7 +502,7 @@ router.post(
             message:
               error instanceof Error
                 ? error.message
-                : "Mux ingest unavailable; video stored on R2",
+                : "Secure streaming is unavailable; video file is stored and ready to play.",
           },
         });
       }

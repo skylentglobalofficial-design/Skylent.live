@@ -307,7 +307,7 @@ function AssignmentPanel({
           <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#ff6545]/40 bg-[#ff6545]/5 px-4 text-center">
             <Upload className="h-7 w-7 text-[#ff6545]" />
             <span className="font-medium">{file ? file.name : "Choose your completed assignment"}</span>
-            <span className="text-xs text-muted-foreground">PDF, Word, PowerPoint, ZIP, or image · stored privately in R2</span>
+            <span className="text-xs text-muted-foreground">PDF, Word, PowerPoint, ZIP, or image</span>
             <input
               type="file"
               accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.png,.jpg,.jpeg,.webp"

@@ -1420,7 +1420,7 @@ function ProgramSettingsPanel({
       setUploading(field);
       const storageKey = await uploadProgramAsset(programId, file);
       setForm((current) => ({ ...current, [field]: storageKey }));
-      toast.success("File uploaded to R2");
+      toast.success("File uploaded");
     } catch (error) {
       const response = (error as { response?: { data?: { message?: string } } }).response;
       toast.error(response?.data?.message || (error instanceof Error ? error.message : "Upload failed"));
@@ -1923,7 +1923,7 @@ function ItemEditor({
 
       {item.kind === "assignment" ? (
         <UploadZone
-          label="Assignment file · private R2 storage"
+          label="Assignment file"
           url={item.resourceUrl}
           accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.png,.jpg,.jpeg,.webp"
           uploading={assignmentUploading}
@@ -1936,7 +1936,7 @@ function ItemEditor({
               setAssignmentUploading(true);
               const storageKey = await uploadProgramAsset(programId, file);
               onChange({ resourceUrl: storageKey });
-              toast.success("Assignment uploaded to R2");
+              toast.success("Assignment uploaded");
             } catch (error) {
               toast.error(error instanceof Error ? error.message : "Assignment upload failed");
             } finally {
@@ -2542,7 +2542,7 @@ function LessonEditor({
       } else {
         const storageKey = await uploadProgramAsset(programId, file);
         onChange({ resourceUrl: storageKey });
-        toast.success("PDF uploaded to R2");
+        toast.success("PDF uploaded");
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Upload failed";
@@ -2562,7 +2562,7 @@ function LessonEditor({
         `${lesson.title || "lecture"}.mp4`
       );
       onChange({ videoUrl: videoRef });
-      toast.success("Mux is preparing secure playback; R2 original retained");
+      toast.success("Secure playback is being prepared. Original file is stored.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Mux migration failed");
     } finally {
@@ -2641,7 +2641,7 @@ function LessonEditor({
       <div className="rounded-2xl border border-border/70 bg-card/20 p-5 sm:p-6">
         <div className="mb-5">
           <Label className="text-base font-semibold text-foreground">Video lesson</Label>
-          <p className="mt-1 text-sm text-muted-foreground">Upload once to keep the original in R2 and stream securely through Mux.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Upload once. Learners get secure playback from this file.</p>
         </div>
         <input
           ref={videoInputRef}
@@ -2672,7 +2672,7 @@ function LessonEditor({
               {uploading === "video" ? "Uploading and preparing video…" : "Choose a lesson video"}
             </span>
             <span className="mt-1 max-w-sm text-xs leading-5 text-muted-foreground">
-              MP4, WebM or OGG. The original is saved privately in R2 and secure playback is prepared automatically.
+              MP4, WebM or OGG. Saved privately and prepared for playback automatically.
             </span>
           </button>
         ) : (
@@ -2693,11 +2693,11 @@ function LessonEditor({
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">
-                    {isMuxVideo(lesson.videoUrl) ? "Secure video ready" : "R2 video attached"}
+                    {isMuxVideo(lesson.videoUrl) ? "Secure video ready" : "Video attached"}
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {isMuxVideo(lesson.videoUrl)
-                      ? "Mux streaming connected · R2 original retained"
+                      ? "Secure streaming connected"
                       : "Migrate this legacy upload for protected playback"}
                   </span>
                 </span>
@@ -2746,7 +2746,7 @@ function LessonEditor({
               <p className="text-sm font-medium">Document attached</p>
               {isStoredAsset(lesson.resourceUrl) ? (
                 <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-emerald-600 dark:text-emerald-400">
-                  Private R2 PDF attached
+                  Document attached
                 </p>
               ) : (
                 <a
@@ -2790,7 +2790,7 @@ function LessonEditor({
           >
             <Upload className="h-7 w-7 text-amber-500" />
             <span className="text-sm font-medium text-foreground">
-              Upload PDF to R2
+              Upload PDF
             </span>
             <span className="text-xs text-muted-foreground">
               Private course material for purchased learners.
@@ -3035,7 +3035,7 @@ function UploadZone({
       >
         <Upload className="h-6 w-6 text-amber-500" />
         <span className="text-sm font-medium text-foreground">
-          {uploading ? "Uploading to R2…" : url ? "Replace file" : "Upload file to R2"}
+          {uploading ? "Uploading…" : url ? "Replace file" : "Upload file"}
         </span>
         <span className="text-xs text-muted-foreground">
           Private file storage for this program.

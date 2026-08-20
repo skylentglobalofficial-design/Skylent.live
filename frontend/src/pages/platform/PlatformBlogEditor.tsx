@@ -64,10 +64,10 @@ export default function PlatformBlogEditor() {
       const response = await api.post("/admin/blogs/assets/presign", { filename: file.name, contentType: file.type });
       const data = response.data?.data ?? response.data;
       const upload = await fetch(data.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
-      if (!upload.ok) throw new Error(`R2 upload failed (${upload.status})`);
+      if (!upload.ok) throw new Error(`Upload failed (${upload.status})`);
       setForm((current) => ({ ...current, coverImageUrl: String(data.storageKey) }));
       setPreviewUrl((current) => { if (current.startsWith("blob:")) URL.revokeObjectURL(current); return URL.createObjectURL(file); });
-      toast.success("Cover image uploaded to R2");
+      toast.success("Cover image uploaded");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Image upload failed");
     } finally {
@@ -113,7 +113,7 @@ export default function PlatformBlogEditor() {
         <div>
           <Button asChild variant="ghost" size="sm" className="mb-2 -ml-3"><Link to="/platform/blogs"><ArrowLeft className="mr-2 h-4 w-4" />All blogs</Link></Button>
           <h1 className="text-3xl font-bold">{editing ? "Edit blog" : "Create blog"}</h1>
-          <p className="text-muted-foreground">Write the update and upload its cover directly to private R2 storage.</p>
+          <p className="text-muted-foreground">Write the update and upload a cover image.</p>
         </div>
         <Button disabled={saving || uploading} onClick={() => void save()}><Save className="mr-2 h-4 w-4" />{saving ? "Saving…" : "Save blog"}</Button>
       </div>
@@ -149,8 +149,8 @@ export default function PlatformBlogEditor() {
           <Card><CardHeader><CardTitle className="text-base">Cover image</CardTitle></CardHeader><CardContent className="space-y-4">
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { const file=e.target.files?.[0]; e.target.value=""; if (file) void uploadCover(file); }} />
             {previewUrl ? <div className="relative overflow-hidden rounded-xl border"><img src={previewUrl} alt="Blog cover preview" className="aspect-[16/9] w-full object-cover" /><button type="button" className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white" onClick={() => { setForm((c) => ({...c,coverImageUrl:""})); setPreviewUrl(""); }} aria-label="Remove cover"><X className="h-4 w-4" /></button></div> : <button type="button" onClick={() => fileRef.current?.click()} className="flex aspect-[16/9] w-full flex-col items-center justify-center rounded-xl border border-dashed bg-muted/20 text-muted-foreground hover:border-primary/50 hover:text-foreground"><ImagePlus className="mb-2 h-8 w-8" /><span className="text-sm font-medium">Choose cover image</span><span className="mt-1 text-xs">JPG, PNG or WebP · max 8 MB</span></button>}
-            <Button type="button" variant="outline" className="w-full" disabled={uploading} onClick={() => fileRef.current?.click()}>{uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}{uploading ? "Uploading to R2…" : previewUrl ? "Replace image" : "Upload to R2"}</Button>
-            {form.coverImageUrl.startsWith("r2://") && <p className="text-xs text-emerald-600">Private R2 image attached</p>}
+            <Button type="button" variant="outline" className="w-full" disabled={uploading} onClick={() => fileRef.current?.click()}>{uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}{uploading ? "Uploading…" : previewUrl ? "Replace image" : "Upload image"}</Button>
+            {form.coverImageUrl.startsWith("r2://") && <p className="text-xs text-emerald-600">Cover image attached</p>}
           </CardContent></Card>
           <Card><CardHeader><CardTitle className="text-base">Publishing</CardTitle></CardHeader><CardContent className="space-y-3"><Label>Status</Label><select className="h-11 w-full rounded-md border bg-background px-3" value={form.status} onChange={(e) => setForm((current) => ({ ...current, status: e.target.value }))}><option value="draft">Draft</option><option value="published">Published</option></select><p className="text-xs leading-5 text-muted-foreground">Published posts become visible immediately on the public Blogs page.</p></CardContent></Card>
         </div>

@@ -72,7 +72,7 @@ export async function uploadProgramAsset(programId: string, file: File) {
     body: file,
   });
   if (!uploadResponse.ok) {
-    throw new Error(`R2 upload failed (${uploadResponse.status})`);
+    throw new Error(`Upload failed (${uploadResponse.status})`);
   }
 
   return String(data.storageKey || `r2://${data.key}`);
@@ -106,7 +106,7 @@ export async function uploadStudentProgramAssignment(
     headers: { "Content-Type": file.type },
     body: file,
   });
-  if (!uploadResponse.ok) throw new Error(`R2 upload failed (${uploadResponse.status})`);
+  if (!uploadResponse.ok) throw new Error(`Upload failed (${uploadResponse.status})`);
   return String(data.storageKey || `r2://${data.key}`);
 }
 
