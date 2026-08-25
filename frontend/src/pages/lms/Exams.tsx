@@ -63,7 +63,7 @@ const Exams = () => {
         </div>
         {isTeacher && (
           <Button onClick={() => setIsGenOpen(true)}>
-            <Plus className="mr-2 size-4" /> New Exam
+            <Plus className="mr-2 size-4" /> New Quiz
           </Button>
         )}
       </div>
