@@ -28,6 +28,15 @@ function parseJsonObject(content: string) {
   }
 }
 
+function shuffle<T>(items: T[]) {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+}
+
 function normalizeQuestions(value: unknown, expectedCount: number): GeneratedMcq[] {
   if (!value || typeof value !== "object") {
     throw ApiError.badRequest("Groq returned no quiz questions");
@@ -46,11 +55,27 @@ function normalizeQuestions(value: unknown, expectedCount: number): GeneratedMcq
     const options = Array.isArray(source.options)
       ? source.options.map((option) => String(option || "").trim()).filter(Boolean)
       : [];
-    const correctAnswer = String(source.correctAnswer || "").trim();
-    if (!prompt || options.length !== 4 || !correctAnswer || !options.includes(correctAnswer)) {
+    const distinctOptions = new Set(options.map((option) => option.toLocaleLowerCase()));
+    const rawCorrectAnswer = String(source.correctAnswer || "").trim();
+    const matchingOption = options.find(
+      (option) => option.toLocaleLowerCase() === rawCorrectAnswer.toLocaleLowerCase()
+    );
+    const answerIndex = /^[A-D]$/i.test(rawCorrectAnswer)
+      ? rawCorrectAnswer.toUpperCase().charCodeAt(0) - "A".charCodeAt(0)
+      : -1;
+    const correctAnswer = matchingOption || options[answerIndex] || "";
+    if (
+      !prompt ||
+      options.length !== 4 ||
+      distinctOptions.size !== options.length ||
+      !correctAnswer
+    ) {
       throw ApiError.badRequest("Groq returned an MCQ without four valid options and an answer");
     }
-    return { prompt, options, correctAnswer };
+
+    // Models often default to the first option as the answer. Shuffle after
+    // validation so correct answers are distributed across all positions.
+    return { prompt, options: shuffle(options), correctAnswer };
   });
 
   if (questions.length !== expectedCount) {
