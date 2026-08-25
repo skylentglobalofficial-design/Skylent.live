@@ -80,6 +80,8 @@ It creates a demo tenant, academic setup, one course offering, and these users:
 | Student | student@demo.skylent.test | Test@12345 |
 | Parent | parent@demo.skylent.test | Test@12345 |
 
+For teacher/admin AI quiz creation, set `GROQ_API_KEY` in the backend environment. `GROQ_MODEL` is optional and defaults to `openai/gpt-oss-120b`.
+
 ## Scale Notes
 
 - Auth is stateless JWT, so API instances can run behind Vercel/AWS load balancing.
