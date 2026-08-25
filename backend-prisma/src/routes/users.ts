@@ -203,6 +203,7 @@ router.post(
         req.user?.role === UserRole.SUPER_ADMIN ? req.body.organizationId : req.organizationId;
 
       const user = await createUser({ ...req.body, organizationId });
+      req.auditOrganizationId = organizationId ?? null;
       res.status(201).json({ status: "success", data: user });
     } catch (error) {
       next(error);
@@ -284,6 +285,7 @@ router.patch(
         actorOrganizationId: req.organizationId,
         data: { role: nextRole },
       });
+      req.auditOrganizationId = user.organizationId ?? null;
       res.json({ status: "success", data: user });
     } catch (error) {
       next(error);

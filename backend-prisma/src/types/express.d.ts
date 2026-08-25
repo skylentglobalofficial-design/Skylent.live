@@ -9,6 +9,8 @@ declare global {
         organizationId?: string | null;
       };
       organizationId?: string;
+      /** Tenant to attribute an audit row to (set by handlers for Super Admin). */
+      auditOrganizationId?: string | null;
     }
   }
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useParams, Link, useSearchParams } from "react-router";
 import { api } from "@/lib/api";
 import {
@@ -12,11 +12,14 @@ import {
   Activity,
   CheckCircle2,
   AlertTriangle,
+  Plus,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
@@ -88,6 +91,14 @@ export default function CollegeDetailPage() {
   const [featureKeys, setFeatureKeys] = useState<string[]>([]);
   const [featuresLoading, setFeaturesLoading] = useState(false);
   const [featuresSaving, setFeaturesSaving] = useState(false);
+  const [createUserOpen, setCreateUserOpen] = useState(false);
+  const [creatingUser, setCreatingUser] = useState(false);
+  const [newUser, setNewUser] = useState({
+    name: "",
+    email: "",
+    password: "",
+    role: "ORG_ADMIN",
+  });
 
   const loadCollege = useCallback(async () => {
     try {
@@ -199,6 +210,30 @@ export default function CollegeDetailPage() {
       toast.error(error?.response?.data?.message || "Failed to save features");
     } finally {
       setFeaturesSaving(false);
+    }
+  };
+
+  const createTenantUser = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!college?.id) return;
+    try {
+      setCreatingUser(true);
+      await api.post("/users", {
+        name: newUser.name.trim(),
+        email: newUser.email.trim(),
+        password: newUser.password,
+        role: newUser.role,
+        organizationId: college.id,
+      });
+      toast.success("User created in this college");
+      setCreateUserOpen(false);
+      setNewUser({ name: "", email: "", password: "", role: "ORG_ADMIN" });
+      await loadUsers();
+      await loadCollege();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || "Failed to create user");
+    } finally {
+      setCreatingUser(false);
     }
   };
 
@@ -365,12 +400,17 @@ export default function CollegeDetailPage() {
             <div>
               <h2 className="text-xl font-semibold">Users & role assignment</h2>
               <p className="text-sm text-muted-foreground">
-                Change a user&apos;s role, then choose which college features they can use.
+                Add a college admin or staff, change roles, then choose which features they can use.
               </p>
             </div>
-            <Button variant="outline" size="sm" onClick={loadUsers} disabled={usersLoading}>
-              Refresh
-            </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={loadUsers} disabled={usersLoading}>
+                Refresh
+              </Button>
+              <Button size="sm" onClick={() => setCreateUserOpen(true)}>
+                <Plus className="mr-1 h-4 w-4" /> Add user
+              </Button>
+            </div>
           </div>
           <Card>
             <CardContent className="pt-6">
@@ -411,8 +451,13 @@ export default function CollegeDetailPage() {
                             disabled={roleSaving === u.id || u.role === "SUPER_ADMIN"}
                             onValueChange={(role) => assignRole(u.id, role)}
                           >
-                            <SelectTrigger>
-                              <SelectValue />
+                            <SelectTrigger className="h-9 min-w-[140px]">
+                              <SelectValue
+                                placeholder={
+                                  ASSIGNABLE_ROLES.find((r) => r.value === u.role)?.label ||
+                                  u.role
+                                }
+                              />
                             </SelectTrigger>
                             <SelectContent>
                               {ASSIGNABLE_ROLES.map((r) => (
@@ -628,6 +673,72 @@ export default function CollegeDetailPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      <Dialog open={createUserOpen} onOpenChange={setCreateUserOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add user to {college.name}</DialogTitle>
+            <DialogDescription>
+              Creates a tenant-scoped account. Use Admin for a college administrator.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={createTenantUser} className="space-y-4">
+            <div className="space-y-2">
+              <Label>Name</Label>
+              <Input
+                required
+                value={newUser.name}
+                onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Email</Label>
+              <Input
+                required
+                type="email"
+                value={newUser.email}
+                onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Password</Label>
+              <Input
+                required
+                type="password"
+                minLength={8}
+                value={newUser.password}
+                onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Role</Label>
+              <Select
+                value={newUser.role}
+                onValueChange={(role) => setNewUser({ ...newUser, role })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ASSIGNABLE_ROLES.map((r) => (
+                    <SelectItem key={r.value} value={r.value}>
+                      {r.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setCreateUserOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={creatingUser}>
+                {creatingUser ? "Creating…" : "Create user"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={Boolean(featureUser)} onOpenChange={(open) => !open && setFeatureUser(null)}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">

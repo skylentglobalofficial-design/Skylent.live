@@ -165,7 +165,14 @@ export default function CollegesPage() {
               </div>
               <div className="space-y-2">
                 <Label>Slug (URL identifier)</Label>
-                <Input required value={formData.slug} onChange={e => setFormData({ ...formData, slug: e.target.value })} placeholder="e.g. apex" />
+                <Input
+                  required
+                  value={formData.slug}
+                  onChange={(e) =>
+                    setFormData({ ...formData, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") })
+                  }
+                  placeholder="e.g. apex"
+                />
               </div>
               <div className="space-y-2">
                 <Label>Contact Email</Label>

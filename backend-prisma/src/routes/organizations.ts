@@ -115,6 +115,7 @@ router.post(
   async (req, res, next) => {
     try {
       const organization = await createOrganization(req.body);
+      req.auditOrganizationId = organization.id;
       res.status(201).json({ status: "success", data: organization });
     } catch (error) {
       next(error);
@@ -186,6 +187,7 @@ router.put(
     try {
       const { id } = req.params as { id: string };
       const organization = await updateOrganizationStatus(id, req.body);
+      req.auditOrganizationId = organization.id;
       res.json({ status: "success", data: organization });
     } catch (error) {
       next(error);
@@ -201,6 +203,7 @@ router.delete(
   async (req, res, next) => {
     try {
       const { id } = req.params as { id: string };
+      req.auditOrganizationId = id;
       await deleteOrganization(id);
       res.json({ status: "success", message: "Organization deleted" });
     } catch (error) {
