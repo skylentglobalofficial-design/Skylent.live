@@ -23,6 +23,7 @@ import {
   submitExamAttempt,
   upsertStudentMarks,
 } from "../services/assessment.service.js";
+import { generateMcqQuiz } from "../services/groq.service.js";
 
 const router = Router();
 
@@ -49,6 +50,11 @@ const examSchema = z.object({
   showScoreImmediately: z.boolean().default(false),
   status: z.nativeEnum(ExamStatus).optional(),
   questions: z.array(questionSchema).min(1),
+});
+
+const quizGenerateSchema = z.object({
+  prompt: z.string().trim().min(10).max(4000),
+  questionCount: z.coerce.number().int().min(1).max(30),
 });
 
 const idParamsSchema = z.object({
@@ -119,6 +125,25 @@ const examInclude = {
   creator: { select: { id: true, name: true, email: true } },
   questions: { orderBy: { orderIndex: "asc" as const } },
 };
+
+router.post(
+  "/exams/generate",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN, UserRole.FACULTY),
+  requireOrganization,
+  validate({ body: quizGenerateSchema }),
+  async (req, res, next) => {
+    try {
+      const questions = await generateMcqQuiz({
+        prompt: req.body.prompt,
+        questionCount: req.body.questionCount,
+      });
+      res.json({ status: "success", data: { questions } });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 
 router.post(
   "/exams",

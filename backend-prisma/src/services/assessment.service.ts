@@ -102,14 +102,31 @@ export async function createExamWithQuestions(input: {
       showScoreImmediately: input.showScoreImmediately ?? false,
       status: input.status ?? ExamStatus.DRAFT,
       questions: {
-        create: input.questions.map((question, index) => ({
-          questionText: question.questionText,
-          type: question.type ?? QuestionType.MCQ,
-          options: question.options ?? [],
-          correctAnswer: question.correctAnswer,
-          points: question.points ?? 1,
-          orderIndex: question.orderIndex ?? index,
-        })),
+        create: input.questions.map((question, index) => {
+          const options = (question.options ?? []).map((option) => option.trim()).filter(Boolean);
+          const requestedAnswer = question.correctAnswer.trim();
+          const correctAnswer = options.find(
+            (option) => option.toLocaleLowerCase() === requestedAnswer.toLocaleLowerCase()
+          ) ?? "";
+          const distinctOptions = new Set(options.map((option) => option.toLocaleLowerCase()));
+
+          if (
+            options.length < 2 ||
+            distinctOptions.size !== options.length ||
+            !correctAnswer
+          ) {
+            throw ApiError.badRequest("Each MCQ must have distinct options and exactly one valid correct answer");
+          }
+
+          return {
+            questionText: question.questionText.trim(),
+            type: question.type ?? QuestionType.MCQ,
+            options,
+            correctAnswer,
+            points: question.points ?? 1,
+            orderIndex: question.orderIndex ?? index,
+          };
+        }),
       },
     },
     include: {
