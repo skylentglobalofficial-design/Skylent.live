@@ -875,6 +875,36 @@ async function main() {
 
   await seedVirtualLabs();
 
+  const extraTenants = await Promise.all([
+    seedExtraCollege({
+      name: "Apex Institute of Technology",
+      slug: "apex-institute",
+      email: "office@apex.skylent.test",
+      passwordHash,
+      adminEmail: "admin@apex.skylent.test",
+      teacherEmail: "teacher@apex.skylent.test",
+      studentEmail: "student@apex.skylent.test",
+    }),
+    seedExtraCollege({
+      name: "Nimbus Business School",
+      slug: "nimbus-business",
+      email: "office@nimbus.skylent.test",
+      passwordHash,
+      adminEmail: "admin@nimbus.skylent.test",
+      teacherEmail: "teacher@nimbus.skylent.test",
+      studentEmail: "student@nimbus.skylent.test",
+    }),
+    seedExtraCollege({
+      name: "Harbor Polytechnic",
+      slug: "harbor-polytechnic",
+      email: "office@harbor.skylent.test",
+      passwordHash,
+      adminEmail: "admin@harbor.skylent.test",
+      teacherEmail: "teacher@harbor.skylent.test",
+      studentEmail: "student@harbor.skylent.test",
+    }),
+  ]);
+
   console.log("Demo seed complete.");
   console.table([
     { role: "Super Admin", email: superAdmin.email, password },
@@ -900,6 +930,11 @@ async function main() {
       name: openStudent.name,
     },
     { role: "Parent", email: parent.email, password },
+    ...extraTenants.flatMap((tenant) => [
+      { role: `${tenant.name} Admin`, email: tenant.adminEmail, password },
+      { role: `${tenant.name} Teacher`, email: tenant.teacherEmail, password },
+      { role: `${tenant.name} Student`, email: tenant.studentEmail, password },
+    ]),
   ]);
   console.log("\n── Certificate allotment demo ──");
   console.log(`1) ${pythonCert.title}`);
@@ -1189,6 +1224,90 @@ async function seedCertificateCourse(input: {
   }
 
   return offering;
+}
+
+async function seedExtraCollege(input: {
+  name: string;
+  slug: string;
+  email: string;
+  passwordHash: string;
+  adminEmail: string;
+  teacherEmail: string;
+  studentEmail: string;
+}) {
+  const organization = await prisma.organization.upsert({
+    where: { slug: input.slug },
+    update: {
+      name: input.name,
+      email: input.email,
+      isActive: true,
+    },
+    create: {
+      name: input.name,
+      slug: input.slug,
+      email: input.email,
+      isActive: true,
+      domains: {
+        create: {
+          domain: `${input.slug}.skylent.local`,
+          isPrimary: true,
+          isVerified: true,
+        },
+      },
+      branding: {
+        create: {
+          portalName: `${input.name} LMS`,
+          supportEmail: input.email,
+        },
+      },
+    },
+  });
+
+  await prisma.organizationBranding.upsert({
+    where: { organizationId: organization.id },
+    update: { portalName: `${input.name} LMS`, supportEmail: input.email },
+    create: {
+      organizationId: organization.id,
+      portalName: `${input.name} LMS`,
+      supportEmail: input.email,
+    },
+  });
+
+  await upsertUser({
+    name: `${input.name} Admin`,
+    email: input.adminEmail,
+    role: UserRole.ORG_ADMIN,
+    passwordHash: input.passwordHash,
+    organizationId: organization.id,
+    designation: "College Admin",
+    department: "Administration",
+  });
+  await upsertUser({
+    name: `${input.name} Teacher`,
+    email: input.teacherEmail,
+    role: UserRole.FACULTY,
+    passwordHash: input.passwordHash,
+    organizationId: organization.id,
+    designation: "Faculty",
+    department: "Academics",
+  });
+  await upsertUser({
+    name: `${input.name} Student`,
+    email: input.studentEmail,
+    role: UserRole.STUDENT,
+    passwordHash: input.passwordHash,
+    organizationId: organization.id,
+    enrollmentNo: `${input.slug.toUpperCase()}-001`,
+  });
+
+  return {
+    name: input.name,
+    slug: input.slug,
+    id: organization.id,
+    adminEmail: input.adminEmail,
+    teacherEmail: input.teacherEmail,
+    studentEmail: input.studentEmail,
+  };
 }
 
 async function upsertUser(input: {
