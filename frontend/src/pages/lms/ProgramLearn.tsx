@@ -914,7 +914,7 @@ export default function ProgramLearn() {
                               </span>
                               {locked ? (
                                 <span className="mt-0.5 text-[11px] text-muted-foreground">
-                                  Upgrade your plan to unlock
+                                  Locked · Upgrade to unlock
                                 </span>
                               ) : hasVideo ? (
                                 <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
@@ -1105,12 +1105,11 @@ export default function ProgramLearn() {
                   </div>
                   <div>
                     <p className="text-sm font-medium text-white/90">
-                      Locked on your current plan
+                      This lecture is locked
                     </p>
                     <p className="mt-1 max-w-sm text-xs text-white/50">
-                      {selected.module.title} is not included in{" "}
-                      {enrollment?.planName || "your plan"}. Upgrade to unlock this
-                      {itemKindLabel(selected.module.kind).toLowerCase()}.
+                      {selected.module.title} is not in {enrollment?.planName || "your plan"}.
+                      Upgrade to unlock.
                     </p>
                   </div>
                   <Button asChild className="bg-[#ff6545] text-white hover:bg-[#ed5638]">

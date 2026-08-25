@@ -19,6 +19,7 @@ import {
   WebinarStatus,
   PrismaClient,
 } from "@prisma/client";
+import { seedModuleSyllabus, seedVisibleCollegePack } from "./seed-visible-pack.js";
 
 const prisma = new PrismaClient();
 
@@ -744,6 +745,15 @@ async function main() {
     },
   });
 
+  await seedModuleSyllabus(prisma, {
+    organizationId: organization.id,
+    courseOfferingId: courseOffering.id,
+    subjectId: subject.id,
+    batchId: batch.id,
+    createdBy: teacher.id,
+    sectionTitle: "Module 1",
+  });
+
   // ── Independent open learner (no college affiliation) ──
   const openStudent = await upsertUser({
     name: "Open Learner Demo",
@@ -1282,7 +1292,7 @@ async function seedExtraCollege(input: {
     designation: "College Admin",
     department: "Administration",
   });
-  await upsertUser({
+  const teacher = await upsertUser({
     name: `${input.name} Teacher`,
     email: input.teacherEmail,
     role: UserRole.FACULTY,
@@ -1291,13 +1301,18 @@ async function seedExtraCollege(input: {
     designation: "Faculty",
     department: "Academics",
   });
-  await upsertUser({
+  const student = await upsertUser({
     name: `${input.name} Student`,
     email: input.studentEmail,
     role: UserRole.STUDENT,
     passwordHash: input.passwordHash,
     organizationId: organization.id,
     enrollmentNo: `${input.slug.toUpperCase()}-001`,
+  });
+  await seedVisibleCollegePack(prisma, {
+    organizationId: organization.id,
+    teacherId: teacher.id,
+    studentId: student.id,
   });
 
   return {

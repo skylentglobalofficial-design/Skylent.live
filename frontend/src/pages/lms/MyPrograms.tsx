@@ -87,7 +87,7 @@ function ProgramCard({
             {unlocked ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/25 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-50 ring-1 ring-emerald-300/40 backdrop-blur-sm">
                 <Unlock className="h-3 w-3" />
-                Unlocked
+                Paid
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-white/90 ring-1 ring-white/25 backdrop-blur-sm">
@@ -130,7 +130,7 @@ function ProgramCard({
         {unlocked ? (
           <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-50 px-3 py-2.5 text-xs dark:border-emerald-500/20 dark:bg-emerald-500/10">
             <p className="flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> Purchased · full access
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> Paid · this plan is unlocked
             </p>
             <p className="mt-1 text-emerald-800/70 dark:text-emerald-100/60">
               {enrollment!.planName || "Standard access"}
@@ -143,7 +143,7 @@ function ProgramCard({
           <div className="mt-4 rounded-xl border border-border bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
             <p className="flex items-center gap-1.5 font-medium text-foreground">
               <Lock className="h-3.5 w-3.5 shrink-0 text-[#ff6545]" />
-              Pay to unlock modules &amp; lessons
+              Locked until you pay
             </p>
             <p className="mt-1 leading-relaxed">
               Webinar registration alone does not unlock programs. Purchase this program to learn
@@ -226,8 +226,7 @@ export default function MyPrograms() {
         </p>
         <h1 className="mt-2 text-3xl font-bold text-foreground">My Programs</h1>
         <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-          Programs unlock only after you purchase them. Paying for a webinar does not unlock program
-          content.
+          Paid programs open in My Programs. Locked lectures say Upgrade to unlock until you buy a plan.
         </p>
       </div>
 
@@ -237,7 +236,7 @@ export default function MyPrograms() {
             <Award className="h-5 w-5 text-[#ff6545]" /> Purchased programs
           </CardTitle>
           <CardDescription>
-            Paid programs with full dashboard access to modules, lessons, and videos.
+            These are paid. Open a program to watch unlocked lectures.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -246,9 +245,9 @@ export default function MyPrograms() {
           ) : purchased.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border px-4 py-12 text-center">
               <Lock className="mx-auto h-9 w-9 text-muted-foreground/50" />
-              <p className="mt-3 text-sm font-medium">No programs unlocked yet</p>
+              <p className="mt-3 text-sm font-medium">No paid programs yet</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Buy a program below to unlock learning inside your dashboard.
+                Buy a plan below. After payment it shows here as Paid.
               </p>
             </div>
           ) : (
@@ -267,7 +266,7 @@ export default function MyPrograms() {
             <ShoppingBag className="h-5 w-5 text-[#ff6545]" /> Locked programs
           </CardTitle>
           <CardDescription>
-            Browse catalog programs. Content stays locked until payment is complete.
+            Not paid yet. Modules stay locked until you buy a plan.
           </CardDescription>
         </CardHeader>
         <CardContent>

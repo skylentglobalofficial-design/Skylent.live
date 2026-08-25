@@ -109,6 +109,12 @@ export function CourseCard({
                 </Link>
               </Button>
             )}
+            {ctaLabel && !ctaTo && (
+              <span className="inline-flex flex-1 items-center justify-center rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">
+                <CtaIcon className="mr-1.5 h-4 w-4" />
+                {ctaLabel}
+              </span>
+            )}
             {footer}
           </div>
         )}

@@ -13,6 +13,7 @@ import {
   updateOrganizationStatus,
   deleteOrganization,
   getOrganizationBySlug,
+  inspectOrganization,
 } from "../services/organization.service.js";
 
 const router = Router();
@@ -117,6 +118,21 @@ router.post(
       const organization = await createOrganization(req.body);
       req.auditOrganizationId = organization.id;
       res.status(201).json({ status: "success", data: organization });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/:id/inspect",
+  authenticate,
+  requireRole(UserRole.SUPER_ADMIN),
+  validate({ params: organizationParamsSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as { id: string };
+      res.json({ status: "success", data: await inspectOrganization(id) });
     } catch (error) {
       next(error);
     }

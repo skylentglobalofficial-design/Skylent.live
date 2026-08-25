@@ -3,10 +3,18 @@ import type { Class, pagination, user, UserRole } from "@/types";
 import CustomAlert from "@/components/global/CustomAlert";
 import Search from "@/components/global/Search";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { Plus } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/AuthProvider";
 import UserTable from "@/components/users/UserTable";
@@ -55,6 +63,13 @@ export default function UserManagementPage({
   // Delete States
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [createdLogin, setCreatedLogin] = useState<{
+    name: string;
+    email: string;
+    password: string;
+  } | null>(null);
+  const [importing, setImporting] = useState(false);
+  const csvInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -116,6 +131,64 @@ export default function UserManagementPage({
     setIsFormOpen(true);
   };
 
+  const parseStudentCsv = (text: string) => {
+    const lines = text
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return [];
+    const header = lines[0].toLowerCase();
+    const hasHeader =
+      header.includes("name") && (header.includes("email") || header.includes("mail"));
+    const rows = hasHeader ? lines.slice(1) : lines;
+    return rows
+      .map((line) => {
+        const parts = line.split(",").map((part) => part.trim().replace(/^"|"$/g, ""));
+        const [name, email, enrollmentNo] = parts;
+        return {
+          name,
+          email,
+          enrollmentNo: enrollmentNo || undefined,
+        };
+      })
+      .filter((row) => row.name && row.email);
+  };
+
+  const importStudentsCsv = async (file: File) => {
+    try {
+      setImporting(true);
+      const text = await file.text();
+      const rows = parseStudentCsv(text);
+      if (rows.length === 0) {
+        toast.error("No students found. Use columns: name, email, roll number");
+        return;
+      }
+      const defaultPassword = `Skylent${Math.random().toString(36).slice(2, 8)}!`;
+      const { data } = await api.post("/users/bulk", {
+        defaultPassword,
+        users: rows.map((row) => ({
+          name: row.name,
+          email: row.email,
+          enrollmentNo: row.enrollmentNo,
+          role: "STUDENT",
+          batchId: defaultBatchId,
+        })),
+      });
+      const count = data?.count ?? rows.length;
+      toast.success(`${count} students added`);
+      setCreatedLogin({
+        name: `${count} students`,
+        email: "Each student uses their own email",
+        password: defaultPassword,
+      });
+      fetchUsers();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || "Could not import the CSV");
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const handleDelete = async () => {
     if (!deleteId) return;
     try {
@@ -159,9 +232,32 @@ export default function UserManagementPage({
         </div>
         <div className="flex gap-2 flex-wrap">
           <Search search={search} setSearch={setSearch} title={`${role}s`} />
+          {isAdmin && role === "student" && (
+            <>
+              <input
+                ref={csvInputRef}
+                type="file"
+                accept=".csv,text/csv"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) void importStudentsCsv(file);
+                }}
+              />
+              <Button
+                variant="outline"
+                disabled={importing}
+                onClick={() => csvInputRef.current?.click()}
+              >
+                <Upload className="mr-2 h-4 w-4" />
+                {importing ? "Importing…" : "Import CSV"}
+              </Button>
+            </>
+          )}
           {isAdmin && (
             <Button onClick={handleCreate}>
-              <Plus className="mr-2 h-4 w-4" /> Add{" "}
+              <Plus className="mr-2 h-4 w-4" /> Invite{" "}
               {role.charAt(0).toUpperCase() + role.slice(1)}
             </Button>
           )}
@@ -173,11 +269,11 @@ export default function UserManagementPage({
           <CardContent className="pt-4 flex flex-col md:flex-row md:items-center gap-4 justify-between">
             <p className="text-sm text-muted-foreground max-w-xl">
               Students belong to a <strong className="text-foreground">class</strong> first.
-              Prefer roster flow:{" "}
+              Import a CSV with columns name, email, roll number. Or use{" "}
               <Link to="/classes" className="text-primary underline">
-                Classes → Manage students
+                Classes
               </Link>
-              . Unassigned students will not auto-enroll into course offerings.
+              .
             </p>
             <div className="w-full md:w-64 space-y-1">
               <Select value={filterValue} onValueChange={setClassFilter}>
@@ -220,9 +316,57 @@ export default function UserManagementPage({
           editingUser={editingUser}
           role={role}
           defaultBatchId={defaultBatchId}
-          onSuccess={fetchUsers}
+          onSuccess={(created) => {
+            fetchUsers();
+            if (created?.email && created.password) setCreatedLogin(created);
+          }}
         />
       )}
+
+      <Dialog open={Boolean(createdLogin)} onOpenChange={(open) => !open && setCreatedLogin(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Share this login</DialogTitle>
+            <DialogDescription>
+              Copy the password now. We will not show it again.
+            </DialogDescription>
+          </DialogHeader>
+          {createdLogin && (
+            <div className="space-y-2 rounded-lg border bg-muted/40 p-4 text-sm">
+              <p>
+                <span className="text-muted-foreground">Name: </span>
+                {createdLogin.name}
+              </p>
+              <p>
+                <span className="text-muted-foreground">Email: </span>
+                {createdLogin.email}
+              </p>
+              <p>
+                <span className="text-muted-foreground">Password: </span>
+                <span className="font-mono">{createdLogin.password}</span>
+              </p>
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (!createdLogin) return;
+                void navigator.clipboard.writeText(
+                  `${createdLogin.email}\n${createdLogin.password}`
+                );
+                toast.success("Copied");
+              }}
+            >
+              Copy
+            </Button>
+            <Button type="button" onClick={() => setCreatedLogin(null)}>
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <CustomAlert
         handleDelete={handleDelete}

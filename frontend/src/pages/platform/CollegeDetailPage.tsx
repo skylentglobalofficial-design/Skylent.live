@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   Plus,
+  Briefcase,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -72,6 +73,32 @@ type ActivityRow = {
   user?: { name?: string; email?: string; role?: string };
 };
 
+type InspectCourse = {
+  id: string;
+  title: string;
+  status: string;
+  mode: string;
+  batch?: { name?: string } | null;
+  subject?: { name?: string; code?: string } | null;
+  semester?: { name?: string } | null;
+  _count?: { enrollments?: number; contentSections?: number };
+  enrollments?: Array<{
+    id: string;
+    student?: { name?: string; email?: string; enrollmentNo?: string | null };
+  }>;
+};
+
+type InspectDrive = {
+  id: string;
+  title: string;
+  driveDate: string;
+  lastApplyDate: string;
+  ctc?: string | null;
+  company?: { name?: string } | null;
+  jobRoles?: Array<{ title: string; openings: number }>;
+  _count?: { applications?: number };
+};
+
 export default function CollegeDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -99,6 +126,10 @@ export default function CollegeDetailPage() {
     password: "",
     role: "ORG_ADMIN",
   });
+  const [inspectLoading, setInspectLoading] = useState(false);
+  const [inspectCourses, setInspectCourses] = useState<InspectCourse[]>([]);
+  const [inspectDrives, setInspectDrives] = useState<InspectDrive[]>([]);
+  const [openCourseId, setOpenCourseId] = useState<string | null>(null);
 
   const loadCollege = useCallback(async () => {
     try {
@@ -152,6 +183,22 @@ export default function CollegeDetailPage() {
     }
   }, [college?.id]);
 
+  const loadInspect = useCallback(async () => {
+    if (!college?.id) return;
+    try {
+      setInspectLoading(true);
+      const res = await api.get(`/organizations/${college.id}/inspect`);
+      setInspectCourses(res.data?.courseOfferings || []);
+      setInspectDrives(res.data?.placementDrives || []);
+    } catch {
+      toast.error("Failed to load courses and campus drives");
+      setInspectCourses([]);
+      setInspectDrives([]);
+    } finally {
+      setInspectLoading(false);
+    }
+  }, [college?.id]);
+
   const loadActivity = useCallback(async () => {
     if (!college?.id) return;
     try {
@@ -172,7 +219,8 @@ export default function CollegeDetailPage() {
     if (tab === "users") loadUsers();
     if (tab === "billing") loadBilling();
     if (tab === "activity") loadActivity();
-  }, [tab, college?.id, loadUsers, loadBilling, loadActivity]);
+    if (tab === "courses" || tab === "drives") loadInspect();
+  }, [tab, college?.id, loadUsers, loadBilling, loadActivity, loadInspect]);
 
   const openFeatures = async (person: TenantUser) => {
     setFeatureUser(person);
@@ -325,6 +373,8 @@ export default function CollegeDetailPage() {
         <TabsList className="flex h-auto flex-wrap gap-1">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="users">Users & roles</TabsTrigger>
+          <TabsTrigger value="courses">Courses & enrollments</TabsTrigger>
+          <TabsTrigger value="drives">Campus drives</TabsTrigger>
           <TabsTrigger value="activity">Activity</TabsTrigger>
           <TabsTrigger value="billing">Fees & billing</TabsTrigger>
         </TabsList>
@@ -486,6 +536,139 @@ export default function CollegeDetailPage() {
                   )}
                 </TableBody>
               </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="courses" className="mt-6 space-y-4">
+          <div>
+            <h2 className="text-xl font-semibold">Courses and who is enrolled</h2>
+            <p className="text-sm text-muted-foreground">
+              Every course in this college, with the student list for each one.
+            </p>
+          </div>
+          {inspectLoading ? (
+            <p className="text-sm text-muted-foreground">Loading courses…</p>
+          ) : inspectCourses.length === 0 ? (
+            <Card>
+              <CardContent className="py-10 text-center text-sm text-muted-foreground">
+                No courses in this college yet.
+              </CardContent>
+            </Card>
+          ) : (
+            inspectCourses.map((course) => {
+              const open = openCourseId === course.id;
+              return (
+                <Card key={course.id}>
+                  <CardHeader className="pb-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <CardTitle className="text-lg">
+                          {course.subject?.name || course.title}
+                        </CardTitle>
+                        <CardDescription>
+                          {course.batch?.name || "No class"} · {course.semester?.name || "No term"} ·{" "}
+                          {course.mode}
+                        </CardDescription>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline">{course.status}</Badge>
+                        <Badge variant="secondary">
+                          {course._count?.enrollments ?? 0} enrolled
+                        </Badge>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setOpenCourseId(open ? null : course.id)}
+                        >
+                          {open ? "Hide students" : "Show students"}
+                        </Button>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  {open && (
+                    <CardContent>
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Name</TableHead>
+                            <TableHead>Roll no</TableHead>
+                            <TableHead>Email</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {(course.enrollments || []).length === 0 ? (
+                            <TableRow>
+                              <TableCell colSpan={3} className="text-muted-foreground">
+                                No students enrolled in this course.
+                              </TableCell>
+                            </TableRow>
+                          ) : (
+                            (course.enrollments || []).map((row) => (
+                              <TableRow key={row.id}>
+                                <TableCell className="font-medium">
+                                  {row.student?.name || "—"}
+                                </TableCell>
+                                <TableCell>{row.student?.enrollmentNo || "—"}</TableCell>
+                                <TableCell className="text-muted-foreground">
+                                  {row.student?.email || "—"}
+                                </TableCell>
+                              </TableRow>
+                            ))
+                          )}
+                        </TableBody>
+                      </Table>
+                    </CardContent>
+                  )}
+                </Card>
+              );
+            })
+          )}
+        </TabsContent>
+
+        <TabsContent value="drives" className="mt-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <Briefcase className="h-5 w-5 text-muted-foreground" />
+            <h2 className="text-xl font-semibold">Campus drives</h2>
+          </div>
+          <Card>
+            <CardContent className="pt-6">
+              {inspectLoading ? (
+                <p className="text-sm text-muted-foreground">Loading drives…</p>
+              ) : inspectDrives.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  No campus drives for this college yet.
+                </p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Drive</TableHead>
+                      <TableHead>Company</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Roles</TableHead>
+                      <TableHead>Applications</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {inspectDrives.map((drive) => (
+                      <TableRow key={drive.id}>
+                        <TableCell className="font-medium">{drive.title}</TableCell>
+                        <TableCell>{drive.company?.name || "—"}</TableCell>
+                        <TableCell>
+                          {drive.driveDate
+                            ? new Date(drive.driveDate).toLocaleDateString("en-IN")
+                            : "—"}
+                        </TableCell>
+                        <TableCell>
+                          {(drive.jobRoles || []).map((r) => r.title).join(", ") || "—"}
+                        </TableCell>
+                        <TableCell>{drive._count?.applications ?? 0}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

@@ -9,6 +9,8 @@ import {
   ExternalLink,
   FileText,
   GraduationCap,
+  ListTree,
+  PlayCircle,
   Users,
 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -112,6 +114,7 @@ type AssessmentComponent = {
 };
 
 const TABS = [
+  "syllabus",
   "students",
   "materials",
   "assignments",
@@ -123,6 +126,44 @@ type TabId = (typeof TABS)[number];
 
 function getId(item?: { id?: string; _id?: string } | null) {
   return item?._id || item?.id || "";
+}
+
+type SyllabusRow = {
+  id: string;
+  title: string;
+  kind: "Video" | "Notes" | "Quiz" | "Assignment" | "Link" | "Item";
+};
+
+function itemTypeLabel(type?: string): SyllabusRow["kind"] {
+  const value = String(type || "").toUpperCase();
+  if (value === "VIDEO") return "Video";
+  if (value === "FILE" || value === "PDF" || value === "PPT" || value === "TEXT") return "Notes";
+  if (value === "QUIZ" || value === "EXAM") return "Quiz";
+  if (value === "ASSIGNMENT") return "Assignment";
+  if (value === "LINK") return "Link";
+  return "Item";
+}
+
+function itemTypeIcon(kind: SyllabusRow["kind"]) {
+  if (kind === "Video") return PlayCircle;
+  if (kind === "Notes") return FileText;
+  if (kind === "Quiz") return GraduationCap;
+  if (kind === "Assignment") return ClipboardList;
+  if (kind === "Link") return ExternalLink;
+  return BookOpen;
+}
+
+function SyllabusItemRow({ item }: { item: SyllabusRow }) {
+  const Icon = itemTypeIcon(item.kind);
+  return (
+    <li className="flex items-center gap-2 rounded-lg bg-muted/40 px-3 py-2 text-sm">
+      <Icon className="h-4 w-4 shrink-0 text-[#ff6545]" />
+      <span className="font-medium">{item.title}</span>
+      <Badge variant="outline" className="text-[10px]">
+        {item.kind}
+      </Badge>
+    </li>
+  );
 }
 
 function isTab(value: string | null): value is TabId {
@@ -146,14 +187,14 @@ export default function MyCourses() {
   const selectedId = searchParams.get("course") || "";
   const activeTab: TabId = isTab(searchParams.get("tab"))
     ? (searchParams.get("tab") as TabId)
-    : "students";
+    : "syllabus";
 
   const selected = useMemo(
     () => offerings.find((item) => getId(item) === selectedId),
     [offerings, selectedId]
   );
 
-  const openCourse = (id: string, tab: TabId = "students") => {
+  const openCourse = (id: string, tab: TabId = "syllabus") => {
     setSearchParams({ course: id, tab });
   };
 
@@ -210,6 +251,25 @@ export default function MyCourses() {
             `/course-offerings/${selectedId}/enrollments`
           );
           if (!cancelled) setStudents(Array.isArray(data) ? data : []);
+          return;
+        }
+
+        if (activeTab === "syllabus") {
+          const [contentRes, assignmentRes, examRes] = await Promise.all([
+            api.get(`/course-offerings/${selectedId}/content`),
+            api.get(`/assignments?courseOfferingId=${selectedId}`),
+            api.get("/exams"),
+          ]);
+          if (cancelled) return;
+          setSections(contentRes.data?.contentSections || []);
+          setAssignments(Array.isArray(assignmentRes.data) ? assignmentRes.data : []);
+          const examList = Array.isArray(examRes.data) ? examRes.data : [];
+          setExams(
+            examList.filter((exam: Exam) => {
+              const oid = exam.courseOfferingId || getId(exam.courseOffering) || "";
+              return oid === selectedId;
+            })
+          );
           return;
         }
 
@@ -320,6 +380,10 @@ export default function MyCourses() {
 
         <Tabs value={activeTab} onValueChange={setTab} className="gap-4">
           <TabsList className="h-auto w-full flex-wrap justify-start gap-1 bg-muted/80 p-1">
+            <TabsTrigger value="syllabus" className="gap-1.5">
+              <ListTree className="h-3.5 w-3.5" />
+              Syllabus
+            </TabsTrigger>
             <TabsTrigger value="students" className="gap-1.5">
               <Users className="h-3.5 w-3.5" />
               Students
@@ -345,6 +409,34 @@ export default function MyCourses() {
               Marks
             </TabsTrigger>
           </TabsList>
+
+          <TabsContent value="syllabus" className="mt-0 space-y-4">
+            <TabToolbar
+              title="Syllabus"
+              description="Modules in order. Video, notes, quiz and assignment sit in this list."
+              actionLabel="Edit materials"
+              actionTo={toolHref("/lms/materials")}
+            />
+            <Card>
+              <CardContent className="pt-6">
+                {loadingTab ? (
+                  <p className="text-sm text-muted-foreground">Loading syllabus…</p>
+                ) : sections.length === 0 && assignments.length === 0 && exams.length === 0 ? (
+                  <EmptyState
+                    message="Nothing in this syllabus yet. Add a module, then video, notes, quiz or assignment."
+                    ctaLabel="Add module"
+                    ctaTo={toolHref("/lms/materials")}
+                  />
+                ) : (
+                  <SyllabusList
+                    sections={sections}
+                    exams={exams}
+                    assignments={assignments}
+                  />
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
 
           <TabsContent value="students" className="mt-0">
             <Card>
@@ -691,13 +783,96 @@ export default function MyCourses() {
                 subjectCode={offering.subject?.code}
                 badge={offering.status || "ACTIVE"}
                 badgeVariant="outline"
-                onClick={() => openCourse(id, "students")}
+                ctaLabel="Open syllabus"
+                onClick={() => openCourse(id, "syllabus")}
               />
             );
           })}
         </div>
       )}
     </div>
+  );
+}
+
+function SyllabusList({
+  sections,
+  exams,
+  assignments,
+}: {
+  sections: ContentSection[];
+  exams: Exam[];
+  assignments: Assignment[];
+}) {
+  const usedTitles = new Set(
+    sections.flatMap((section) =>
+      (section.items || []).map((item) =>
+        String(item.title || item.video?.title || "")
+          .trim()
+          .toLowerCase()
+      )
+    )
+  );
+
+  const leftoverQuizzes: SyllabusRow[] = exams
+    .filter((exam) => !usedTitles.has(exam.title.trim().toLowerCase()))
+    .map((exam) => ({
+      id: `quiz-${getId(exam)}`,
+      title: exam.title,
+      kind: "Quiz" as const,
+    }));
+  const leftoverAssignments: SyllabusRow[] = assignments
+    .filter((assignment) => !usedTitles.has(assignment.title.trim().toLowerCase()))
+    .map((assignment) => ({
+      id: `assignment-${getId(assignment)}`,
+      title: assignment.title,
+      kind: "Assignment" as const,
+    }));
+
+  const modules =
+    sections.length > 0
+      ? sections.map((section, index) => {
+          const rows: SyllabusRow[] = (section.items || []).map((item) => ({
+            id: getId(item) || `${index}-${item.title}`,
+            title: item.title || item.video?.title || "Item",
+            kind: itemTypeLabel(item.type),
+          }));
+          if (index === sections.length - 1) {
+            rows.push(...leftoverQuizzes, ...leftoverAssignments);
+          }
+          return {
+            id: getId(section) || `module-${index}`,
+            title: section.title,
+            rows,
+          };
+        })
+      : [
+          {
+            id: "module-1",
+            title: "Module 1",
+            rows: [...leftoverQuizzes, ...leftoverAssignments],
+          },
+        ];
+
+  return (
+    <ol className="space-y-5">
+      {modules.map((module, index) => (
+        <li key={module.id} className="rounded-xl border p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Module {index + 1}
+          </p>
+          <p className="mt-1 font-medium">{module.title}</p>
+          <ul className="mt-3 space-y-2">
+            {module.rows.length === 0 ? (
+              <li className="text-sm text-muted-foreground">
+                No video, notes, quiz or assignment in this module yet.
+              </li>
+            ) : (
+              module.rows.map((item) => <SyllabusItemRow key={item.id} item={item} />)
+            )}
+          </ul>
+        </li>
+      ))}
+    </ol>
   );
 }
 

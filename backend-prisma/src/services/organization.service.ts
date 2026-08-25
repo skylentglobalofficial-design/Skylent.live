@@ -260,3 +260,54 @@ export async function getOrganizationBySlug(slug: string) {
     recentActivity,
   };
 }
+
+export async function inspectOrganization(id: string) {
+  const organization = await prisma.organization.findUnique({
+    where: { id },
+    select: { id: true, name: true, slug: true },
+  });
+  if (!organization) throw ApiError.notFound("Organization not found");
+
+  const [courseOfferings, placementDrives] = await Promise.all([
+    prisma.courseOffering.findMany({
+      where: { organizationId: id },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        mode: true,
+        batch: { select: { name: true } },
+        subject: { select: { name: true, code: true } },
+        semester: { select: { name: true } },
+        _count: { select: { enrollments: true, contentSections: true } },
+        enrollments: {
+          orderBy: { student: { name: "asc" } },
+          take: 80,
+          select: {
+            id: true,
+            student: {
+              select: { name: true, email: true, enrollmentNo: true },
+            },
+          },
+        },
+      },
+    }),
+    prisma.placementDrive.findMany({
+      where: { organizationId: id },
+      orderBy: { driveDate: "desc" },
+      select: {
+        id: true,
+        title: true,
+        driveDate: true,
+        lastApplyDate: true,
+        ctc: true,
+        company: { select: { name: true } },
+        jobRoles: { select: { title: true, openings: true } },
+        _count: { select: { applications: true } },
+      },
+    }),
+  ]);
+
+  return { organization, courseOfferings, placementDrives };
+}

@@ -23,7 +23,7 @@ export type FormType = "login" | "create" | "update";
 interface Props {
   type: FormType;
   initialData?: user | null;
-  onSuccess?: () => void;
+  onSuccess?: (created?: { name: string; email: string; password: string }) => void;
   role?: UserRole;
   /** Pre-fill class when creating a student */
   defaultBatchId?: string;
@@ -84,6 +84,7 @@ const UniversalUserForm = ({
   const [loading, setLoading] = useState(true);
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [subjects, setSubjects] = useState<subject[]>([]);
+  const [showPassword, setShowPassword] = useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(createSchema(type)),
@@ -179,8 +180,12 @@ const UniversalUserForm = ({
           role: toApiRole(data.role || role),
           batchId: data.classId || undefined,
         });
-        toast.success("Account created successfully!");
-        if (onSuccess) onSuccess();
+        toast.success("Invite sent");
+        onSuccess?.({
+          name: String(data.name || ""),
+          email: data.email,
+          password: data.password,
+        });
       } else if (type === "update" && initialData?._id) {
         await api.put(`/users/${initialData._id}`, {
           name: data.name,
@@ -280,10 +285,26 @@ const UniversalUserForm = ({
               control={form.control}
               name="password"
               label="Password"
-              type="password"
+              type={type === "create" && showPassword ? "text" : "password"}
               placeholder={isUpdate ? "New Password (Optional)" : "Password"}
               disabled={pending}
             />
+            {type === "create" && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2"
+                onClick={() => {
+                  const next = `Skylent${Math.random().toString(36).slice(2, 8)}!`;
+                  form.setValue("password", next, { shouldValidate: true });
+                  form.setValue("confirmPassword", next, { shouldValidate: true });
+                  setShowPassword(true);
+                }}
+              >
+                Generate password
+              </Button>
+            )}
           </div>
           {type === "create" && (
             <div className="col-span-2">
@@ -291,7 +312,7 @@ const UniversalUserForm = ({
                 control={form.control}
                 name="confirmPassword"
                 label="Confirm Password"
-                type="password"
+                type={showPassword ? "text" : "password"}
                 placeholder={"Confirm Password"}
                 disabled={pending}
               />
@@ -304,7 +325,7 @@ const UniversalUserForm = ({
                 : type === "login"
                 ? "Sign In"
                 : type === "create"
-                ? "Create Account"
+                ? "Send invite"
                 : "Save Changes"}
             </Button>
           </div>

@@ -14,20 +14,18 @@ const UserDialog = ({
   open: boolean;
   editingUser: user | null;
   role: UserRole;
-  onSuccess?: () => void;
+  onSuccess?: (created?: { name: string; email: string; password: string }) => void;
   /** Pre-select class when adding a student (e.g. from class filter). */
   defaultBatchId?: string;
 }) => {
   const roleLabel = role.charAt(0).toUpperCase() + role.slice(1);
-  const title = editingUser ? `Update ${roleLabel}` : `Add ${roleLabel}`;
+  const title = editingUser ? `Update ${roleLabel}` : `Invite ${roleLabel}`;
   const description = editingUser
     ? "Update account details"
-    : role === "student"
-      ? "Create a student account and assign them to a class."
-      : `Add a new ${role} account.`;
-  const onSuccessPlus = () => {
+    : "Enter name, email and a password. We will show the password so you can share it.";
+  const onSuccessPlus = (created?: { name: string; email: string; password: string }) => {
     setOpen(false);
-    onSuccess?.();
+    onSuccess?.(created);
   };
   return (
     <Modal
