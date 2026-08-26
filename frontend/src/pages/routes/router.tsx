@@ -55,6 +55,8 @@ import VirtualLabs from "@/pages/lms/VirtualLabs";
 import ProgramLearn from "@/pages/lms/ProgramLearn";
 import SkylentWalletPage from "@/pages/account/Wallet";
 import ResumeBuilderPage from "@/pages/account/ResumeBuilder";
+import WalletEbookPage from "@/pages/account/WalletEbook";
+import WalletPromptsPage from "@/pages/account/WalletPrompts";
 import PlatformWallet from "@/pages/platform/PlatformWallet";
 import PurchaseHistory from "@/pages/account/PurchaseHistory";
 import LearnerSettings from "@/pages/account/LearnerSettings";
@@ -228,6 +230,14 @@ export const router = createBrowserRouter([
           {
             path: "account/wallet/resume",
             element: <ResumeBuilderPage />,
+          },
+          {
+            path: "account/wallet/ebook",
+            element: <WalletEbookPage />,
+          },
+          {
+            path: "account/wallet/prompts",
+            element: <WalletPromptsPage />,
           },
           {
             path: "account/purchases",

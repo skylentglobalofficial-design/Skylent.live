@@ -128,8 +128,6 @@ export default function LearnerWalletBoard() {
   const [note, setNote] = useState("");
   const [activeReward, setActiveReward] = useState<RewardKey | null>(null);
   const [changeMentorDate, setChangeMentorDate] = useState(false);
-  const [ebook, setEbook] = useState<any>(null);
-  const [prompts, setPrompts] = useState<any>(null);
 
   const load = async () => {
     try {
@@ -166,12 +164,12 @@ export default function LearnerWalletBoard() {
         return;
       }
       if (reward.key === "EBOOK") {
-        const { data } = await api.get("/wallet/ebook");
-        setEbook(data);
+        navigate("/account/wallet/ebook");
+        return;
       }
       if (reward.key === "PROMPT_SHEET") {
-        const { data } = await api.get("/wallet/prompts");
-        setPrompts(data);
+        navigate("/account/wallet/prompts");
+        return;
       }
       setActiveReward(reward.key);
       if (reward.key === "MENTOR_SESSION") setChangeMentorDate(false);
@@ -612,46 +610,6 @@ export default function LearnerWalletBoard() {
               </Button>
             </div>
           )}
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={activeReward === "EBOOK"} onOpenChange={(open) => !open && setActiveReward(null)}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{ebook?.title || "Digital Marketing eBook"}</DialogTitle>
-            <DialogDescription>{ebook?.subtitle}</DialogDescription>
-          </DialogHeader>
-          <div className="max-h-[60vh] space-y-4 overflow-auto text-sm">
-            {(ebook?.chapters || []).map((chapter: { heading: string; body: string }) => (
-              <section key={chapter.heading}>
-                <h3 className="font-semibold">{chapter.heading}</h3>
-                <p className="mt-1 text-muted-foreground">{chapter.body}</p>
-              </section>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={activeReward === "PROMPT_SHEET"} onOpenChange={(open) => !open && setActiveReward(null)}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{prompts?.title || "AI Prompt Cheatsheet"}</DialogTitle>
-            <DialogDescription>{prompts?.subtitle}</DialogDescription>
-          </DialogHeader>
-          <div className="max-h-[60vh] space-y-4 overflow-auto text-sm">
-            {(prompts?.groups || []).map((group: { heading: string; prompts: string[] }) => (
-              <section key={group.heading}>
-                <h3 className="font-semibold">{group.heading}</h3>
-                <ul className="mt-2 space-y-2">
-                  {group.prompts.map((prompt) => (
-                    <li key={prompt} className="rounded-lg border bg-muted/30 p-3 whitespace-pre-wrap">
-                      {prompt}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
         </DialogContent>
       </Dialog>
 
