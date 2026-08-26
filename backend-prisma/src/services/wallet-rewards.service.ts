@@ -200,7 +200,7 @@ export async function getWalletDashboard(userId: string) {
         select: { data: true, updatedAt: true },
       }),
       prisma.mentorSlot.findFirst({
-        where: { bookedById: userId },
+        where: { bookedById: userId, startsAt: { gt: new Date() } },
         orderBy: { startsAt: "asc" },
       }),
       prisma.mentorSlot.findMany({
@@ -573,21 +573,32 @@ export async function bookMentorSlot(userId: string, slotId: string) {
   const existing = await prisma.mentorSlot.findFirst({
     where: { bookedById: userId, startsAt: { gt: new Date() } },
   });
-  if (existing) {
-    throw ApiError.conflict("You already have a mentor session booked");
+  if (existing?.id === slotId) {
+    return existing;
   }
 
   const slot = await prisma.mentorSlot.findUnique({ where: { id: slotId } });
-  if (!slot || !slot.isPublished || slot.bookedById) {
+  if (!slot || !slot.isPublished) {
+    throw ApiError.badRequest("That date is not available. Pick another slot.");
+  }
+  if (slot.bookedById && slot.bookedById !== userId) {
     throw ApiError.badRequest("That date is not available. Pick another slot.");
   }
   if (slot.startsAt <= new Date()) {
     throw ApiError.badRequest("That slot has passed");
   }
 
-  const booked = await prisma.mentorSlot.update({
-    where: { id: slot.id },
-    data: { bookedById: userId, bookedAt: new Date() },
+  const booked = await prisma.$transaction(async (tx) => {
+    if (existing && existing.id !== slotId) {
+      await tx.mentorSlot.update({
+        where: { id: existing.id },
+        data: { bookedById: null, bookedAt: null },
+      });
+    }
+    return tx.mentorSlot.update({
+      where: { id: slot.id },
+      data: { bookedById: userId, bookedAt: new Date() },
+    });
   });
 
   const user = await prisma.user.findUnique({

@@ -127,6 +127,7 @@ export default function LearnerWalletBoard() {
   const [proofUrl, setProofUrl] = useState("");
   const [note, setNote] = useState("");
   const [activeReward, setActiveReward] = useState<RewardKey | null>(null);
+  const [changeMentorDate, setChangeMentorDate] = useState(false);
   const [ebook, setEbook] = useState<any>(null);
   const [prompts, setPrompts] = useState<any>(null);
 
@@ -173,6 +174,7 @@ export default function LearnerWalletBoard() {
         setPrompts(data);
       }
       setActiveReward(reward.key);
+      if (reward.key === "MENTOR_SESSION") setChangeMentorDate(false);
     } catch (error: any) {
       toast.error(error?.response?.data?.message || "Could not unlock this yet");
     } finally {
@@ -225,8 +227,15 @@ export default function LearnerWalletBoard() {
       setBusy(true);
       await api.post(`/wallet/mentor-slots/${id}/book`);
       toast.success("Session booked. We emailed the meeting link.");
+      setChangeMentorDate(false);
       await load();
     } catch (error: any) {
+      if (error?.response?.status === 409) {
+        toast.success("You already have a session booked");
+        setChangeMentorDate(false);
+        await load();
+        return;
+      }
       toast.error(error?.response?.data?.message || "Could not book that slot");
     } finally {
       setBusy(false);
@@ -654,20 +663,33 @@ export default function LearnerWalletBoard() {
               Pick one of our scheduled dates. We email the meeting link to you.
             </DialogDescription>
           </DialogHeader>
-          {wallet.mentorBooking ? (
-            <div className="space-y-2 rounded-xl border p-4 text-sm">
+          {wallet.mentorBooking && !changeMentorDate ? (
+            <div className="space-y-3 rounded-xl border p-4 text-sm">
+              <p className="font-medium text-emerald-500">This session is booked</p>
               <p className="font-medium">
                 {new Date(wallet.mentorBooking.startsAt).toLocaleString("en-IN", {
                   dateStyle: "full",
                   timeStyle: "short",
-                })}
+                })}{" "}
+                IST
               </p>
-              <a className="text-[#ff6545] underline" href={wallet.mentorBooking.meetingUrl} target="_blank" rel="noreferrer">
-                Open meeting link
-              </a>
+              {wallet.mentorBooking.meetingUrl ? (
+                <a className="text-[#ff6545] underline" href={wallet.mentorBooking.meetingUrl} target="_blank" rel="noreferrer">
+                  Open meeting link
+                </a>
+              ) : null}
+              <p className="text-xs text-muted-foreground">
+                We also send this link to your email. Join 2–3 minutes early.
+              </p>
+              <Button variant="outline" size="sm" onClick={() => setChangeMentorDate(true)}>
+                Change date
+              </Button>
             </div>
           ) : (
             <div className="space-y-2">
+              {wallet.mentorBooking && (
+                <p className="text-xs text-muted-foreground">Pick a new date. Your current booking will move.</p>
+              )}
               {(wallet.openSlots || []).length === 0 && (
                 <p className="text-sm text-muted-foreground">No open dates yet. Check back soon.</p>
               )}
