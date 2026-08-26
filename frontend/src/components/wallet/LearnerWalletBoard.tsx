@@ -203,12 +203,14 @@ export default function LearnerWalletBoard() {
 
   const uploadResume = async (file: File) => {
     try {
+      if (file.size > 2.5 * 1024 * 1024) {
+        toast.error("Please upload a PDF or Word file under 2.5 MB");
+        return;
+      }
       setBusy(true);
       const body = new FormData();
       body.append("file", file);
-      await api.post("/wallet/resume-review", body, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      await api.post("/wallet/resume-review", body);
       toast.success("Resume received. Our experts will review it by hand.");
       await load();
     } catch (error: any) {

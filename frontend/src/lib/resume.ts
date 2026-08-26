@@ -216,27 +216,26 @@ export function resumeToHtml(data: ResumeData) {
 </html>`;
 }
 
-export function downloadResume(data: ResumeData) {
-  const html = resumeToHtml(data);
-  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const popup = window.open(url, "_blank", "noopener,noreferrer,width=900,height=1100");
-  if (popup) {
-    const timer = window.setInterval(() => {
-      if (popup.document.readyState === "complete") {
-        window.clearInterval(timer);
-        popup.focus();
-        popup.print();
-      }
-    }, 200);
-    window.setTimeout(() => window.clearInterval(timer), 4000);
-  } else {
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${(data.name || "resume").replace(/\s+/g, "-").toLowerCase()}.html`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+export async function downloadResume(data: ResumeData) {
+  const { getAuthToken, resolveApiBase } = await import("@/lib/api");
+  const res = await fetch(`${resolveApiBase()}/wallet/resume/pdf`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}),
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    throw new Error("Could not build the PDF");
   }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${(data.name || "resume").replace(/\s+/g, "-").toLowerCase()}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }

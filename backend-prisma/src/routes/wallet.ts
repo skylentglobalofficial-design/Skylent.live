@@ -30,7 +30,7 @@ import {
 const router = Router();
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024 },
+  limits: { fileSize: 2.5 * 1024 * 1024 },
 });
 
 const learner = [UserRole.OPEN_STUDENT, UserRole.STUDENT, UserRole.SUPER_ADMIN] as const;
@@ -188,6 +188,28 @@ router.put(
     try {
       const data = await saveResumeProfile(req.user!.id, req.body);
       res.json({ status: "success", data });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  "/resume/pdf",
+  authenticate,
+  requireRole(...learner),
+  async (req, res, next) => {
+    try {
+      await getResumeProfile(req.user!.id);
+      const { buildResumePdf } = await import("../lib/resume-pdf.js");
+      const bytes = await buildResumePdf(req.body || {});
+      const filename = `${String(req.body?.name || "resume")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "") || "resume"}.pdf`;
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      res.send(Buffer.from(bytes));
     } catch (error) {
       next(error);
     }

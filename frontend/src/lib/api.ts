@@ -10,7 +10,7 @@ export function getAuthToken() {
 
 /** Download a certificate PDF with auth (returns blob URL; caller should revoke). */
 export async function downloadCertificatePdf(certificateId: string, filename?: string) {
-  const base = import.meta.env.VITE_API_BASE_URL || "http://localhost:5001/api";
+  const base = resolveApiBase();
   const token = getAuthToken();
   const res = await fetch(`${base}/certificates/${certificateId}/download`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -87,8 +87,19 @@ export function toApiRole(role?: string) {
   }
 }
 
+/** Production should call same-origin /api (www.skylent.live/api) so CORS is not needed. */
+export function resolveApiBase() {
+  const raw = String(import.meta.env.VITE_API_BASE_URL || "").trim().replace(/\/$/, "");
+  if (raw.includes("skylent-personal-lms.vercel.app")) {
+    return "/api";
+  }
+  if (raw) return raw;
+  if (import.meta.env.DEV) return "http://localhost:5001/api";
+  return "/api";
+}
+
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:5001/api",
+  baseURL: resolveApiBase(),
 });
 
 api.interceptors.request.use((config) => {

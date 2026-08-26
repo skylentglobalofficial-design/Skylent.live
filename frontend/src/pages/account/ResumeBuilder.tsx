@@ -58,8 +58,12 @@ export default function ResumeBuilderPage() {
     } catch {
       /* still allow download */
     }
-    downloadResume(data);
-    toast.success("Print dialog opened. Choose Save as PDF to download.");
+    try {
+      await downloadResume(data);
+      toast.success("PDF downloaded");
+    } catch {
+      toast.error("Could not download PDF");
+    }
   };
 
   if (loading) {

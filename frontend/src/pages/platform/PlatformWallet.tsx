@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api, getAuthToken } from "@/lib/api";
+import { api, getAuthToken, resolveApiBase } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -98,7 +98,7 @@ export default function PlatformWallet() {
 
   const openResumeFile = async (id: string) => {
     try {
-      const base = import.meta.env.VITE_API_BASE_URL || "http://localhost:5001/api";
+      const base = resolveApiBase();
       const token = getAuthToken();
       const res = await fetch(`${base}/wallet/admin/resume-reviews/${id}/file`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
