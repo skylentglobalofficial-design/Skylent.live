@@ -20,7 +20,7 @@ import {
   WALLET_EARN_ACTIONS,
   WALLET_REWARDS,
 } from "../lib/wallet-catalog.js";
-import { getOrCreateWallet } from "./wallet.service.js";
+import { getOrCreateWallet, unlockWalletCredits } from "./wallet.service.js";
 
 const UPLOAD_DIR = path.join(process.cwd(), "uploads", "wallet");
 const LEARNER_ROLES_NOTE = "open learners and students";
@@ -132,8 +132,44 @@ export async function applyReferralCode(userId: string, rawCode?: string | null)
   });
 }
 
+/** If a paid webinar has already started and credits are still locked, release them. */
+export async function releaseDueLockedCredits(userId: string) {
+  const due = await prisma.webinarRegistration.findMany({
+    where: {
+      userId,
+      paidAt: { not: null },
+      creditsUnlockedAt: null,
+      webinar: { startsAt: { lte: new Date() } },
+    },
+    select: {
+      id: true,
+      amountInr: true,
+      webinar: { select: { title: true } },
+    },
+  });
+
+  for (const row of due) {
+    const wallet = await prisma.wallet.findUnique({ where: { userId } });
+    const amount = Math.min(row.amountInr, wallet?.lockedCredits ?? 0);
+    if (amount > 0) {
+      await unlockWalletCredits({
+        userId,
+        amount,
+        referenceType: "webinar",
+        referenceId: row.id,
+        note: `Credits unlocked after ${row.webinar.title}`,
+      });
+    }
+    await prisma.webinarRegistration.update({
+      where: { id: row.id },
+      data: { creditsUnlockedAt: new Date() },
+    });
+  }
+}
+
 export async function getWalletDashboard(userId: string) {
   await ensureDefaultMentorSlots();
+  await releaseDueLockedCredits(userId);
   const wallet = await getOrCreateWallet(userId);
   const referralCode = await ensureReferralCode(userId);
 
@@ -186,7 +222,7 @@ export async function getWalletDashboard(userId: string) {
   const unlockedKeys = new Set(redemptions.map((row) => row.rewardKey));
   const nextReward =
     WALLET_REWARDS.find((reward) => !unlockedKeys.has(reward.key)) || WALLET_REWARDS[0];
-  const total = wallet.balanceCredits;
+  const spendable = wallet.unlockedCredits;
   const webinarUnlocks = ledger.filter(
     (row) => row.type === WalletTxnType.UNLOCK && row.referenceType === "webinar"
   );
@@ -200,6 +236,7 @@ export async function getWalletDashboard(userId: string) {
     rewards: WALLET_REWARDS.map((reward) => ({
       ...reward,
       unlocked: unlockedKeys.has(reward.key),
+      canUnlock: wallet.unlockedCredits >= reward.credits,
     })),
     earnActions: WALLET_EARN_ACTIONS,
     claims,
@@ -210,8 +247,8 @@ export async function getWalletDashboard(userId: string) {
     openSlots: unlockedKeys.has(WalletRewardKey.MENTOR_SESSION) ? openSlots : [],
     nextMilestone: {
       ...nextReward,
-      progress: Math.min(total, nextReward.credits),
-      remaining: Math.max(0, nextReward.credits - total),
+      progress: Math.min(spendable, nextReward.credits),
+      remaining: Math.max(0, nextReward.credits - spendable),
     },
     progress: {
       webinarAttended: webinarUnlocks.length > 0,
@@ -234,6 +271,7 @@ export async function getWalletDashboard(userId: string) {
 export async function redeemReward(userId: string, rewardKey: WalletRewardKey) {
   const reward = rewardByKey(rewardKey);
   if (!reward) throw ApiError.badRequest("Unknown reward");
+  await releaseDueLockedCredits(userId);
 
   return prisma.$transaction(async (tx) => {
     const existing = await tx.walletRedemption.findUnique({
@@ -243,12 +281,12 @@ export async function redeemReward(userId: string, rewardKey: WalletRewardKey) {
 
     const wallet = await tx.wallet.findUnique({ where: { userId } });
     if (!wallet) throw ApiError.notFound("Wallet not found");
-    if (wallet.lockedCredits > 0 && wallet.unlockedCredits < reward.credits) {
-      throw ApiError.badRequest(
-        `You still have ${wallet.lockedCredits} locked credits. Attend your webinar to unlock them, then redeem.`
-      );
-    }
     if (wallet.unlockedCredits < reward.credits) {
+      if (wallet.lockedCredits > 0) {
+        throw ApiError.badRequest(
+          `You have ${wallet.unlockedCredits} available credits. ${wallet.lockedCredits} are still locked until the webinar is attended.`
+        );
+      }
       throw ApiError.badRequest(
         `You need ${reward.credits} available credits. You have ${wallet.unlockedCredits}.`
       );

@@ -44,6 +44,7 @@ type Reward = {
   credits: number;
   worthLabel: string;
   unlocked: boolean;
+  canUnlock?: boolean;
 };
 
 type Claim = {
@@ -261,6 +262,11 @@ export default function LearnerWalletBoard() {
             {wallet.balanceCredits}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">Your hard work is adding up!</p>
+          {wallet.lockedCredits > 0 && (
+            <p className="mt-2 text-xs text-orange-400">
+              {wallet.lockedCredits} credits stay locked until the webinar is attended. Only available credits unlock rewards.
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-4">
           <div
@@ -355,8 +361,17 @@ export default function LearnerWalletBoard() {
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-[#ff6545]">{reward.credits} credits</p>
-                  <Button size="sm" disabled={busy} onClick={() => void redeemThenOpen(reward)}>
-                    {reward.unlocked ? "Open" : "Unlock"}
+                  <Button
+                    size="sm"
+                    disabled={busy || (!reward.unlocked && !reward.canUnlock)}
+                    onClick={() => void redeemThenOpen(reward)}
+                    title={
+                      !reward.unlocked && !reward.canUnlock
+                        ? `Need ${reward.credits} available credits`
+                        : undefined
+                    }
+                  >
+                    {reward.unlocked ? "Open" : reward.canUnlock ? "Unlock" : "Need credits"}
                   </Button>
                 </div>
               </div>
