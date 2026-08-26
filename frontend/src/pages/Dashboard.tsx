@@ -103,7 +103,7 @@ export default function Dashboard() {
     fetchDashboardData();
   }, [user]);
 
-  // Open learners: paid-only home (webinars + programs)
+  // Open learners: wallet dashboard (rewards, credits, earn actions)
   if (!authLoading && user && isOpenLearner) {
     return <OpenLearnerHome />;
   }
