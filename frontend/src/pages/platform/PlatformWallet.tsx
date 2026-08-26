@@ -130,7 +130,7 @@ export default function PlatformWallet() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Wallet review</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Approve LinkedIn posts, Google reviews and referrals. Read uploaded resumes by hand. Set mentor dates.
+          Approve LinkedIn posts and Google reviews, read uploaded resumes by hand, and manage mentor dates.
         </p>
       </div>
 
@@ -142,7 +142,7 @@ export default function PlatformWallet() {
 
       <Tabs defaultValue="claims">
         <TabsList>
-          <TabsTrigger value="claims">Earn requests</TabsTrigger>
+          <TabsTrigger value="claims">LinkedIn & Google</TabsTrigger>
           <TabsTrigger value="resumes">Resume reviews</TabsTrigger>
           <TabsTrigger value="slots">Mentor dates</TabsTrigger>
         </TabsList>
@@ -162,21 +162,26 @@ export default function PlatformWallet() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {claims.length === 0 && (
+                  {claims.filter((row) => row.kind === "LINKEDIN_POST" || row.kind === "GOOGLE_REVIEW")
+                    .length === 0 && (
                     <TableRow>
                       <TableCell colSpan={6} className="text-muted-foreground">
-                        Nothing to review.
+                        No LinkedIn posts or Google reviews waiting.
                       </TableCell>
                     </TableRow>
                   )}
-                  {claims.map((row) => (
+                  {claims
+                    .filter((row) => row.kind === "LINKEDIN_POST" || row.kind === "GOOGLE_REVIEW")
+                    .map((row) => (
                     <TableRow key={row.id}>
                       <TableCell>
                         <p className="font-medium">{row.user.name}</p>
                         <p className="text-xs text-muted-foreground">{row.user.email}</p>
                         {row.note && <p className="mt-1 text-xs">{row.note}</p>}
                       </TableCell>
-                      <TableCell>{row.kind.replace(/_/g, " ")}</TableCell>
+                      <TableCell>
+                        {row.kind === "LINKEDIN_POST" ? "LinkedIn post" : "Google review"}
+                      </TableCell>
                       <TableCell>
                         {row.proofUrl ? (
                           <a className="text-primary underline" href={row.proofUrl} target="_blank" rel="noreferrer">

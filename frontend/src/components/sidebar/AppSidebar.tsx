@@ -128,7 +128,7 @@ export const sidebardata: { sections: NavSection[] } = {
           icon: Activity,
         },
         {
-          title: "Wallet",
+          title: "Wallet review",
           url: "/platform/wallet",
           icon: Gift,
         },

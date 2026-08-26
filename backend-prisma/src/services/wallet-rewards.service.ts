@@ -335,6 +335,10 @@ export async function submitEarnClaim(input: {
   proofUrl?: string;
   note?: string;
 }) {
+  if (input.kind === WalletEarnKind.REFERRAL) {
+    throw ApiError.badRequest("Refer a friend is not open yet");
+  }
+
   if (input.kind !== WalletEarnKind.REFERRAL) {
     const approved = await prisma.walletEarnClaim.findFirst({
       where: {
@@ -363,6 +367,12 @@ export async function submitEarnClaim(input: {
     !input.proofUrl?.trim()
   ) {
     throw ApiError.badRequest("Paste the public link so our team can check it");
+  }
+  if (input.kind === WalletEarnKind.LINKEDIN_POST) {
+    const url = input.proofUrl!.trim().toLowerCase();
+    if (!url.includes("linkedin.com")) {
+      throw ApiError.badRequest("Paste a LinkedIn post link (linkedin.com)");
+    }
   }
 
   return prisma.walletEarnClaim.create({

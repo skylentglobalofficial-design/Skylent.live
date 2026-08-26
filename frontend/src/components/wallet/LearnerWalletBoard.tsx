@@ -4,7 +4,6 @@ import { toast } from "sonner";
 import {
   CalendarDays,
   CheckCircle2,
-  Copy,
   Gift,
   History,
   Linkedin,
@@ -247,6 +246,8 @@ export default function LearnerWalletBoard() {
   }
 
   const resumeReviewReward = wallet.rewards.find((r) => r.key === "RESUME_REVIEW");
+  const claimStatus = (kind: string) =>
+    wallet.claims.find((row) => row.kind === kind)?.status || "";
 
   return (
     <div className="space-y-6 p-4 sm:p-6 md:p-8">
@@ -403,7 +404,7 @@ export default function LearnerWalletBoard() {
               credits={99}
               done={wallet.progress.webinarAttended}
               action={
-                <Button asChild size="sm" variant="outline">
+                <Button asChild size="sm" className="shrink-0 bg-[#ff6545] text-white hover:bg-[#ed5638]">
                   <Link to="/lms/webinars">Go</Link>
                 </Button>
               }
@@ -411,11 +412,21 @@ export default function LearnerWalletBoard() {
             <EarnCard
               icon={Linkedin}
               title="Post on LinkedIn"
-              blurb="Share about Skylent. Our team reviews it."
+              blurb="Post about Skylent, then paste the post link. Our team checks it."
               credits={30}
+              done={claimStatus("LINKEDIN_POST") === "APPROVED"}
               action={
-                <Button size="sm" variant="outline" onClick={() => setEarnKind("LINKEDIN_POST")}>
-                  Submit post
+                <Button
+                  size="sm"
+                  className="shrink-0 bg-[#ff6545] text-white hover:bg-[#ed5638]"
+                  disabled={["PENDING", "APPROVED"].includes(claimStatus("LINKEDIN_POST"))}
+                  onClick={() => setEarnKind("LINKEDIN_POST")}
+                >
+                  {claimStatus("LINKEDIN_POST") === "APPROVED"
+                    ? "Done"
+                    : claimStatus("LINKEDIN_POST") === "PENDING"
+                      ? "In review"
+                      : "Submit link"}
                 </Button>
               }
             />
@@ -424,20 +435,30 @@ export default function LearnerWalletBoard() {
               title="Google Review"
               blurb="Leave a review. Our team confirms it."
               credits={20}
+              done={claimStatus("GOOGLE_REVIEW") === "APPROVED"}
               action={
-                <Button size="sm" variant="outline" onClick={() => setEarnKind("GOOGLE_REVIEW")}>
-                  Submit review
+                <Button
+                  size="sm"
+                  className="shrink-0 bg-[#ff6545] text-white hover:bg-[#ed5638]"
+                  disabled={["PENDING", "APPROVED"].includes(claimStatus("GOOGLE_REVIEW"))}
+                  onClick={() => setEarnKind("GOOGLE_REVIEW")}
+                >
+                  {claimStatus("GOOGLE_REVIEW") === "APPROVED"
+                    ? "Done"
+                    : claimStatus("GOOGLE_REVIEW") === "PENDING"
+                      ? "In review"
+                      : "Submit link"}
                 </Button>
               }
             />
             <EarnCard
               icon={Users}
               title="Refer a Friend"
-              blurb="Invite a friend to join Skylent"
+              blurb="Not open yet."
               credits={100}
               action={
-                <Button size="sm" variant="outline" onClick={() => setEarnKind("REFERRAL")}>
-                  Get link
+                <Button size="sm" variant="outline" className="shrink-0 text-neutral-500" disabled>
+                  Coming soon
                 </Button>
               }
             />
@@ -504,63 +525,43 @@ export default function LearnerWalletBoard() {
           <DialogHeader>
             <DialogTitle>How credits work</DialogTitle>
             <DialogDescription>
-              Attend a webinar to earn 99 credits. Extra credits come after our team checks your LinkedIn post or Google review. Refer a friend for 100. Then unlock resume review, the ebook, prompts, a mentor call, or the resume builder.
+              Attend a webinar to earn 99 credits. Extra credits come after our team checks your LinkedIn post or Google review. Then unlock resume review, the ebook, prompts, a mentor call, or the resume builder.
             </DialogDescription>
           </DialogHeader>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={Boolean(earnKind)} onOpenChange={(open) => !open && setEarnKind(null)}>
+      <Dialog
+        open={earnKind === "LINKEDIN_POST" || earnKind === "GOOGLE_REVIEW"}
+        onOpenChange={(open) => !open && setEarnKind(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {earnKind === "LINKEDIN_POST"
-                ? "Submit LinkedIn post"
-                : earnKind === "GOOGLE_REVIEW"
-                  ? "Submit Google review"
-                  : "Refer a friend"}
+              {earnKind === "LINKEDIN_POST" ? "Submit LinkedIn post" : "Submit Google review"}
             </DialogTitle>
             <DialogDescription>
-              {earnKind === "REFERRAL"
-                ? "Share this link. When a friend joins, our team confirms and you get 100 credits."
-                : "Paste the public link. Our team checks it by hand, then adds the credits."}
+              {earnKind === "LINKEDIN_POST"
+                ? "1. Post about Skylent on LinkedIn (what you learned, or that you joined). 2. Copy the public post link. 3. Paste it here. Our team checks it by hand, then adds 30 credits."
+                : "Paste the public Google review link. Our team checks it by hand, then adds 20 credits."}
             </DialogDescription>
           </DialogHeader>
-          {earnKind === "REFERRAL" ? (
-            <div className="space-y-3">
-              <div className="flex gap-2">
-                <Input readOnly value={wallet.referralLink} />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(wallet.referralLink);
-                    toast.success("Copied");
-                  }}
-                >
-                  <Copy className="h-4 w-4" />
-                </Button>
-              </div>
-              <Input
-                placeholder="Friend's email (optional)"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <Input
-                placeholder="https://"
-                value={proofUrl}
-                onChange={(e) => setProofUrl(e.target.value)}
-              />
-              <Textarea
-                placeholder="Anything our team should know"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </div>
-          )}
+          <div className="space-y-3">
+            <Input
+              placeholder={
+                earnKind === "LINKEDIN_POST"
+                  ? "https://www.linkedin.com/posts/..."
+                  : "https://maps.app.goo.gl/..."
+              }
+              value={proofUrl}
+              onChange={(e) => setProofUrl(e.target.value)}
+            />
+            <Textarea
+              placeholder="Anything our team should know (optional)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </div>
           <DialogFooter>
             <Button disabled={busy} onClick={() => void submitClaim()}>
               Send for review
