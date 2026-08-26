@@ -184,7 +184,7 @@ const UniversalUserForm = ({
         onSuccess?.({
           name: String(data.name || ""),
           email: data.email,
-          password: data.password,
+          password: String(data.password || ""),
         });
       } else if (type === "update" && initialData?._id) {
         await api.put(`/users/${initialData._id}`, {
