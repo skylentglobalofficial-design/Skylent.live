@@ -457,7 +457,7 @@ export default function LearnerWalletBoard() {
               blurb="Not open yet."
               credits={100}
               action={
-                <Button size="sm" variant="outline" className="shrink-0 text-neutral-500" disabled>
+                <Button size="sm" variant="outline" className="shrink-0" disabled>
                   Coming soon
                 </Button>
               }
@@ -698,14 +698,14 @@ function EarnCard({
   action: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 rounded-2xl border border-white/10 bg-white p-4 text-neutral-900 shadow-sm dark:border-white/10">
+    <div className="flex items-start justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div>
         <div className="flex items-center gap-2">
           <Icon className="h-4 w-4 text-[#ff6545]" />
-          <p className="font-semibold">{title}</p>
+          <p className="font-semibold text-foreground">{title}</p>
           {done && <CheckCircle2 className="h-4 w-4 text-emerald-500" />}
         </div>
-        <p className="mt-1 text-xs text-neutral-500">{blurb}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{blurb}</p>
         <p className="mt-2 text-sm font-medium text-[#ff6545]">+{credits} credits</p>
       </div>
       {action}
