@@ -1,13 +1,17 @@
 import nodemailer from "nodemailer";
 
+export function isMailConfigured() {
+  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+}
+
 export async function sendMail(input: {
   to: string;
   subject: string;
   text: string;
   html?: string;
 }) {
-  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
-    console.log("SMTP not configured — skipping email.", {
+  if (!isMailConfigured()) {
+    console.warn("SMTP not configured — skipping email.", {
       to: input.to,
       subject: input.subject,
     });
@@ -25,13 +29,20 @@ export async function sendMail(input: {
     },
   });
 
-  await transporter.sendMail({
-    from: `"Skylent" <${process.env.SMTP_USER}>`,
-    to: input.to,
-    subject: input.subject,
-    text: input.text,
-    html: input.html || `<pre style="font-family:sans-serif">${input.text}</pre>`,
-  });
+  const fromAddress = process.env.SMTP_FROM?.trim() || process.env.SMTP_USER!;
 
-  return { sent: true as const };
+  try {
+    await transporter.sendMail({
+      from: `"Skylent" <${fromAddress}>`,
+      to: input.to,
+      subject: input.subject,
+      text: input.text,
+      html: input.html || `<pre style="font-family:sans-serif">${input.text}</pre>`,
+    });
+    console.info("[mail] sent", { to: input.to, subject: input.subject });
+    return { sent: true as const };
+  } catch (error) {
+    console.error("[mail] failed", { to: input.to, subject: input.subject, error });
+    return { sent: false as const };
+  }
 }

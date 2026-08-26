@@ -605,54 +605,69 @@ export async function bookMentorSlot(userId: string, slotId: string) {
     where: { id: userId },
     select: { name: true, email: true },
   });
-  const when = booked.startsAt.toLocaleString("en-IN", {
+  if (user?.email) {
+    await sendMentorSessionEmail({
+      name: user.name,
+      email: user.email,
+      startsAt: booked.startsAt,
+      durationMinutes: booked.durationMinutes,
+      meetingUrl: booked.meetingUrl,
+    });
+  }
+
+  return booked;
+}
+
+export async function sendMentorSessionEmail(input: {
+  name: string;
+  email: string;
+  startsAt: Date;
+  durationMinutes: number;
+  meetingUrl: string;
+}) {
+  const when = input.startsAt.toLocaleString("en-IN", {
     dateStyle: "full",
     timeStyle: "short",
     timeZone: "Asia/Kolkata",
   });
-
-  if (user?.email) {
-    await sendMail({
-      to: user.email,
-      subject: "Your 30-minute Skylent mentor session is booked",
-      text: [
-        `Hi ${user.name},`,
-        "",
-        "Your 30-minute 1:1 mentor session with the Skylent expert team is confirmed.",
-        "",
-        `Date & time: ${when} (IST)`,
-        `Duration: ${booked.durationMinutes} minutes`,
-        `Join link: ${booked.meetingUrl}`,
-        "",
-        "Please join 2–3 minutes early. If you need to reschedule, reply to this email.",
-        "",
-        "— Skylent expert team",
-        "support@skylent.live",
-      ].join("\n"),
-      html: `
+  return sendMail({
+    to: input.email,
+    subject: "Your 30-minute Skylent mentor session is booked",
+    text: [
+      `Hi ${input.name},`,
+      "",
+      "Your 30-minute 1:1 mentor session with the Skylent expert team is confirmed.",
+      "",
+      `Date & time: ${when} (IST)`,
+      `Duration: ${input.durationMinutes} minutes`,
+      `Join link: ${input.meetingUrl}`,
+      "",
+      "Please join 2–3 minutes early. If you need to reschedule, reply to this email.",
+      "",
+      "— Skylent expert team",
+      "support@skylent.live",
+    ].join("\n"),
+    html: `
         <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:560px;margin:0 auto;background:#0b0b0f;color:#f5f5f5;border-radius:16px;overflow:hidden;border:1px solid #222">
           <div style="background:#ff6545;padding:20px 24px">
             <p style="margin:0;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#fff">Skylent</p>
             <h1 style="margin:8px 0 0;font-size:22px;color:#fff">Mentor session booked</h1>
           </div>
           <div style="padding:24px">
-            <p style="margin:0 0 12px">Hi ${user.name},</p>
+            <p style="margin:0 0 12px">Hi ${input.name},</p>
             <p style="margin:0 0 16px;color:#d4d4d4">Your 30-minute 1:1 session with our expert team is confirmed.</p>
             <div style="background:#15151b;border:1px solid #2a2a32;border-radius:12px;padding:16px;margin-bottom:18px">
               <p style="margin:0 0 8px"><strong>Date & time:</strong> ${when} (IST)</p>
-              <p style="margin:0 0 8px"><strong>Duration:</strong> ${booked.durationMinutes} minutes</p>
-              <p style="margin:0"><strong>Join link:</strong> <a href="${booked.meetingUrl}" style="color:#ff6545">${booked.meetingUrl}</a></p>
+              <p style="margin:0 0 8px"><strong>Duration:</strong> ${input.durationMinutes} minutes</p>
+              <p style="margin:0"><strong>Join link:</strong> <a href="${input.meetingUrl}" style="color:#ff6545">${input.meetingUrl}</a></p>
             </div>
             <p style="margin:0 0 18px;color:#d4d4d4">Join 2–3 minutes early. The same link is saved in your Skylent Wallet.</p>
-            <a href="${booked.meetingUrl}" style="display:inline-block;background:#ff6545;color:#fff;text-decoration:none;padding:12px 18px;border-radius:10px;font-weight:600">Join the session</a>
+            <a href="${input.meetingUrl}" style="display:inline-block;background:#ff6545;color:#fff;text-decoration:none;padding:12px 18px;border-radius:10px;font-weight:600">Join the session</a>
             <p style="margin:22px 0 0;font-size:12px;color:#a3a3a3">— Skylent expert team<br/>support@skylent.live</p>
           </div>
         </div>
       `,
-    });
-  }
-
-  return booked;
+  });
 }
 
 export async function adminListMentorSlots() {
