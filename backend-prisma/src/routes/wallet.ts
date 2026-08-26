@@ -120,12 +120,15 @@ router.post(
     try {
       const file = req.file;
       if (!file) throw ApiError.badRequest("Upload a PDF or Word resume");
-      const allowed = [
+      const name = file.originalname.toLowerCase();
+      const allowedType = [
         "application/pdf",
         "application/msword",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      ];
-      if (!allowed.includes(file.mimetype)) {
+        "application/octet-stream",
+      ].includes(file.mimetype);
+      const allowedName = name.endsWith(".pdf") || name.endsWith(".doc") || name.endsWith(".docx");
+      if (!allowedType && !allowedName) {
         throw ApiError.badRequest("Upload a PDF or Word file");
       }
       const data = await saveResumeReviewFile({
@@ -304,9 +307,13 @@ router.get(
         actorId: req.user!.id,
         isAdmin: true,
       });
-      const abs = path.join(process.cwd(), row.storedPath);
-      res.setHeader("Content-Type", row.mimeType);
+      res.setHeader("Content-Type", row.mimeType || "application/pdf");
       res.setHeader("Content-Disposition", `inline; filename="${row.fileName}"`);
+      if (row.fileBytes) {
+        res.send(Buffer.from(row.fileBytes));
+        return;
+      }
+      const abs = path.join(process.cwd(), row.storedPath);
       createReadStream(abs).on("error", next).pipe(res);
     } catch (error) {
       next(error);

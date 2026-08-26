@@ -1,6 +1,4 @@
 import { randomBytes } from "node:crypto";
-import path from "node:path";
-import { mkdir, writeFile } from "node:fs/promises";
 import {
   WalletEarnKind,
   WalletRewardKey,
@@ -21,9 +19,6 @@ import {
   WALLET_REWARDS,
 } from "../lib/wallet-catalog.js";
 import { getOrCreateWallet, unlockWalletCredits } from "./wallet.service.js";
-
-const UPLOAD_DIR = path.join(process.cwd(), "uploads", "wallet");
-const LEARNER_ROLES_NOTE = "open learners and students";
 
 function publicAppOrigin() {
   return (
@@ -465,18 +460,15 @@ export async function saveResumeReviewFile(input: {
   buffer: Buffer;
 }) {
   await assertUnlocked(input.userId, WalletRewardKey.RESUME_REVIEW);
-  await mkdir(UPLOAD_DIR, { recursive: true });
-  const safeName = input.originalName.replace(/[^\w.\- ]+/g, "_").slice(0, 80);
-  const storedPath = path.join("uploads", "wallet", `${input.userId}-${Date.now()}-${safeName}`);
-  const abs = path.join(process.cwd(), storedPath);
-  await writeFile(abs, input.buffer);
+  const safeName = input.originalName.replace(/[^\w.\- ]+/g, "_").slice(0, 80) || "resume.pdf";
 
   return prisma.resumeReviewRequest.create({
     data: {
       userId: input.userId,
       fileName: safeName,
-      storedPath,
-      mimeType: input.mimeType,
+      storedPath: `db:${safeName}`,
+      mimeType: input.mimeType || "application/pdf",
+      fileBytes: new Uint8Array(input.buffer),
       status: WalletReviewStatus.PENDING,
     },
     select: {
@@ -493,6 +485,7 @@ export async function listResumeReviews(status?: WalletReviewStatus) {
     where: status ? { status } : undefined,
     orderBy: { createdAt: "desc" },
     take: 200,
+    omit: { fileBytes: true },
     include: {
       user: { select: { id: true, name: true, email: true } },
     },
@@ -709,4 +702,4 @@ function emptyResume() {
   };
 }
 
-void LEARNER_ROLES_NOTE;
+
