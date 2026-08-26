@@ -339,27 +339,25 @@ export async function submitEarnClaim(input: {
     throw ApiError.badRequest("Refer a friend is not open yet");
   }
 
-  if (input.kind !== WalletEarnKind.REFERRAL) {
-    const approved = await prisma.walletEarnClaim.findFirst({
-      where: {
-        userId: input.userId,
-        kind: input.kind,
-        status: WalletReviewStatus.APPROVED,
-      },
-    });
-    if (approved) {
-      throw ApiError.conflict("This reward was already approved");
-    }
-    const pending = await prisma.walletEarnClaim.findFirst({
-      where: {
-        userId: input.userId,
-        kind: input.kind,
-        status: WalletReviewStatus.PENDING,
-      },
-    });
-    if (pending) {
-      throw ApiError.conflict("This is already with our team for review");
-    }
+  const approved = await prisma.walletEarnClaim.findFirst({
+    where: {
+      userId: input.userId,
+      kind: input.kind,
+      status: WalletReviewStatus.APPROVED,
+    },
+  });
+  if (approved) {
+    throw ApiError.conflict("This reward was already approved");
+  }
+  const pending = await prisma.walletEarnClaim.findFirst({
+    where: {
+      userId: input.userId,
+      kind: input.kind,
+      status: WalletReviewStatus.PENDING,
+    },
+  });
+  if (pending) {
+    throw ApiError.conflict("This is already with our team for review");
   }
 
   if (
