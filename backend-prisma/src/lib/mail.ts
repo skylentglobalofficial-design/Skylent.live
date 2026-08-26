@@ -1,0 +1,37 @@
+import nodemailer from "nodemailer";
+
+export async function sendMail(input: {
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+}) {
+  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
+    console.log("SMTP not configured — skipping email.", {
+      to: input.to,
+      subject: input.subject,
+    });
+    return { sent: false as const };
+  }
+
+  const port = Number(process.env.SMTP_PORT) || 587;
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port,
+    secure: port === 465,
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS,
+    },
+  });
+
+  await transporter.sendMail({
+    from: `"Skylent" <${process.env.SMTP_USER}>`,
+    to: input.to,
+    subject: input.subject,
+    text: input.text,
+    html: input.html || `<pre style="font-family:sans-serif">${input.text}</pre>`,
+  });
+
+  return { sent: true as const };
+}

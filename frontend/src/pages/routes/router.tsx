@@ -54,6 +54,8 @@ import MyPrograms from "@/pages/lms/MyPrograms";
 import VirtualLabs from "@/pages/lms/VirtualLabs";
 import ProgramLearn from "@/pages/lms/ProgramLearn";
 import SkylentWalletPage from "@/pages/account/Wallet";
+import ResumeBuilderPage from "@/pages/account/ResumeBuilder";
+import PlatformWallet from "@/pages/platform/PlatformWallet";
 import PurchaseHistory from "@/pages/account/PurchaseHistory";
 import LearnerSettings from "@/pages/account/LearnerSettings";
 import Blogs from "@/pages/Blogs";
@@ -106,6 +108,7 @@ export const router = createBrowserRouter([
             element: <PlatformProgramBuilder />,
           },
           { path: "platform/webinars", element: <PlatformWebinars /> },
+          { path: "platform/wallet", element: <PlatformWallet /> },
           { path: "platform/blogs", element: <PlatformBlogs /> },
           { path: "platform/blogs/new", element: <PlatformBlogEditor /> },
           { path: "platform/blogs/:id/edit", element: <PlatformBlogEditor /> },
@@ -221,6 +224,10 @@ export const router = createBrowserRouter([
           {
             path: "account/wallet",
             element: <SkylentWalletPage />,
+          },
+          {
+            path: "account/wallet/resume",
+            element: <ResumeBuilderPage />,
           },
           {
             path: "account/purchases",

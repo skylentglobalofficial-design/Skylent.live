@@ -29,6 +29,7 @@ import publicProgramRoutes from "./public-programs.js";
 import contactRoutes from "./contact.js";
 import blogRoutes from "./blogs.js";
 import virtualLabRoutes from "./virtual-labs.js";
+import walletRoutes from "./wallet.js";
 
 const router = Router();
 
@@ -62,5 +63,6 @@ router.use("/api", webinarRoutes);
 router.use("/api", publicProgramRoutes);
 router.use("/api", blogRoutes);
 router.use("/api", virtualLabRoutes);
+router.use("/api/wallet", walletRoutes);
 
 export default router;

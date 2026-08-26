@@ -70,6 +70,7 @@ export default function RegisterOpen() {
         name: values.name,
         email: values.email,
         password: values.password,
+        referralCode: searchParams.get("ref") || undefined,
       });
       if (!auth?.token || !auth?.user) {
         throw new Error("Invalid registration response");

@@ -27,6 +27,7 @@ const registerOpenSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8).max(128),
   phone: z.string().min(7).max(20).optional(),
+  referralCode: z.string().min(4).max(32).optional(),
 });
 
 const setPasswordSchema = z.object({

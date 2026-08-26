@@ -35,7 +35,7 @@ import {
   verifyInstamojoPayment,
   verifyRazorpayPayment,
 } from "../services/webinar-payment.service.js";
-import { getWalletByUserId } from "../services/wallet.service.js";
+import { getWalletDashboard } from "../services/wallet-rewards.service.js";
 import { getUserProfile } from "../services/user.service.js";
 
 const router = Router();
@@ -518,7 +518,7 @@ router.get(
   requireRole(UserRole.OPEN_STUDENT, UserRole.STUDENT, UserRole.SUPER_ADMIN),
   async (req, res, next) => {
     try {
-      const data = await getWalletByUserId(req.user!.id);
+      const data = await getWalletDashboard(req.user!.id);
       res.json({ status: "success", data });
     } catch (error) {
       next(error);

@@ -248,6 +248,7 @@ export async function registerOpenStudent(input: {
   email: string;
   password: string;
   phone?: string;
+  referralCode?: string;
 }) {
   const email = input.email.trim().toLowerCase();
   const existing = await prisma.user.findUnique({ where: { email } });
@@ -289,6 +290,10 @@ export async function registerOpenStudent(input: {
   );
 
   const { password: _password, ...safeUser } = user;
+  if (input.referralCode) {
+    const { applyReferralCode } = await import("./wallet-rewards.service.js");
+    await applyReferralCode(user.id, input.referralCode).catch(() => undefined);
+  }
   return { token, user: safeUser };
 }
 

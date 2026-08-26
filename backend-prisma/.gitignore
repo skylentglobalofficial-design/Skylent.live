@@ -1,6 +1,7 @@
 node_modules
 dist
 public/uploads/
+uploads/
 .env
 .env.hostinger
 .env.local
